@@ -3913,11 +3913,11 @@ function stkOrders(rows,today){
    mode:dl?(cl?'client':'home'):'pickup',place:dl?(cl?'Client direct':'My home'):stkPlace(loc),days:d==null||t==null?0:Math.max(0,t-d)})});
  return out}
 /* Splits open orders into the two waiting groups */
-function stkStages(rows,today){var o=stkOrders(rows,today);return{pickup:o.filter(function(x){return x.mode==='pickup'}),delivery:o.filter(function(x){return x.mode!=='pickup'}),handover:stkOpen(rows,today)}}
+function stkStages(rows,today){var o=stkOrders(rows,today);return{pickup:o.filter(function(x){return x.mode==='pickup'}),delivery:o.filter(function(x){return x.mode!=='pickup'}),handover:stkOpen(rows,today).filter(function(x){return x.customer}),instock:stkOpen(rows,today).filter(function(x){return !x.customer})}}
 /* Groups by customer (case-insensitive), the customer waiting longest first, items oldest first */
 function stkGroups(open){
  var m={},order=[];
- open.forEach(function(x){var k=x.customer.toLowerCase();if(!m[k]){m[k]={name:x.customer||'No name',list:[],max:0};order.push(k)}m[k].list.push(x);if(x.days>m[k].max)m[k].max=x.days});
+ open.forEach(function(x){var k=x.customer.toLowerCase();if(!m[k]){m[k]={name:x.customer||'My stock',list:[],max:0};order.push(k)}m[k].list.push(x);if(x.days>m[k].max)m[k].max=x.days});
  var g=order.map(function(k){return m[k]});
  g.forEach(function(x){x.list.sort(function(a,b){return b.days-a.days||(a.id<b.id?-1:1)})});
  g.sort(function(a,b){return b.max-a.max||(a.name.toLowerCase()<b.name.toLowerCase()?-1:1)});
@@ -3965,6 +3965,7 @@ function stockPage(){
  h+=stkGroup('Waiting for pickup',S.pickup,'No orders waiting at Nu Skin.',function(x){return x.place},function(x){return '<button class="chip stk-go" data-stk="pick:'+esc(x.id)+'">Picked up</button>'},'clock');
  h+=stkGroup('Waiting for delivery',S.delivery,'No deliveries on the way.',function(x){return x.place},function(x){return '<button class="chip stk-go" data-stk="arr:'+esc(x.id)+'">Arrived</button>'},'plane');
  h+=stkGroup('Waiting for handover',S.handover,'Everything picked up has been handed over.',function(x){return ''},function(x){return '<button class="chip stk-go" data-stk="out:'+esc(x.id)+'">Handed over</button>'},'inbox');
+ h+=stkGroup('In stock',S.instock,'No loose stock logged.',function(x){return ''},function(x){return '<button class="chip stk-go" data-stk="out:'+esc(x.id)+'">Handed over</button>'},'inbox');
  var H=STK.rows.slice().sort(function(a,b){var x=String(a['Logged at']||''),y=String(b['Logged at']||'');return x<y?1:x>y?-1:0}).slice(0,30);
  h+='<div class="gp"><span class="gpb nod">'+ic('clock',16)+'History <em>'+H.length+'</em></span></div>';
  h+=H.length?'<div class="list">'+H.map(function(r){var ty=String(r['Type']).toUpperCase(),out=ty==='OUT',ord=ty==='ORDER',loc=stkPlace(r['Location']);

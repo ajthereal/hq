@@ -284,20 +284,36 @@ function teamupdate_(b) {
   g2.setNumberFormat('@'); g2.setValues(nodes);
   return { ok: true, people: P.length, tov: n.tov, pv: n.pv, snap: P.length, nodes: nodes.length, org: fmt(org) };
 }
-// Journal: updates the one row for b.date (status, final, updated). The tab is never rewritten.
+// Journal draft: updates the one row in the journaldraft tab for b.date (status, final, updated). Never rewritten.
+// On confirm it also appends one row to the real "journal" tab (its own header, matched by name); a re-save updates that row's met.
 function journalupdate_(b) {
   const date = String(b.date || ''), status = String(b.status || '');
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || ['draft', 'confirmed', 'unconfirmed'].indexOf(status) < 0) return { error: 'bad-request' };
-  const s = ss_().getSheetByName('journal');
-  if (!s || s.getLastRow() < 2) return { error: 'not-found' };
+  const s = sh_('journaldraft');
+  if (!s.getLastRow()) s.getRange(1, 1, 1, 5).setNumberFormat('@').setValues([['date', 'status', 'draft', 'final', 'updated']]);
   const v = s.getDataRange().getValues(), c = cols_(v, ['date', 'status', 'final', 'updated']);
-  if (c.date < 0 || c.status < 0) return { error: 'server', message: 'journal needs the columns date and status' };
+  if (c.date < 0 || c.status < 0) return { error: 'server', message: 'journaldraft needs the columns date and status' };
   let row = 0;
   for (let r = 1; r < v.length; r++) if (day_(v[r][c.date]) === date) row = r + 1; // the last row for that date wins
   if (!row) return { error: 'not-found' };
   s.getRange(row, c.status + 1).setNumberFormat('@').setValue(status);
   if (typeof b.final === 'string' && c.final >= 0) s.getRange(row, c.final + 1).setNumberFormat('@').setValue(b.final);
   if (c.updated >= 0) s.getRange(row, c.updated + 1).setNumberFormat('@').setValue(now_('yyyy-MM-dd HH:mm:ss'));
+  if (status === 'confirmed' && typeof b.final === 'string' && b.final.trim()) {
+    const j = ss_().getSheetByName('journal');
+    if (!j || j.getLastRow() < 1) return { error: 'server', message: 'The journal tab was not found, so the entry was not added to it' };
+    const jv = j.getDataRange().getValues(), jh = jv[0].map(String), ix = k => jh.indexOf(k);
+    if (ix('date') < 0 || ix('met') < 0 || ix('summary') < 0) return { error: 'server', message: 'The journal tab needs the columns date, met and summary' };
+    const MARK = 'Confirmed from HQ draft';
+    let jr = 0;
+    for (let r = 1; r < jv.length; r++) if (day_(jv[r][ix('date')]) === date && String(jv[r][ix('summary')]).trim() === MARK) jr = r + 1;
+    if (jr) j.getRange(jr, ix('met') + 1).setNumberFormat('@').setValue(b.final);
+    else {
+      const vals = { id: 'j' + Date.now(), date: date, met: b.final, did: '', think: '', closing: '', summary: MARK, changes: '', savedAt: new Date().toISOString() };
+      const out = jh.map(k => vals.hasOwnProperty(k) ? vals[k] : '');
+      j.getRange(j.getLastRow() + 1, 1, 1, out.length).setNumberFormat('@').setValues([out]);
+    }
+  }
   return { ok: true };
 }
 // Brain note: appends one row (ts, text, status new) to the inbox tab. Text is kept as typed.

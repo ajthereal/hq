@@ -19,7 +19,7 @@
 //   quizLeadsDigest Monday 08:40   last week's quiz leads by coach
 //   statementWatch  daily 10:15    credit card statement emails (never opens attachments)
 //   pscCoach        daily 21:10    10K PSV pace, pending list, top 3 moves
-//   journalDraft    daily 22:00    tonight's journal draft in the journal tab
+//   journalDraft    daily 22:00    tonight's journal draft in the journaldraft tab
 //   inboxToBrain    daily 21:50    HQ inbox notes into GitHub ajthereal/Brain inbox/inbox.md
 //   brainBackup     Sunday 03:00   zip backups of three GitHub repos into Drive "Brain backups"
 //   devotion        daily 06:14    Psalm of the day, one question, one prayer prompt
@@ -290,12 +290,12 @@ function au_pscCoach_() {
 function journalDraft() { au_run_('journalDraft', au_journalDraft_); }
 function au_journalDraft_() {
   const today = au_today_(), yest = au_iso_(au_dn_(today) - 1);
-  const js = sh_('journal'), H = ['date', 'status', 'draft', 'final', 'updated'];
+  const js = sh_('journaldraft'), H = ['date', 'status', 'draft', 'final', 'updated'];
   if (js.getLastRow() < 1) js.getRange(1, 1, 1, H.length).setValues([H]);
   const lock = LockService.getScriptLock(); lock.waitLock(30000);
   try {
     const v = js.getDataRange().getValues(), hd = v[0].map(String), ci = k => hd.indexOf(k);
-    if (ci('date') < 0 || ci('status') < 0 || ci('draft') < 0) throw new Error('journal tab has no date/status/draft header');
+    if (ci('date') < 0 || ci('status') < 0 || ci('draft') < 0) throw new Error('journaldraft tab has no date/status/draft header');
     const stamp = au_fmt_(new Date(), 'yyyy-MM-dd HH:mm');
     // yesterday still a draft: mark unconfirmed
     for (let i = 1; i < v.length; i++) if (au_dayOf_(v[i][ci('date')]) === yest && String(v[i][ci('status')]).trim() === 'draft') {

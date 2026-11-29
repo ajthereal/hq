@@ -3862,9 +3862,9 @@ function gpPreview(){
   }).catch(function(){b.disabled=false;b.textContent='Save';toast('Could not reach the Sheet. Nothing was saved. Try again.')})}}
 function genUpBtn(){return '<button class="btn" data-genup="1" style="margin-top:8px">Upload Genealogy PDF</button>'}
 function genPick(){var f=document.getElementById('genfile');if(!f){f=document.createElement('input');f.type='file';f.id='genfile';f.accept='application/pdf,.pdf';f.style.display='none';f.onchange=function(){var x=f.files&&f.files[0];f.value='';if(x)gpStart(x)};document.body.appendChild(f)}f.click()}
-/* Journal card on Today: tonight's draft comes from the "journal" tab */
+/* Journal card on Today: tonight's draft comes from the "journaldraft" tab */
 var JR=[];try{JR=JSON.parse(localStorage.getItem('hq-journal')||'[]')}catch(e){}
-function pullJournal(){if(!CFG.url)return;getTab('journal').then(function(j){if(j.error||!j.rows)return;JR=j.rows.filter(function(r){return r.date&&r.draft&&String(r.draft).trim()});try{localStorage.setItem('hq-journal',JSON.stringify(JR))}catch(e){}if(!document.querySelector('.sheet-bg'))renderBg()}).catch(function(){})}
+function pullJournal(){if(!CFG.url)return;getTab('journaldraft').then(function(j){if(j.error||!j.rows)return;JR=j.rows.filter(function(r){return r.date&&r.draft&&String(r.draft).trim()});try{localStorage.setItem('hq-journal',JSON.stringify(JR))}catch(e){}if(!document.querySelector('.sheet-bg'))renderBg()}).catch(function(){})}
 function jrCur(){var t=isoOf(TD),y=isoOf(TD-1),pick=null;JR.forEach(function(r){var d=dIso(r.date);if((d===t||d===y)&&(r.status==='draft'||r.status==='unconfirmed')&&(!pick||d>=dIso(pick.date)))pick=r});return pick}
 function jrCard(){var r=jrCur();if(!r)return '';var d=dIso(r.date);
  return '<div class="card jr"><h2>Journal for '+(d===isoOf(TD)?'today':'yesterday')+'</h2><p class="jrt">'+esc(r.draft)+'</p><div class="jrb"><button class="btn sm" data-jr="ok">OK</button><button class="btn sm alt" data-jr="edit">Edit</button></div></div>'}

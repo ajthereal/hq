@@ -553,6 +553,12 @@ a.chip{color:inherit;text-decoration:none}
 @media (prefers-reduced-motion:reduce){.rc-fsc{transition:none}.rc-full,.rc-full.out{animation:none}.rc-go,.rc-sk,.rc-pp,.rc-ib,.rc-rb{transition:none}}
 /* iPhone zooms into any field under 16px when it is tapped, so every field is 16px on iOS */
 @supports (-webkit-touch-callout:none){input:not([type=range]):not([type=checkbox]):not([type=radio]),select,textarea{font-size:16px!important}}
+.stk-c{display:flex;justify-content:space-between;align-items:baseline;margin:14px 4px 6px}.stk-c b{font-family:var(--display);font-weight:600;font-size:16px}
+.stk-r{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:12px 14px;border-radius:16px;background:var(--card);min-height:60px}
+.stk-t{flex:1 1 150px;min-width:0}.stk-t b{display:block;font-weight:600;font-size:14.5px;overflow-wrap:anywhere}.stk-t small{display:block;color:var(--mute);font-size:12px;font-variant-numeric:tabular-nums}
+.stk-d{font-size:12px;font-weight:600;color:var(--mute);font-variant-numeric:tabular-nums}.stk-d.old{color:var(--late-ink);background:var(--late-bg);border-radius:99px;padding:2px 9px}
+.stk-a{display:flex;gap:7px;align-items:center;margin-left:auto}.stk-a .chip,.stk-r>.chip{min-height:44px}.stk-go{background:var(--btn);color:var(--btn-ink);border-color:transparent}
+.stk-ty{font-size:11px;font-weight:700;border-radius:99px;padding:3px 9px;flex:none}.stk-ty.i{background:var(--morning-bg);color:var(--morning-ink)}.stk-ty.o{background:var(--eve-bg);color:var(--eve-ink)}
 </style>
 
 <div id="stage"><div id="fwrap"><div id="frame"><div id="shell"><nav class="nav" id="nav"></nav><div id="scroller"><div class="app" id="app"></div></div></div><div class="rail" id="rail" hidden></div></div></div></div>
@@ -2088,8 +2094,8 @@ function content(){
  h+='<div class="gp"><span class="gpb nod">'+ic('spark',16)+'Capture ideas</span></div><div class="card" style="margin-top:0"><div class="search" style="position:static;padding:0"><label><input id="idea" type="text" placeholder="New idea, keep it short"><button data-idea="1" aria-label="Save idea" style="color:var(--ink);width:44px;height:44px;display:grid;place-items:center;margin:-12px -12px -12px 0">'+ic('plus',20)+'</button></label></div><div class="tline"><b>Sugar in bottled drinks</b><small>Pillar Habits</small></div><div class="tline"><b>Why you get hungry at 4 pm</b><small>Pillar Habits</small></div></div>';
  return h+'<div class="card"><h2>Full pipeline is on iPad and Mac</h2><p>The board, posting schedule and spin-off details need a wide screen. On iPhone you just capture ideas and clear what is waiting for you.</p></div>'}
 function more(){
- var t=[['Sync',CFG.url?'Connected to your Sheet':'Connect Google Sheet','link'],['Import contacts',RAW.length?RAW.length+' people from the old CRM':'Paste from the old CRM','users'],['Content','Ideas and posting schedule','video'],['Trips','Trip schedule and prep','plane','trips'],['Family Health','Growth, Omron scans, checkups','heart','health'],['Recordings',rcSub(),'headphones','recordings'],['Telegram reminders',tgSub(),'chat']];
- return '<div class="top"><div class="stats"></div><div class="capsule"><button data-act="menu" aria-label="Menu">'+ic('dots',20)+'</button></div></div><div class="hrow"><h1>'+(wide()?'Settings &amp; sync':'More')+'</h1></div>'+(CFG.url?'':'<span class="sample">Sample data</span>')+'<div class="tiles2">'+t.filter(function(x){return !(wide()&&['content','trips','health','recordings'].indexOf(x[3]||(x[0]==='Content'?'content':''))>-1)}).map(function(x,i){return '<button class="tile2" '+(x[0]==='Sync'?'data-sync="1"':x[0]==='Import contacts'?'data-impor="1"':x[0]==='Content'?'data-tab="content"':x[0]==='Telegram reminders'?'data-tgset="1"':x[3]?'data-tab="'+x[3]+'"':'data-act="item"')+'><span class="ic sky">'+ic(x[2],17)+'</span><span><b>'+x[0]+'</b><small>'+x[1]+'</small></span></button>'}).join('')+'</div>'}
+ var t=[['Sync',CFG.url?'Connected to your Sheet':'Connect Google Sheet','link'],['Import contacts',RAW.length?RAW.length+' people from the old CRM':'Paste from the old CRM','users'],['Content','Ideas and posting schedule','video'],['Trips','Trip schedule and prep','plane','trips'],['Family Health','Growth, Omron scans, checkups','heart','health'],['Stock',stkSub(),'inbox','stock'],['Recordings',rcSub(),'headphones','recordings'],['Telegram reminders',tgSub(),'chat']];
+ return '<div class="top"><div class="stats"></div><div class="capsule"><button data-act="menu" aria-label="Menu">'+ic('dots',20)+'</button></div></div><div class="hrow"><h1>'+(wide()?'Settings &amp; sync':'More')+'</h1></div>'+(CFG.url?'':'<span class="sample">Sample data</span>')+'<div class="tiles2">'+t.filter(function(x){return !(wide()&&['content','trips','health','recordings','stock'].indexOf(x[3]||(x[0]==='Content'?'content':''))>-1)}).map(function(x,i){return '<button class="tile2" '+(x[0]==='Sync'?'data-sync="1"':x[0]==='Import contacts'?'data-impor="1"':x[0]==='Content'?'data-tab="content"':x[0]==='Telegram reminders'?'data-tgset="1"':x[3]?'data-tab="'+x[3]+'"':'data-act="item"')+'><span class="ic sky">'+ic(x[2],17)+'</span><span><b>'+x[0]+'</b><small>'+x[1]+'</small></span></button>'}).join('')+'</div>'}
 
 /* LB-CORE-START: EPUB reading without any outside library (zip + OPF + chapter prep) */
 function lbTxt(s){return String(s||'').replace(/<[^>]*>/g,'').replace(/&#x([0-9a-f]+);/gi,function(m,h){return String.fromCharCode(parseInt(h,16))}).replace(/&#(\d+);/g,function(m,d){return String.fromCharCode(+d)}).replace(/&amp;/g,'&').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/\s+/g,' ').trim()}
@@ -3575,7 +3581,7 @@ document.addEventListener('keydown',function(e){
 
 /* ---------- shell ---------- */
 var NAV=[['today','tasks','Today'],['work','users','People'],['team','chart','Monitoring'],['library','book','Library'],['more','dots','More']];
-var SIDE=[['Every day',[['today','tasks','Today'],['work','users','People'],['team','chart','Monitoring']]],['Make',[['content','video','Content']]],['Personal',[['library','book','Library'],['recordings','headphones','Recordings'],['trips','plane','Trips'],['health','heart','Health']]]];
+var SIDE=[['Every day',[['today','tasks','Today'],['work','users','People'],['team','chart','Monitoring'],['stock','inbox','Stock']]],['Make',[['content','video','Content']]],['Personal',[['library','book','Library'],['recordings','headphones','Recordings'],['trips','plane','Trips'],['health','heart','Health']]]];
 /* ---------- genealogy: read-only view of the Genealogy page (Sheet tab treenodes, newest snapshot). Laid out like Nu Skin's Group and Team reports ---------- */
 var GEN=[],GTAB='team',GOPEN={},GQ='',GVOL=false,GPAST=false;
 try{GEN=JSON.parse(localStorage.getItem('hq-gen')||'[]')}catch(e){}
@@ -3620,7 +3626,7 @@ function genealogyPage(){
   +'<span style="flex:1"></span><button class="gck" data-gall="1">Expand all</button><button class="gck" data-gall="0">Collapse all</button></div>';
  return top+bar+'<div class="search" style="position:static;padding:0 0 10px"><label><input id="gq" type="text" placeholder="Search name" value="'+esc(GQ)+'"></label></div><div id="glist">'+gList()+'</div><p class="meta gfoot">Last updated '+esc(gStamp())+' · Upload a new Genealogy PDF in Monitoring to refresh</p>'}
 var PGRP=['work','people','lists','gen'];
-function navOn(k){return tab===k||(k==='work'&&PGRP.indexOf(tab)>-1)||(k==='more'&&!wide()&&['content','trips','health','recordings'].indexOf(tab)>-1)}
+function navOn(k){return tab===k||(k==='work'&&PGRP.indexOf(tab)>-1)||(k==='more'&&!wide()&&['content','trips','health','recordings','stock'].indexOf(tab)>-1)}
 function gseg(){return '<div class="gseg" role="tablist" aria-label="People views">'+[['work','Focus'],['people','My group'],['lists','Lists'],['gen','Genealogy']].map(function(x){return '<button data-tab="'+x[0]+'"'+(tab===x[0]?' aria-current="page"':'')+'>'+x[1]+'</button>'}).join('')+'</div>'}
 function renderNav(){
  var late=lateTasks().length,n=$('#nav');
@@ -3641,12 +3647,13 @@ function renderInner(keep){
  FR.classList.toggle('wide',wide());
  renderNav();
  var y=SC.scrollTop;
- $('#app').innerHTML={today:today,work:work_,people:people_,team:team,trips:tripsPage,health:healthPage,lists:listsPage,gen:genealogyPage,content:content,library:libraryPage,recordings:recordingsPage,more:more}[tab]();
+ $('#app').innerHTML={today:today,work:work_,people:people_,team:team,trips:tripsPage,health:healthPage,stock:stockPage,lists:listsPage,gen:genealogyPage,content:content,library:libraryPage,recordings:recordingsPage,more:more}[tab]();
  $('#rail').hidden=true;
  if(PGRP.indexOf(tab)>-1){var hr=document.querySelector('#app .hrow');if(hr){var h1=hr.querySelector('h1');if(h1)h1.textContent='People';hr.insertAdjacentHTML('afterend',gseg())}}
  if(tab==='people')renderPeopleBody();
  if(tab==='work'||tab==='lists')workPane();
  if(tab==='recordings')rcShown();
+ if(tab==='stock')stkPull();
  SC.scrollTop=keep?y:0}
 function addSheet(part){
  var mt=false,when=part==='nod'?'nod':'today',pt=(part==='afternoon'||part==='evening'||part==='morning')?part:'morning',du='15m';
@@ -3876,6 +3883,114 @@ function brainSheet(){
  s.querySelector('#bns').onclick=function(){var b=this,v=ta.value.trim();if(!v){toast('Write something first');return}if(!CFG.url){toast('Connect the Sheet first in Sync');return}
   b.disabled=true;b.textContent='Saving...';
   postAct({action:'inboxadd',text:v}).then(function(j){if(j&&j.ok){s.remove();toast('Saved to inbox');haptic(true)}else{b.disabled=false;b.textContent='Save';gpMsg('Note not saved',actErr(j,'The note'))}}).catch(function(){b.disabled=false;b.textContent='Save';gpMsg('Note not saved','Could not reach the Sheet. The note was not saved. Try again.')})}}
+/* ---------- Stock: pickups from Nu Skin and handovers to customers. The log lives in its own Sheet (Apps Script: stocklog, stockadd) ---------- */
+/*STK-LOGIC-START*/
+function stkIds(s){var out=[],m=String(s||'').match(/IN-\d+/gi);if(m)m.forEach(function(x){out.push(x.toUpperCase())});return out}
+function stkClosed(notes){var out=[],re=/closes\s+((?:IN-\d+(?:\s*(?:,|and|&|\+)\s*)?)+)/gi,m;while((m=re.exec(String(notes||'')))){stkIds(m[1]).forEach(function(x){out.push(x)})}return out}
+function stkSuper(notes){var out=[],re=/(?:updates|split of)\s+(IN-\d+)/gi,m;while((m=re.exec(String(notes||'')))){out.push(m[1].toUpperCase())}return out}
+function stkDayNum(s){var m=String(s||'').match(/^(\d{4})-(\d{2})-(\d{2})/);return m?Math.floor(Date.UTC(+m[1],+m[2]-1,+m[3])/864e5):null}
+/* Open items: IN rows that no later IN replaces (updates / Split of) and no OUT closes. today = yyyy-MM-dd */
+function stkOpen(rows,today){
+ var gone={},t=stkDayNum(today);
+ rows.forEach(function(r){var ty=String(r['Type']||'').toUpperCase();
+  if(ty==='IN')stkSuper(r['Notes']).forEach(function(id){gone[id]=1});
+  if(ty==='OUT')stkClosed(r['Notes']).forEach(function(id){gone[id]=1})});
+ var out=[];
+ rows.forEach(function(r){if(String(r['Type']||'').toUpperCase()!=='IN')return;var id=String(r['Entry ID']||'').trim().toUpperCase();if(!id||gone[id])return;
+  var d=stkDayNum(r['Date']);
+  out.push({id:id,date:String(r['Date']||'').slice(0,10),customer:String(r['Customer']||'').trim(),items:String(r['Items']||''),invoice:String(r['Invoice']||''),via:String(r['Ordered via']||''),photo:String(r['Photo link']||''),notes:String(r['Notes']||''),days:d==null||t==null?0:Math.max(0,t-d)})});
+ return out}
+/* Groups by customer (case-insensitive), the customer waiting longest first, items oldest first */
+function stkGroups(open){
+ var m={},order=[];
+ open.forEach(function(x){var k=x.customer.toLowerCase();if(!m[k]){m[k]={name:x.customer||'No name',list:[],max:0};order.push(k)}m[k].list.push(x);if(x.days>m[k].max)m[k].max=x.days});
+ var g=order.map(function(k){return m[k]});
+ g.forEach(function(x){x.list.sort(function(a,b){return b.days-a.days||(a.id<b.id?-1:1)})});
+ g.sort(function(a,b){return b.max-a.max||(a.name.toLowerCase()<b.name.toLowerCase()?-1:1)});
+ return g}
+/* The n most recent distinct item texts from IN rows (newest first) */
+function stkRecent(rows,n){
+ var seen={},out=[],i,L=rows.filter(function(r){return String(r['Type']||'').toUpperCase()==='IN'});
+ L=L.slice().sort(function(a,b){var x=String(a['Logged at']||a['Date']||''),y=String(b['Logged at']||b['Date']||'');return x<y?1:x>y?-1:0});
+ for(i=0;i<L.length&&out.length<n;i++){var it=String(L[i]['Items']||'').trim(),k=it.toLowerCase();if(!it||seen[k])continue;seen[k]=1;out.push(it)}
+ return out}
+function stkNames(rows,extra){
+ var seen={},out=[];
+ rows.forEach(function(r){var c=String(r['Customer']||'').trim(),k=c.toLowerCase();if(c&&!seen[k]){seen[k]=1;out.push(c)}});
+ (extra||[]).forEach(function(c){c=String(c||'').trim();var k=c.toLowerCase();if(c&&!seen[k]){seen[k]=1;out.push(c)}});
+ return out.sort(function(a,b){return a.toLowerCase()<b.toLowerCase()?-1:1})}
+/*STK-LOGIC-END*/
+var STK={rows:[],err:'',loaded:false,t:0};
+try{var _sk=JSON.parse(localStorage.getItem('hq-stock')||'null');if(_sk&&_sk.length){STK.rows=_sk;STK.loaded=true}}catch(e){}
+function stkSave(){try{localStorage.setItem('hq-stock',JSON.stringify(STK.rows.slice(-400)))}catch(e){}}
+function stkPull(force){if(!CFG.url)return;if(!force&&Date.now()-STK.t<45000)return;STK.t=Date.now();
+ getTab('stocklog').then(function(j){
+  if(j&&j.rows){STK.rows=j.rows;STK.loaded=true;STK.err='';stkSave()}
+  else STK.err=j&&j.error==='token'?'The secret code does not match, so the stock log could not be read.':j&&j.error==='server'?'The Sheet could not be read'+(j.message?': '+String(j.message).slice(0,90):'')+'.':'Apps Script is out of date, so the stock log could not be read. Paste the latest apps-script.gs, then Deploy, Manage deployments, Edit, New version.';
+  if(!document.querySelector('.sheet-bg')&&(tab==='stock'||tab==='more'))render(true)}).catch(function(){STK.err='Could not reach your Sheet. '+(STK.loaded?'These are the last entries saved on this device.':'Check your connection and try again.');STK.t=0;if(!document.querySelector('.sheet-bg')&&tab==='stock')render(true)})}
+function stkSub(){if(!CFG.url)return 'Connect the Sheet first';if(!STK.loaded)return 'Picked up and handed over';var n=stkOpen(STK.rows,isoOf(TD)).length;return n?n+' waiting for handover':'Nothing waiting'}
+function stkErr(j,what){if(!j)return 'No answer from the Sheet. '+what+' was not saved.';if(j.error==='bad-request'&&j.message)return String(j.message)+'. '+what+' was not saved.';if(j.error==='not-found'&&j.message)return String(j.message)+'. '+what+' was not saved.';return actErr(j,what)}
+function stkDays(n){return n===0?'today':n===1?'1 day':n+' days'}
+function stockPage(){
+ var top='<div class="top"><div class="stats"><span style="color:var(--mute)">Nu Skin pickups</span></div><div class="capsule"><button data-act="menu" aria-label="Menu">'+ic('dots',20)+'</button><button data-stk="in" aria-label="Stock in">'+ic('plus',22)+'</button></div></div><div class="hrow"><h1>Stock</h1></div>';
+ if(!CFG.url)return top+'<p class="note">Connect the Sheet first in Sync.</p>';
+ var h=top;
+ if(STK.err)h+='<div class="flag" style="margin:6px 0">'+esc(STK.err)+'</div>';
+ if(!STK.loaded)return h+'<div class="missed"><b>Loading the stock log</b><p class="meta" style="margin:6px 0 0">If this stays empty, check your connection.</p><button class="btn" data-stk="in">+ Stock in</button></div>';
+ var open=stkOpen(STK.rows,isoOf(TD)),G=stkGroups(open);
+ h+='<div class="gp"><span class="gpb aft">'+ic('inbox',16)+'Waiting for handover <em>'+open.length+'</em></span></div>';
+ if(!G.length)h+='<div class="missed" style="margin-top:0"><b>Nothing waiting</b><p class="meta" style="margin:6px 0 0">Everything picked up has been handed over.</p></div>';
+ G.forEach(function(g){
+  h+='<div class="stk-c"><b>'+esc(g.name)+'</b><span class="meta">'+g.list.length+(g.list.length===1?' item':' items')+'</span></div><div class="list">'+g.list.map(function(x){
+   return '<div class="stk-r"><div class="stk-t"><b>'+esc(x.items)+'</b><small>'+esc((x.invoice?x.invoice+' · ':'')+dLab(x.date)+' · '+x.id)+'</small></div><span class="stk-d'+(x.days>=7?' old':'')+'">'+stkDays(x.days)+'</span><div class="stk-a">'+(x.photo?'<a class="chip" href="'+esc(x.photo)+'" target="_blank" rel="noopener">Photo</a>':'')+'<button class="chip stk-go" data-stk="out:'+esc(x.id)+'">Handed over</button></div></div>'}).join('')+'</div>'});
+ var H=STK.rows.slice().sort(function(a,b){var x=String(a['Logged at']||''),y=String(b['Logged at']||'');return x<y?1:x>y?-1:0}).slice(0,30);
+ h+='<div class="gp"><span class="gpb nod">'+ic('clock',16)+'History <em>'+H.length+'</em></span></div>';
+ h+=H.length?'<div class="list">'+H.map(function(r){var out=String(r['Type']).toUpperCase()==='OUT';
+  return '<div class="stk-r"><span class="stk-ty '+(out?'o':'i')+'">'+(out?'OUT':'IN')+'</span><div class="stk-t"><b>'+esc(r['Customer']||'')+'</b><small>'+esc(r['Items']||'')+'</small><small>'+esc(dLab(r['Date'])+' · '+(r['Entry ID']||''))+'</small></div>'+(r['Photo link']?'<a class="chip" href="'+esc(r['Photo link'])+'" target="_blank" rel="noopener">Photo</a>':'')+'</div>'}).join('')+'</div>':'<p class="note">No entries yet.</p>';
+ return h+'<p class="meta gfoot"><button class="chip" data-stk="pull">Refresh</button></p>'}
+/* Resizes on the device: longest side 1600px, JPEG 0.8. Resolves {name,mime,base64,kb} */
+function stkPhoto(file,name){return new Promise(function(res,rej){
+ var u=URL.createObjectURL(file),im=new Image();
+ im.onload=function(){var w=im.naturalWidth,h=im.naturalHeight,k=Math.min(1,1600/Math.max(w,h)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(w*k));c.height=Math.max(1,Math.round(h*k));
+  c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);
+  var d=c.toDataURL('image/jpeg',0.8),b=d.slice(d.indexOf(',')+1);res({name:name,mime:'image/jpeg',base64:b,kb:Math.round(b.length*0.75/1024)})};
+ im.onerror=function(){URL.revokeObjectURL(u);rej(new Error('The photo could not be opened'))};im.src=u})}
+function stkForm(o){
+ o=o||{};var out=o.type==='OUT',photo=null,busy=false;
+ var names=stkNames(STK.rows,(typeof people!=='undefined'?people:[]).map(function(p){return p.n})),rec=out?[]:stkRecent(STK.rows,8);
+ var s=sheet('<h3>'+(out?'Handed over':'Stock in')+'</h3>'+(out?'<p class="meta" style="margin:0">This closes '+esc(o.closes)+'.</p>':'')+
+  '<div class="lbl">Date</div><input id="sd" type="date" value="'+isoOf(TD)+'">'+
+  '<div class="lbl">Invoice</div><input id="si" type="text" placeholder="Invoice number" autocomplete="off" value="'+esc(o.invoice||'')+'">'+
+  '<div class="lbl">Customer</div><input id="sc" type="text" list="stkcl" placeholder="Name" autocomplete="off" value="'+esc(o.customer||'')+'"><datalist id="stkcl">'+names.map(function(n){return '<option value="'+esc(n)+'">'}).join('')+'</datalist>'+
+  (out?'':'<div class="lbl">Ordered via (optional)</div><input id="sv" type="text" placeholder="WhatsApp, event, Nu Skin app" autocomplete="off" value="'+esc(o.via||'')+'">')+
+  '<div class="lbl">Items</div><input id="st" type="text" placeholder="2 TrimShake vanilla" autocomplete="off" value="'+esc(o.items||'')+'">'+
+  (rec.length?'<div class="chips" style="flex-wrap:wrap">'+rec.map(function(x,i){return '<button class="chip" data-rec="'+i+'" style="min-height:36px">'+esc(x.length>34?x.slice(0,33)+'…':x)+'</button>'}).join('')+'</div>':'')+
+  (out?'':'<div class="lbl">Location</div><input id="sl" type="text" autocomplete="off" value="Nu Skin Alam Sutera">')+
+  '<div class="lbl">Notes</div><input id="sn" type="text" placeholder="Optional" autocomplete="off">'+
+  '<div class="lbl">Photo (optional)</div><input id="sp" type="file" accept="image/*" capture="environment"><p class="meta" id="spm" style="margin:0"></p>'+
+  '<div class="flag stkerr" style="margin:0" hidden></div><button class="btn" id="ss" style="margin-top:0">Save</button><button class="btn alt" data-close="1" style="margin-top:0">Cancel</button>');
+ var $s=function(q){return s.querySelector(q)},err=function(m){var e=$s('.stkerr');e.textContent=m;e.hidden=!m};
+ s.addEventListener('click',function(e){var c=e.target.closest('[data-rec]');if(!c)return;var t=rec[+c.dataset.rec],f=$s('#st');f.value=f.value.trim()?f.value.trim().replace(/[,\s]+$/,'')+', '+t:t});
+ $s('#sp').onchange=function(){var f=this.files&&this.files[0];photo=null;if(!f){$s('#spm').textContent='';return}$s('#spm').textContent='Getting the photo ready...';
+  var d=$s('#sd').value||isoOf(TD),inv=$s('#si').value.trim()||'stock';
+  stkPhoto(f,d+' '+(out?'OUT':'IN')+' '+inv.replace(/[\\\/:*?"<>|]+/g,'-')+'.jpg').then(function(p){photo=p;$s('#spm').textContent='Photo ready, '+p.kb+' KB'}).catch(function(x){photo=null;$s('#spm').textContent='';err(String(x&&x.message||x).slice(0,100)+'. You can save without a photo.')})};
+ $s('#ss').onclick=function(){if(busy)return;err('');
+  var v=function(q){var e=$s(q);return e?e.value.trim():''},d=v('#sd'),cu=v('#sc'),it=v('#st');
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(d)){err('Pick a date');return}if(!cu){err('Write the customer name');return}if(!it){err('Write the items');return}
+  if(!CFG.url){err('Connect the Sheet first in Sync. Nothing was saved.');return}
+  var inv=v('#si');if(photo)photo.name=d+' '+(out?'OUT':'IN')+' '+(inv||'stock').replace(/[\\\/:*?"<>|]+/g,'-')+'.jpg';
+  var body={action:'stockadd',type:out?'OUT':'IN',date:d,invoice:inv,customer:cu,orderedVia:v('#sv'),items:it,location:out?'':v('#sl'),notes:v('#sn')};
+  if(out)body.closes=o.closes;if(photo)body.photo={name:photo.name,mime:photo.mime,base64:photo.base64};
+  busy=true;var b=this;b.disabled=true;b.textContent=photo?'Saving with photo...':'Saving...';
+  postAct(body).then(function(j){busy=false;
+   if(j&&j.ok){s.remove();toast('Saved '+j.id);haptic(true);STK.rows.push(j.row);STK.loaded=true;stkSave();if(tab==='stock')render(true);stkPull(true)}
+   else{b.disabled=false;b.textContent='Save';err(stkErr(j,'The entry'))}
+  }).catch(function(){busy=false;b.disabled=false;b.textContent='Save';err('Could not reach the Sheet. The entry may not have been saved. Check History before you try again.');stkPull(true)})}}
+document.addEventListener('click',function(e){var el=e.target.closest('[data-stk]');if(!el)return;var v=el.dataset.stk;
+ if(v==='in'){if(!CFG.url){toast('Connect the Sheet first in Sync');return}stkForm({});return}
+ if(v==='pull'){stkPull(true);toast('Refreshing');return}
+ if(v.indexOf('out:')===0){var id=v.slice(4),x=stkOpen(STK.rows,isoOf(TD)).filter(function(r){return r.id===id})[0];if(!x){toast('That item is not waiting any more. Refresh the list.');return}
+  stkForm({type:'OUT',closes:x.id,customer:x.customer,invoice:x.invoice,items:x.items})}});
 document.addEventListener('click',function(e){
  var el=e.target.closest('[data-genup],[data-jr],[data-brain],[data-gall],[data-gvol],[data-gpast],[data-gtog],[data-gwa],[data-gt],[data-tgset],[data-today],[data-tab],[data-done],[data-fold],[data-day],[data-add],[data-open],[data-act],[data-pv],[data-ptoggle],[data-msg],[data-igm],[data-log],[data-next],[data-pdet],[data-jump],[data-tt],[data-rm],[data-rmo],[data-rop],[data-copy],[data-wa],[data-addp],[data-goto],[data-ct],[data-cmove],[data-cv],[data-idea],[data-mode],[data-theme-set],[data-gotab],[data-sync],[data-impor],[data-hab],[data-trips],[data-hx],[data-tback],[data-ttick],[data-tcopy],[data-fudone],[data-evdone],[data-pprod],[data-promo],[data-newlist],[data-laddm],[data-lmenu],[data-lmst],[data-lmprod],[data-lmtick],[data-buy],[data-edit],[data-hs],[data-fwa],[data-lwa],[data-score],[data-rwa],[data-bdwa],[data-chkin],[data-chkwa],[data-bulk],[data-tmove],[data-nbwa],[data-pstage],[data-qopen],[data-qmsg],[data-reply],[data-unsent],[data-fix],[data-fresh],[data-gv],[data-qo],[data-qpath],[data-qn],[data-qmore],[data-qm],[data-qi],[data-qsave],[data-fx]');if(!el)return;
  var d=el.dataset;

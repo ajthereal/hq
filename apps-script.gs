@@ -1,6 +1,7 @@
 // HQ sync. Paste into script.google.com, change TOKEN, deploy as Web app.
 // After pasting a new version of this file you MUST re-deploy: Deploy > Manage deployments > Edit (pencil) > Version: New version > Deploy.
-// Otherwise the web app keeps running the old code and new actions (teamupdate, journalupdate, inboxadd) answer bad-request.
+// Otherwise the web app keeps running the old code and new actions (teamupdate, journalupdate, inboxadd, stockadd) answer bad-request.
+// Stock needs one more thing: run authDrive once after pasting, so the script may open the stock Sheet and save photos to Drive.
 const TOKEN = 'CHANGE-THIS-TO-YOUR-SECRET-CODE';
 
 function ss_() {
@@ -72,6 +73,7 @@ function doGet(e) {
     if (e.parameter.name === '_rec') return json_(recs_());
     if (e.parameter.name === '_waudio') return json_(waudio_());
     if (e.parameter.name === '_file') return json_(file_(e.parameter.id, Number(e.parameter.part) || 0));
+    if (e.parameter.name === 'stocklog') return json_(stocklog_());
     if (e.parameter.name === 'events') return json_({ rows: events_(e.parameter.from, e.parameter.to) });
     // Reads never wait for the lock: saves overwrite in place, so a tab is never empty mid-save.
     return json_({ rows: read_(e.parameter.name) });
@@ -87,13 +89,14 @@ function doPost(e) {
     CalendarApp.getDefaultCalendar().createEvent(b.title, st, new Date(st.getTime() + (b.minutes || 120) * 60000));
     return json_({ ok: true });
   }
-  if (b.action === 'teamupdate' || b.action === 'journalupdate' || b.action === 'inboxadd') {
+  if (b.action === 'teamupdate' || b.action === 'journalupdate' || b.action === 'inboxadd' || b.action === 'stockadd') {
     try {
       ss_(); // make sure the sheet exists before taking the lock
       const lock = LockService.getScriptLock(); lock.waitLock(30000);
       try {
         if (b.action === 'teamupdate') return json_(teamupdate_(b));
         if (b.action === 'journalupdate') return json_(journalupdate_(b));
+        if (b.action === 'stockadd') return json_(stockadd_(b));
         return json_(inboxadd_(b));
       } finally { lock.releaseLock(); }
     } catch (err) { return json_({ error: 'server', message: String(err) }); }
@@ -199,7 +202,7 @@ function waudio_() {
   return { rows: out, folder: folder.getUrl() };
 }
 // Run this once in the Apps Script editor to give the script permission to read Drive.
-function authDrive() { DriveApp.getFolderById(EBOOKS_FOLDER).getName(); DriveApp.getFolderById(RECORDINGS_FOLDER).getName(); DriveApp.getFolderById(WORSHIP_FOLDER).getName(); }
+function authDrive() { DriveApp.getFolderById(EBOOKS_FOLDER).getName(); DriveApp.getFolderById(RECORDINGS_FOLDER).getName(); DriveApp.getFolderById(WORSHIP_FOLDER).getName(); DriveApp.getFolderById(STOCK_FOLDER).getName(); SpreadsheetApp.openById(STOCK_SHEET).getName(); }
 
 // ---- Appending actions. These never rewrite a tab: they append rows or touch single rows. ----
 const TZ_ = 'Asia/Jakarta';
@@ -306,4 +309,66 @@ function inboxadd_(b) {
   const g = s.getRange(s.getLastRow() + 1, 1, 1, 3);
   g.setNumberFormat('@'); g.setValues([[now_('yyyy-MM-dd HH:mm:ss'), text, 'new']]);
   return { ok: true };
+}
+
+// ---- Stock: the Nu Skin stock in/out log lives in its own Sheet, tab "Log". It is append-only. ----
+const STOCK_SHEET = '18ZL4A9UFj0FwvnR4uPqemzCuYcSGx1aDzIc6RnnpM_Y';
+const STOCK_FOLDER = '1j3IlplvrCgFPTG1cpXXGKVpvcNWaPvAI';
+const STOCK_HEAD = ['Logged at', 'Date', 'Type', 'Invoice', 'Customer', 'Ordered via', 'Items', 'Location', 'Photo link', 'Status', 'Notes', 'Entry ID'];
+function stocktab_() {
+  const t = SpreadsheetApp.openById(STOCK_SHEET).getSheetByName('Log');
+  if (!t) throw new Error('The stock Sheet has no tab called Log');
+  return t;
+}
+function stockcell_(v, k) {
+  if (v instanceof Date) return Utilities.formatDate(v, TZ_, k === 'Logged at' ? 'yyyy-MM-dd HH:mm' : 'yyyy-MM-dd');
+  return String(v == null ? '' : v);
+}
+// GET name=stocklog: every row of the Log tab as an object keyed by the header names.
+function stocklog_() {
+  const v = stocktab_().getDataRange().getValues();
+  if (v.length < 2) return { rows: [] };
+  const h = v[0].map(x => String(x).trim());
+  return { rows: v.slice(1).filter(r => r.some(x => String(x).trim() !== '')).map(r => { const o = {}; h.forEach((k, i) => { if (k) o[k] = stockcell_(r[i], k); }); return o; }) };
+}
+// POST stockadd: {type, date, invoice, customer, orderedVia, items, location, notes, closes?, photo?:{name,mime,base64}}
+function stockadd_(b) {
+  const type = String(b.type || '').toUpperCase(), date = String(b.date || '');
+  const txt = (k, n) => String(b[k] == null ? '' : b[k]).trim().slice(0, n || 500);
+  if (type !== 'IN' && type !== 'OUT') return { error: 'bad-request', message: 'Type must be IN or OUT' };
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return { error: 'bad-request', message: 'The date is not valid' };
+  const customer = txt('customer', 200), items = txt('items', 1000);
+  if (!customer) return { error: 'bad-request', message: 'Customer is empty' };
+  if (!items) return { error: 'bad-request', message: 'Items is empty' };
+  const closes = txt('closes', 20).toUpperCase();
+  if (closes && !/^IN-\d+$/.test(closes)) return { error: 'bad-request', message: 'The IN number is not valid' };
+  const t = stocktab_(), v = t.getDataRange().getValues(), c = cols_(v, STOCK_HEAD);
+  if (Object.keys(c).some(k => c[k] < 0)) return { error: 'server', message: 'The Log tab needs the columns ' + STOCK_HEAD.join(', ') };
+  let max = 0, found = false;
+  for (let r = 1; r < v.length; r++) {
+    const id = String(v[r][c['Entry ID']]).trim(), m = /^(IN|OUT)-(\d+)$/.exec(id);
+    if (m && m[1] === type) max = Math.max(max, Number(m[2]));
+    if (closes && id === closes && String(v[r][c['Type']]).trim().toUpperCase() === 'IN') found = true;
+  }
+  if (closes && !found) return { error: 'not-found', message: closes + ' is not in the Log' };
+  const id = type + '-' + ('00' + (max + 1)).slice(-3);
+  let link = '';
+  if (b.photo && b.photo.base64) {
+    const safe = s => String(s).replace(/[\\/:*?"<>|]+/g, '-').trim();
+    const name = safe(b.photo.name || (date + ' ' + type + ' ' + (txt('invoice', 60) || id) + '.jpg')).slice(0, 120);
+    const blob = Utilities.newBlob(Utilities.base64Decode(String(b.photo.base64)), String(b.photo.mime || 'image/jpeg'), name);
+    link = DriveApp.getFolderById(STOCK_FOLDER).createFile(blob).getUrl();
+  }
+  let notes = txt('notes', 1000);
+  if (closes) notes = (notes ? notes + '; ' : '') + 'closes ' + closes;
+  const row = new Array(v[0].length).fill('');
+  const put = (k, x) => { row[c[k]] = x; };
+  put('Logged at', now_('yyyy-MM-dd HH:mm')); put('Date', date); put('Type', type); put('Invoice', txt('invoice', 100));
+  put('Customer', customer); put('Ordered via', txt('orderedVia', 100)); put('Items', items);
+  put('Location', txt('location', 200) || (type === 'IN' ? 'Nu Skin Alam Sutera' : '')); put('Photo link', link);
+  put('Status', type === 'IN' ? 'Picked up, not handed over' : 'Handed over'); put('Notes', notes); put('Entry ID', id);
+  const g = t.getRange(t.getLastRow() + 1, 1, 1, v[0].length);
+  g.setNumberFormat('@'); g.setValues([row]);
+  const o = {}; STOCK_HEAD.forEach(k => { o[k] = String(row[c[k]]); });
+  return { ok: true, id: id, row: o };
 }

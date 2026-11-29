@@ -324,6 +324,18 @@ pre{margin:10px 0 0;font:12px/1.55 ui-monospace,Menlo,monospace;white-space:pre-
 .btn[disabled]{opacity:.4}
 .sheet input{height:46px;border-radius:99px;background:var(--bg);border:1px solid var(--line);color:var(--ink);font:inherit;font-size:16px;padding:0 18px;width:100%}
 .bubble{background:var(--eve-bg);color:var(--eve-ink);border-radius:20px 20px 5px 20px;padding:12px 14px;font-size:14px}
+.gu-l{font-size:12.5px;color:var(--mute);font-weight:600;margin:0 0 5px 4px;display:block}
+.gu-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.sheet input[type=file]{height:auto;padding:12px 16px;border-radius:18px;font-size:14px}
+.sheet input[type=date],.sheet input[type=time]{min-width:0;-webkit-appearance:none;appearance:none}
+.gu-sum{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--mute);font-variant-numeric:tabular-nums}
+.gu-sum b{color:var(--ink)}
+.gu-box{max-height:240px;overflow:auto;border-radius:16px;background:var(--bg)}
+.gu-t{width:100%;border-collapse:collapse;font-size:12.5px;font-variant-numeric:tabular-nums}
+.gu-t th{position:sticky;top:0;background:var(--card2);text-align:left;font-weight:600;color:var(--mute);padding:7px 10px}
+.gu-t td{padding:6px 10px;border-top:1px solid var(--line);vertical-align:top}
+.gu-t td:last-child,.gu-t th:last-child{text-align:right;white-space:nowrap}
+.gu-t td:nth-child(2){word-break:break-word}
 .lbl{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--mute);font-weight:600}
 .toast{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom,0px));background:var(--btn);color:var(--btn-ink);padding:10px 18px;border-radius:99px;font-weight:600;font-size:13px;z-index:40;max-width:90%;text-align:center;animation:up .25s ease-out}
 .wide .toast{bottom:24px}
@@ -2040,10 +2052,60 @@ function reportText(){
  if(need.length)L.push('Behind pace, needs a call: '+need.join(', '));
  return L.join('\n')}
 function teamRep(){return '<div class="card"><h2>Daily report to upline</h2><p>Built from the numbers above, in the same format as now.</p><pre id="wat">'+esc(reportText())+'</pre><button class="btn" data-copy="1">Copy and open WhatsApp</button></div>'}
+/* ---------- Monitoring: Upload Genealogy PDF (preview first, then append to teamdata through Apps Script) ---------- */
+function guNow(){try{var p={};new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jakarta',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date()).forEach(function(x){p[x.type]=x.value});return {d:p.year+'-'+p.month+'-'+p.day,t:p.hour+':'+p.minute}}catch(e){var n=new Date(Date.now()+7*36e5).toISOString();return {d:n.slice(0,10),t:n.slice(11,16)}}}
+function guPost(body){
+ if(!CFG.url)return Promise.reject({m:'Not connected. Open Settings and sync, connect your Sheet, then try again.'});
+ body.token=CFG.token;
+ return fetch(CFG.url,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify(body)}).catch(function(){throw {m:'Could not reach your Sheet. Check your connection and try again.'}}).then(function(r){return r.text()}).then(function(t){var j;try{j=JSON.parse(t)}catch(e){throw {m:'The Apps Script answered with an error page. Open Apps Script, run any function once to approve the new permissions, then deploy a new version.'}}
+  if(j.error==='token')throw {m:'The secret code does not match the one in your Apps Script. Check Settings and sync.'};
+  if(j.error==='bad-request')throw {m:'Your Apps Script is still the old version and cannot read PDFs yet. Paste the new apps-script.gs, then Deploy, Manage deployments, edit, New version.'};
+  if(j.error)throw {m:'The Apps Script reported a problem'+(j.message?': '+j.message:'.')};
+  if(!j.ok)throw {m:j.message||'Something went wrong. Nothing was written.',dup:j.code==='duplicate'};
+  return j})}
+function genUpload(){
+ var n=guNow();
+ var b=sheet('<h3>Upload Genealogy PDF</h3><p class="meta" style="margin:0">Pick the Team Genealogy PDF. You see the rows first. Nothing is saved until you tap Write to HQ, and old rows are never changed.</p>'+
+  '<div><label class="gu-l" for="guf">PDF file</label><input id="guf" type="file" accept="application/pdf,.pdf"></div>'+
+  '<div class="gu-row"><div><label class="gu-l" for="gud">As of date</label><input id="gud" type="date" value="'+n.d+'"></div><div><label class="gu-l" for="gut">As of time</label><input id="gut" type="time" value="'+n.t+'"></div></div>'+
+  '<p class="meta" style="margin:-4px 0 0">Jakarta time. Defaults to now.</p>'+
+  '<div id="gum" role="status" aria-live="polite"></div><div id="gup"></div>'+
+  '<button class="btn" id="gpv" style="margin:0">Preview</button><button class="btn" id="gwr" style="margin:0;display:none">Write to HQ</button><button class="btn alt" data-close="1" style="margin:0">Close</button>');
+ var msg=b.querySelector('#gum'),pv=b.querySelector('#gup'),bp=b.querySelector('#gpv'),bw=b.querySelector('#gwr'),tok=null;
+ function say(t){msg.innerHTML=t?'<div class="flag">'+esc(t)+'</div>':''}
+ function reset(){tok=null;bw.style.display='none';pv.innerHTML='';say('')}
+ ['guf','gud','gut'].forEach(function(id){b.querySelector('#'+id).addEventListener('change',reset)});
+ bp.onclick=function(){
+  var f=b.querySelector('#guf').files[0],d=b.querySelector('#gud').value,t=b.querySelector('#gut').value;reset();
+  if(!f){say('Choose the PDF first.');return}
+  if(!d||!t){say('Enter the as-of date and time.');return}
+  if(f.size>10*1024*1024){say('This file is over 10 MB. Please use the original Genealogy PDF.');return}
+  bp.disabled=true;bp.textContent='Reading the PDF...';
+  var fr=new FileReader();
+  fr.onerror=function(){bp.disabled=false;bp.textContent='Preview';say('Could not open that file on this device. Pick it again.')};
+  fr.onload=function(){
+   var data=String(fr.result),i=data.indexOf(',');
+   guPost({action:'genealogyPreview',pdf:data.slice(i+1),name:f.name,date:d,time:t}).then(function(j){
+    bp.disabled=false;bp.textContent='Preview again';tok=j.token;
+    var cnt={};j.rows.forEach(function(r){cnt[r[0]]=(cnt[r[0]]||0)+1});
+    var rows=j.rows.map(function(r){return '<tr><td>'+esc(r[0])+'</td><td>'+esc(r[2])+'</td><td>'+esc(r[3])+'</td></tr>'}).join('');
+    pv.innerHTML='<div class="gu-sum"><span><b>'+esc(j.account)+'</b></span><span>Period <b>'+esc(j.period)+'</b></span><span><b>'+j.memberCount+'</b> members</span><span><b>'+j.rows.length+'</b> rows</span><span>Starts at row <b>'+j.startRow+'</b></span></div>'+
+     '<div class="gu-sum" style="margin-top:4px">'+Object.keys(cnt).map(function(k){return '<span>'+esc(k)+' <b>'+cnt[k]+'</b></span>'}).join('')+'</div>'+
+     (j.warnings&&j.warnings.length?j.warnings.map(function(w){return '<div class="flag">'+esc(w)+'</div>'}).join(''):'')+
+     '<div class="gu-box" style="margin-top:10px" tabindex="0"><table class="gu-t"><thead><tr><th>Type</th><th>Name</th><th>Value</th></tr></thead><tbody>'+rows+'</tbody></table></div>';
+    bw.style.display='';bw.disabled=false;bw.textContent='Write to HQ ('+j.rows.length+' rows)';haptic()
+   }).catch(function(e){bp.disabled=false;bp.textContent='Preview';say(e&&e.m||'Something went wrong. Nothing was written.')})};
+  fr.readAsDataURL(f)};
+ bw.onclick=function(){
+  if(!tok)return;bw.disabled=true;bw.textContent='Writing...';bp.disabled=true;
+  guPost({action:'genealogyWrite',preview:tok}).then(function(j){
+   b.remove();toast('Added '+j.count+' rows to HQ (rows '+j.firstRow+' to '+j.lastRow+')');haptic(true);pullTeam()
+  }).catch(function(e){bp.disabled=false;bw.disabled=false;bw.textContent='Write to HQ';say((e&&e.m||'Something went wrong.')+' Check teamdata before trying again.');if(e&&e.dup){bw.style.display='none'}})};
+}
 function team(){
  var tabs=['Pulse','Volume','Rhythm','Meetings','Convention','Report','Long game'],M=teamModel();
  var h='<div class="top"><div class="stats"><span style="color:var(--mute)">'+(M?pLab(M.cur)+(M.note?' · '+esc(M.note):''):'Team')+'</span></div><div class="capsule"><button data-act="menu" aria-label="Menu">'+ic('dots',20)+'</button><button data-add="today" aria-label="Add">'+ic('plus',22)+'</button></div></div>';
- h+='<div class="hrow"><h1>Monitoring</h1><small>'+(M?pLab(M.cur):'')+'</small></div><p class="sub">PT. Alvacy Hana Utama</p>';
+ h+='<div class="hrow"><h1>Monitoring</h1><small>'+(M?pLab(M.cur):'')+'</small></div><p class="sub">PT. Alvacy Hana Utama</p><div style="margin:8px 0 2px"><button class="chip" data-gup="1">Upload PDF</button></div>';
  if(wide()){
   var g=teamGrowth(),v=teamVolume(),rt=teamRhythm(),m=teamMeet(),c=teamConv(),pl=teamPulse();
   var PV=pvData();return h+tErr()+'<div style="margin:6px 0">'+(PV?fresh(PV):'<span class="meta">No genealogy data yet</span>')+'</div>'+pl[0]+'<div class="tgrid">'+pl.slice(1).concat(v.filter(Boolean).concat(rt.length>4?[rt[0],rt[1],rt[3],rt[2],rt[4]]:rt,[m[0],m[1]]).concat(c,[teamRep()]),g).join('')+'</div>'}
@@ -3763,8 +3825,9 @@ function completeTask(el){
   setTimeout(function(){render(true);if(wasLate>0&&lateTasks().length===0){haptic(true);toast('Nothing overdue. Nothing missed.');var f=$('#spk');f&&burst(f,true)}},REDUCE?0:760);
  }else{row.classList.remove('done','pop');haptic(false);setTimeout(function(){render(true)},120)}}
 document.addEventListener('click',function(e){
- var el=e.target.closest('[data-gall],[data-gvol],[data-gpast],[data-gtog],[data-gwa],[data-gt],[data-tgset],[data-today],[data-tab],[data-done],[data-fold],[data-day],[data-add],[data-open],[data-act],[data-pv],[data-ptoggle],[data-msg],[data-igm],[data-log],[data-next],[data-pdet],[data-jump],[data-tt],[data-rm],[data-rmo],[data-rop],[data-copy],[data-wa],[data-addp],[data-goto],[data-ct],[data-cmove],[data-cv],[data-idea],[data-mode],[data-theme-set],[data-gotab],[data-sync],[data-impor],[data-hab],[data-trips],[data-hx],[data-tback],[data-ttick],[data-tcopy],[data-fudone],[data-evdone],[data-pprod],[data-promo],[data-newlist],[data-laddm],[data-lmenu],[data-lmst],[data-lmprod],[data-lmtick],[data-buy],[data-edit],[data-hs],[data-fwa],[data-lwa],[data-score],[data-rwa],[data-bdwa],[data-chkin],[data-chkwa],[data-bulk],[data-tmove],[data-nbwa],[data-pstage],[data-qopen],[data-qmsg],[data-reply],[data-unsent],[data-fix],[data-fresh],[data-gv],[data-qo],[data-qpath],[data-qn],[data-qmore],[data-qm],[data-qi],[data-qsave],[data-fx]');if(!el)return;
+ var el=e.target.closest('[data-gall],[data-gvol],[data-gpast],[data-gtog],[data-gwa],[data-gt],[data-gup],[data-tgset],[data-today],[data-tab],[data-done],[data-fold],[data-day],[data-add],[data-open],[data-act],[data-pv],[data-ptoggle],[data-msg],[data-igm],[data-log],[data-next],[data-pdet],[data-jump],[data-tt],[data-rm],[data-rmo],[data-rop],[data-copy],[data-wa],[data-addp],[data-goto],[data-ct],[data-cmove],[data-cv],[data-idea],[data-mode],[data-theme-set],[data-gotab],[data-sync],[data-impor],[data-hab],[data-trips],[data-hx],[data-tback],[data-ttick],[data-tcopy],[data-fudone],[data-evdone],[data-pprod],[data-promo],[data-newlist],[data-laddm],[data-lmenu],[data-lmst],[data-lmprod],[data-lmtick],[data-buy],[data-edit],[data-hs],[data-fwa],[data-lwa],[data-score],[data-rwa],[data-bdwa],[data-chkin],[data-chkwa],[data-bulk],[data-tmove],[data-nbwa],[data-pstage],[data-qopen],[data-qmsg],[data-reply],[data-unsent],[data-fix],[data-fresh],[data-gv],[data-qo],[data-qpath],[data-qn],[data-qmore],[data-qm],[data-qi],[data-qsave],[data-fx]');if(!el)return;
  var d=el.dataset;
+ if(d.gup){genUpload();return}
  if(d.gt){GTAB=d.gt;render(true);return}
  if(d.gall){gAll(d.gall==='1');return}
  if(d.gvol){GVOL=!GVOL;render(true);return}

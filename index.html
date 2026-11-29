@@ -3840,10 +3840,15 @@ function gpStart(file){
   return getTab('teamdata').then(function(j){
    if(j.error||!j.rows){fail('Could not read the Sheet','Nothing was saved. Check your connection and try again.');return}
    var T=j.rows.filter(function(x){return x.type});
-   if(T.some(function(x){return x.type==='snap'&&dIso(x.period)===asof})){fail('Already saved','The Sheet already has a snapshot as of '+dLab(asof)+'. Nothing was written.');return}
-   wait.remove();GPST={P:P,asof:asof,prev:gpPrev(T,asof)};gpPreview()})}).catch(function(err){fail('Could not read the PDF','Nothing was saved. '+String(err&&err.message||err).slice(0,120))})}
+   var same=T.filter(function(x){return x.type==='snap'&&dIso(x.period)===asof}),redo=false;
+   if(same.length){var sm={};same.forEach(function(x){var o=jparse(x.note,{});sm[x.scope]=nf(x.value)+'|'+(o.ltsv==null?'':+o.ltsv)});
+    var diff=same.length!==P.rows.length||P.rows.some(function(r){var k=sm[r.name];return k==null||k!==r.gsv+'|'+(r.lvl===0||r.ltsv==null?'':r.ltsv)});
+    if(!diff){fail('Already saved','The Sheet already has this snapshot as of '+dLab(asof)+', and the numbers have not changed. Nothing was written.');return}
+    redo=true}
+   wait.remove();GPST={P:P,asof:asof,redo:redo,prev:gpPrev(T,asof)};gpPreview()})}).catch(function(err){fail('Could not read the PDF','Nothing was saved. '+String(err&&err.message||err).slice(0,120))})}
 function gpPreview(){
  var S=GPST,P=S.P,sm=gpSummary(P),R=P.rows,prev=S.prev,h='<h3>Genealogy PDF</h3><p class="meta" style="margin:0">'+pLab(P.period)+' · as of '+dLab(S.asof)+' · '+R.length+' people</p>';
+ if(S.redo)h+='<p class="meta" style="margin:0">The Sheet already has a snapshot for this day with other numbers. Saving replaces it.</p>';
  var row=function(a,b){return '<div class="lt"><b>'+esc(a)+'</b><span class="meta">'+esc(b)+'</span></div>'};
  h+=row('Org TOV',gpFmt(sm.org))+row('Personal (root GSV)',gpFmt(sm.personal));
  h+='<div class="lbl">Legs</div>'+sm.legs.map(function(l){return row(l.name,gpFmt(l.ltsv))}).join('');
@@ -3857,7 +3862,7 @@ function gpPreview(){
  h+='<button class="btn" id="gps">Save</button><button class="btn alt" data-close="1" style="margin-top:0">Cancel</button>';
  var sb=sheet(h);
  sb.querySelector('#gps').onclick=function(){var b=this;b.disabled=true;b.textContent='Saving...';
-  postAct({action:'teamupdate',period:P.period,asof:S.asof,people:R.map(function(r){return {lvl:r.lvl,name:r.name,title:r.title,bblk:r.bblk,gsv:r.gsv,ltsv:r.ltsv,flex:r.flex}})}).then(function(j){
+  postAct({action:'teamupdate',period:P.period,asof:S.asof,replace:!!S.redo,people:R.map(function(r){return {lvl:r.lvl,name:r.name,title:r.title,bblk:r.bblk,gsv:r.gsv,ltsv:r.ltsv,flex:r.flex}})}).then(function(j){
    if(j&&j.ok){sb.remove();toast('Saved: '+j.people+' people, as of '+dLab(S.asof));haptic(true);GPST=null;pullTeam();pullGen()}
    else{b.disabled=false;b.textContent='Save';var m=sb.querySelector('.gperr');if(!m){m=document.createElement('div');m.className='flag gperr';m.style.margin='0';b.parentNode.insertBefore(m,b)}m.textContent=actErr(j,'The snapshot')}
   }).catch(function(){b.disabled=false;b.textContent='Save';toast('Could not reach the Sheet. Nothing was saved. Try again.')})}}

@@ -213,7 +213,7 @@ function cols_(vals, names) { // header row -> column indexes (0-based), -1 if m
   names.forEach(n => { o[n] = h.indexOf(n); }); return o;
 }
 // Genealogy PDF, parsed in HQ. people = [{lvl,name,title,bblk,gsv,ltsv,flex}] in PDF order.
-// teamdata: tov and pv rows of the period are updated in place (else appended), snap rows are always appended.
+// teamdata: tov and pv rows of the period are updated in place (else appended), snap rows are appended; a same-day re-upload with b.replace first removes that day's snap rows.
 // treenodes: a new Team snapshot is appended (older snapshots stay).
 function teamupdate_(b) {
   const P = b.people, period = String(b.period || ''), asof = String(b.asof || '');
@@ -244,8 +244,12 @@ function teamupdate_(b) {
   if (!vals.length || !String(vals[0][0]).trim()) { t.getRange(1, 1, 1, 5).setNumberFormat('@').setValues([['type', 'period', 'scope', 'value', 'note']]); vals = [['type', 'period', 'scope', 'value', 'note']]; }
   const c = cols_(vals, ['type', 'period', 'scope', 'value', 'note']);
   if (Object.keys(c).some(k => c[k] < 0)) return { error: 'server', message: 'teamdata needs the columns type, period, scope, value, note' };
-  for (let r = 1; r < vals.length; r++) if (String(vals[r][c.type]) === 'snap' && day_(vals[r][c.period]) === asof) return { error: 'exists' };
+  const old = [];
+  for (let r = 1; r < vals.length; r++) if (String(vals[r][c.type]) === 'snap' && day_(vals[r][c.period]) === asof) old.push(r + 1);
+  if (old.length && !b.replace) return { error: 'exists' };
   backup_('teamdata');
+  // same-day re-upload with new numbers: drop that day's snap rows first (bottom up), then reread
+  if (old.length) { old.reverse().forEach(r => t.deleteRow(r)); vals = t.getDataRange().getValues(); }
   const at = {};
   for (let r = 1; r < vals.length; r++) { const ty = String(vals[r][c.type]); if (ty === 'tov' || ty === 'pv') at[ty + '|' + day_(vals[r][c.period]).slice(0, 7) + '|' + vals[r][c.scope]] = r + 1; }
   const add = [], n = { tov: [0, 0], pv: [0, 0] };

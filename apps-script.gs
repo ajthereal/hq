@@ -347,27 +347,32 @@ function stocklog_() {
   const h = v[0].map(x => String(x).trim());
   return { rows: v.slice(1).filter(r => r.some(x => String(x).trim() !== '')).map(r => { const o = {}; h.forEach((k, i) => { if (k) o[k] = stockcell_(r[i], k); }); return o; }) };
 }
-// POST stockadd: {type, date, invoice, customer, orderedVia, items, location, notes, closes?, photo?:{name,mime,base64}}
+// Type ORDER = an order placed on the Nu Skin website (ids ORD-001...). It is closed by a later IN or OUT row whose Notes say "closes ORD-xxx".
+// POST stockadd: {type (ORDER, IN or OUT), date, invoice, customer, orderedVia, items, location, notes, closes?, photo?:{name,mime,base64}}
 function stockadd_(b) {
   const type = String(b.type || '').toUpperCase(), date = String(b.date || '');
   const txt = (k, n) => String(b[k] == null ? '' : b[k]).trim().slice(0, n || 500);
-  if (type !== 'IN' && type !== 'OUT') return { error: 'bad-request', message: 'Type must be IN or OUT' };
+  if (type !== 'IN' && type !== 'OUT' && type !== 'ORDER') return { error: 'bad-request', message: 'Type must be ORDER, IN or OUT' };
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return { error: 'bad-request', message: 'The date is not valid' };
   const customer = txt('customer', 200), items = txt('items', 1000);
   if (!customer) return { error: 'bad-request', message: 'Customer is empty' };
   if (!items) return { error: 'bad-request', message: 'Items is empty' };
   const closes = txt('closes', 20).toUpperCase();
-  if (closes && !/^IN-\d+$/.test(closes)) return { error: 'bad-request', message: 'The IN number is not valid' };
+  if (closes && !/^(IN|ORD)-\d+$/.test(closes)) return { error: 'bad-request', message: 'The IN or ORD number is not valid' };
+  if (closes && type === 'ORDER') return { error: 'bad-request', message: 'An order cannot close another entry' };
+  const prefix = type === 'ORDER' ? 'ORD' : type, loc0 = txt('location', 200);
+  if (type === 'ORDER' && ['Jakarta Showcase', 'WIC Alam Sutera', 'Delivery: my home', 'Delivery: client direct'].indexOf(loc0) < 0) return { error: 'bad-request', message: 'Pick a pickup place or a delivery option' };
+  if (closes && /^ORD-/.test(closes) && type === 'OUT' && loc0 !== 'Delivery: client direct') return { error: 'bad-request', message: 'Only a client direct delivery can close an order with an OUT' };
   const t = stocktab_(), v = t.getDataRange().getValues(), c = cols_(v, STOCK_HEAD);
   if (Object.keys(c).some(k => c[k] < 0)) return { error: 'server', message: 'The Log tab needs the columns ' + STOCK_HEAD.join(', ') };
   let max = 0, found = false;
   for (let r = 1; r < v.length; r++) {
-    const id = String(v[r][c['Entry ID']]).trim(), m = /^(IN|OUT)-(\d+)$/.exec(id);
-    if (m && m[1] === type) max = Math.max(max, Number(m[2]));
-    if (closes && id === closes && String(v[r][c['Type']]).trim().toUpperCase() === 'IN') found = true;
+    const id = String(v[r][c['Entry ID']]).trim(), m = /^(IN|OUT|ORD)-(\d+)$/.exec(id);
+    if (m && m[1] === prefix) max = Math.max(max, Number(m[2]));
+    if (closes && id === closes && String(v[r][c['Type']]).trim().toUpperCase() === (closes.indexOf('ORD-') === 0 ? 'ORDER' : 'IN')) found = true;
   }
   if (closes && !found) return { error: 'not-found', message: closes + ' is not in the Log' };
-  const id = type + '-' + ('00' + (max + 1)).slice(-3);
+  const id = prefix + '-' + ('00' + (max + 1)).slice(-3);
   let link = '';
   if (b.photo && b.photo.base64) {
     const safe = s => String(s).replace(/[\\/:*?"<>|]+/g, '-').trim();
@@ -381,8 +386,11 @@ function stockadd_(b) {
   const put = (k, x) => { row[c[k]] = x; };
   put('Logged at', now_('yyyy-MM-dd HH:mm')); put('Date', date); put('Type', type); put('Invoice', txt('invoice', 100));
   put('Customer', customer); put('Ordered via', txt('orderedVia', 100)); put('Items', items);
-  put('Location', txt('location', 200) || (type === 'IN' ? 'Nu Skin Alam Sutera' : '')); put('Photo link', link);
-  put('Status', type === 'IN' ? 'Picked up, not handed over' : 'Handed over'); put('Notes', notes); put('Entry ID', id);
+  put('Location', loc0 || (type === 'IN' ? 'WIC Alam Sutera' : '')); put('Photo link', link);
+  const toOrder = closes && /^ORD-/.test(closes);
+  put('Status', type === 'ORDER' ? (/^Delivery/.test(loc0) ? 'Waiting for delivery' : 'Waiting for pickup')
+    : type === 'IN' ? (toOrder && loc0 === 'Home' ? 'Arrived home, not handed over' : 'Picked up, not handed over')
+    : (toOrder ? 'Delivered to client' : 'Handed over')); put('Notes', notes); put('Entry ID', id);
   const g = t.getRange(t.getLastRow() + 1, 1, 1, v[0].length);
   g.setNumberFormat('@'); g.setValues([row]);
   const o = {}; STOCK_HEAD.forEach(k => { o[k] = String(row[c[k]]); });

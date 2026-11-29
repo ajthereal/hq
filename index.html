@@ -322,6 +322,7 @@ pre{margin:10px 0 0;font:12px/1.55 ui-monospace,Menlo,monospace;white-space:pre-
 .sheet h3{font-family:var(--display);font-weight:600;font-size:22px;margin:0}
 .sheet textarea{width:100%;border-radius:18px;background:var(--bg);border:1px solid var(--line);color:var(--ink);font:inherit;font-size:16px;padding:12px 16px;resize:none;line-height:1.45}
 .btn[disabled]{opacity:.4}
+.jr .jrt{margin:8px 0 0;font-size:14px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}.jr .jrb{display:flex;gap:8px;margin-top:12px}.jr .jrb .btn{flex:1}
 .sheet input{height:46px;border-radius:99px;background:var(--bg);border:1px solid var(--line);color:var(--ink);font:inherit;font-size:16px;padding:0 18px;width:100%}
 .bubble{background:var(--eve-bg);color:var(--eve-ink);border-radius:20px 20px 5px 20px;padding:12px 14px;font-size:14px}
 .lbl{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--mute);font-weight:600}
@@ -752,7 +753,7 @@ function pullTg(){getTab('tglog').then(function(j){if(j.error||!j.rows)return;TG
 function tgSub(){var l=TGL[TGL.length-1];if(!l)return 'Not set up yet';if(l.status==='failed')return 'Last send failed, tap to see why';return 'Last: '+l.kind+' '+(l.status==='quiet'?'skipped, on track':'sent')+', '+String(l.time).slice(5).replace(' ',' at ')}
 function tgSheet(){var l=TGL[TGL.length-1],fail=l&&l.status==='failed';
  sheet('<h3>Telegram reminders</h3>'+(l?'<p class="meta" style="margin:0">'+(fail?'The last '+esc(l.kind)+' message did not go out ('+esc(l.time)+'). '+esc(l.note||'No reason given.')+' Open Apps Script and run telegramSetup again.':'Working. Last: '+esc(l.kind)+' '+(l.status==='quiet'?'skipped because you were on track':'sent')+' at '+esc(String(l.time).slice(11))+'.')+'</p>':'')+'<p class="meta" style="margin:0">Morning plan around 06:45. Midday check around 13:00, only if you are behind. Evening wrap around 20:30, only if something is left.</p>'+(l?'':'<p class="meta" style="margin:0">To turn it on: make a bot with @BotFather in Telegram, tap Start in your new bot, then add telegram.gs from the HQ repo to your Apps Script, paste the bot token on line 6 and run telegramSetup.</p>')+'<button class="btn alt" data-close="1">Close</button>')}
-function pullTasks(){if(!CFG.url)return;pullTg();pullPeople();pullTop3();pullX();pullEvents();pullHabits();pullContent();pullBooks();pullTrips();pullTeam();pullGen();fetch(CFG.url+'?token='+encodeURIComponent(CFG.token)+'&name=tasks').then(function(r){return r.json()}).then(function(j){if(j.error){setSync('err');return}tasks=j.rows.filter(function(r){return r.t}).map(normTask);try{localStorage.setItem('hq-tasks2',JSON.stringify(tasks))}catch(e){}setSync('ok');if(j.rows.some(function(r){return !r.id||r.date}))pushTasks();if(!document.querySelector('.sheet-bg'))renderBg()}).catch(function(){setSync('err')})}
+function pullTasks(){if(!CFG.url)return;pullTg();pullPeople();pullTop3();pullX();pullEvents();pullHabits();pullContent();pullBooks();pullTrips();pullTeam();pullGen();pullJournal();fetch(CFG.url+'?token='+encodeURIComponent(CFG.token)+'&name=tasks').then(function(r){return r.json()}).then(function(j){if(j.error){setSync('err');return}tasks=j.rows.filter(function(r){return r.t}).map(normTask);try{localStorage.setItem('hq-tasks2',JSON.stringify(tasks))}catch(e){}setSync('ok');if(j.rows.some(function(r){return !r.id||r.date}))pushTasks();if(!document.querySelector('.sheet-bg'))renderBg()}).catch(function(){setSync('err')})}
 var EV=[];try{EV=JSON.parse(localStorage.getItem('hq-events')||'[]')}catch(e){}
 function pullEvents(){if(!CFG.url)return;fetch(CFG.url+'?token='+encodeURIComponent(CFG.token)+'&name=events&from='+isoOf(TD-14)+'&to='+isoOf(TD+60)).then(function(r){return r.json()}).then(function(j){if(j.error||!j.rows)return;EV=j.rows;try{localStorage.setItem('hq-events',JSON.stringify(EV))}catch(e){}if(!document.querySelector('.sheet-bg'))renderBg()}).catch(function(){});getTab('teamhist').then(function(j){if(j.error||!j.rows)return;THIST=j.rows.filter(function(r){return r.date&&r.name});try{localStorage.setItem('hq-thist',JSON.stringify(THIST))}catch(e){}if(!document.querySelector('.sheet-bg'))renderBg()}).catch(function(){})}
 function hm(s){return s.slice(11,13)+'.'+s.slice(14,16)}
@@ -1413,7 +1414,7 @@ function reorderCard(){if(!CFG.url)return '';var L=reorderList();if(!L.length)re
 function bdCard(){if(!CFG.url)return '';var L=birthdayList();if(!L.length)return '';
  return gp('bday','nod','spark','Birthday',L.length)+(collapsed.bday?'':'<div class="list">'+L.map(function(o){return actRow(o.p,o.d===0?'Today':o.d===1?'Tomorrow':o.d+' days','bd','Birthday')}).join('')+'</div>')}
 function numStrip(){if(!CFG.url)return '';var P=null,M=null;try{P=pvData();M=teamModel()}catch(e){}
- if(!P||!M)return '<div class="missed" data-goto="team:Pulse"><b>No numbers for this month yet</b><p class="meta" style="margin:6px 0 0">Send the latest genealogy file to Claude and your personal PV and org volume show up here.</p></div>';
+ if(!P||!M)return '<div class="missed" data-goto="team:Pulse"><b>No numbers for this month yet</b><p class="meta" style="margin:6px 0 0">Open Monitoring and upload the Genealogy PDF. Your personal PV and org volume show up here.</p></div>';
  var pp=pvPace(P),me=LEAD.filter(function(m){return m.n==='AJ'})[0],mine=me?me.v:0,org=M.rows[0].c,goal=(P.tree.orgGoal||0)*1000;
  var y=+P.p.slice(0,4),mo=+P.p.slice(5,7),dim=new Date(y,mo,0).getDate(),left=pp.live?Math.max(1,dim-(+isoOf(TD).slice(8,10))+1):0;
  var need=function(v,g){return pp.live&&g>v?' · need '+num((g-v)/left)+' per day':(g&&v>=g?' · reached':'')};
@@ -1422,7 +1423,7 @@ function numStrip(){if(!CFG.url)return '';var P=null,M=null;try{P=pvData();M=tea
  var h='<div class="card" data-goto="team:Pulse" role="button" style="margin-top:0;cursor:pointer"><h2>This month\'s numbers</h2>';
  h+='<div class="lt" style="margin-top:8px"><b>Personal</b><span class="meta">'+num(mine)+' / 3,000'+need(mine,3000)+'</span></div><div class="trk"><b style="width:'+Math.min(100,mine/3000*100)+'%"></b></div>';
  if(goal)h+='<div class="lt" style="margin-top:10px"><b>Org</b><span class="meta">'+num(org)+' / '+num(goal)+need(org,goal)+'</span></div><div class="trk"><b style="width:'+Math.min(100,org/goal*100)+'%"></b></div>';
- h+='<div class="meta" style="margin-top:8px">'+(behind?behind+' leaders behind pace · ':'')+'Data as of '+dLab(P.hi)+(pp.live?'':' (new month not in yet)')+(age>=2?'. '+age+' days old, send the latest genealogy PDF':'')+'</div></div>';
+ h+='<div class="meta" style="margin-top:8px">'+(behind?behind+' leaders behind pace · ':'')+'Data as of '+dLab(P.hi)+(pp.live?'':' (new month not in yet)')+(age>=2?'. '+age+' days old, upload the latest Genealogy PDF in Monitoring':'')+'</div></div>';
  return h}
 function tgt(k,def){var r=TDATA.filter(function(x){return x.type==='cfg'&&x.scope===k})[0],v=r?nf(r.value):0;return v>0?v:def}
 function isInv(x){return String(x.type||'').indexOf('Invite')===0}
@@ -1436,7 +1437,7 @@ function noNext(p){return p.next===null&&['Prospect','Closing','Warming Partner'
 function blindspots(){
  var nNo=grpP().filter(noNext).length,reoN=reorderList().length,out=[];
  if(CFG.url){var PVb=null;try{PVb=pvData()}catch(e){}
-  if(PVb){var ab=dn(PVb.hi),ag=ab==null?0:TD-ab;if(ag>=2)out.push({t:'Team data is '+ag+' days old',d:'Send the latest genealogy PDF to Claude',go:'team:Pulse',c:'sand',i:'chart'});
+  if(PVb){var ab=dn(PVb.hi),ag=ab==null?0:TD-ab;if(ag>=2)out.push({t:'Team data is '+ag+' days old',d:'Upload the latest Genealogy PDF in Monitoring',go:'team:Pulse',c:'sand',i:'chart'});
    var rk=leadRisk(PVb);if(rk.length)out.push({t:rk.length+' leader'+(rk.length>1?'s':'')+' behind pace',d:rk.slice(0,3).map(function(m){return m.n}).join(', ')+(rk.length>3?'…':''),go:'team:Pulse',c:'peach',i:'users'});
    var cvb=convOpen();if(cvb&&cvb.un.length&&cvb.left<=60)out.push({t:cvb.un.length+' not paid for convention',d:cvb.left+(cvb.left===1?' day left':' days left'),go:'team:Convention',c:'sky',i:'eye'})}}
  if(nNo)out.push({t:nNo+' people in the pipeline with no follow-up',d:'Not shown in Today because there is no date',go:'people:No next step',c:'lav',i:'users'});
@@ -1477,7 +1478,7 @@ function schedule(D){
 function dayBody(D){
  var late=lateTasks(),nod=tasks.filter(function(t){return t.day===null&&!t.done}),h='';
  if(D===TD){
-  h+=schedule(D)+chkCard();
+  h+=schedule(D)+chkCard()+jrCard();
   if(late.length)h+=gp('late','late','alert','Overdue',late.length)+(collapsed.late?'':'<div class="list">'+late.map(taskRow).join('')+'</div>');
   h+=bdCard();
   var tp=[];upTrips().forEach(function(t){(t.prep||[]).forEach(function(p){if(TK.indexOf(t.id+':'+p.id)>-1)return;var du=pDue(p);if(du.n<=3&&du.n>=-30&&!(p.opens&&dUntil(p.opens.slice(0,10))>0))tp.push({id:t.id+':'+p.id,t:p.label,w:t.name+' · '+du.t})})});
@@ -1771,7 +1772,7 @@ function growthChart(M){
  return s+'</svg>'}
 function teamGrowth(){
  var M=teamModel();
- if(!M)return ['<div class="card"><h2>No Team data yet</h2><p>'+(CFG.url?'Fill the teamdata tab in your Sheet with TOV for the last two months. Ask Claude to fill it from the Team Genealogy PDF.':'Connect the Sheet first from the Sync menu.')+'</p></div>'];
+ if(!M)return ['<div class="card"><h2>No Team data yet</h2><p>'+(CFG.url?'Upload the Genealogy PDF for this month and the last two months of TOV fill in as you save them.':'Connect the Sheet first from the Sync menu.')+'</p></div>'];
  var o=M.rows[0],gm=Math.round(M.gm*100),gs=Math.round(M.gs*100),nx=pAdd(M.cur,1),out=[],below=o.c<o.min;
  out.push('<div class="tiles"><div class="tile'+(below?' warn':'')+'"><small>TOV '+pLab(M.cur)+'</small><b>'+num(o.c)+'</b><span>'+(o.g===null?'':pct(o.g)+' of '+pLab(M.prev))+'</span></div>'+
   '<div class="tile"><small>Estimated commission</small><b>'+usd(o.c*M.cr)+'</b><span>'+Math.round(M.cr*100)+'% of TOV</span></div>'+
@@ -1819,7 +1820,7 @@ function leadRisk(P){var pp=pvPace(P),pc=pp.pc,rk={urgent:0,behind:1};
  return LEAD.filter(function(m){return !m.pan&&m.n!=='AJ'&&pvSt(m,pc)in rk}).sort(function(x,y){var a1=rk[pvSt(x,pc)],b1=rk[pvSt(y,pc)];return a1!==b1?a1-b1:x.v-y.v})}
 function convOpen(){var C=convData();if(!C||!C.meta||!C.meta.start)return null;var dd=dn(C.meta.start);if(dd==null)return null;var left=dd-TD;if(left<0)return null;var un=C.ppl.filter(function(p){return p.tr==='st26'&&!p.paid});return {C:C,left:left,un:un}}
 function teamPulse(){var P=pvData(),M=teamModel();
- if(!P)return ['<div class="card"><h2>Pulse</h2><p>No team volume from the Sheet yet. Send a genealogy file to Claude and this page fills in.</p></div>'];
+ if(!P)return ['<div class="card"><h2>Pulse</h2><p>No team volume from the Sheet yet. Upload the Genealogy PDF and this page fills in.</p>'+genUpBtn()+'</div>'];
  var pp=pvPace(P),pc=pp.pc,goal=(P.tree.orgGoal||0)*1000,out=[],bn=badNums();
  var head='<div class="card" style="margin-top:0"><div class="lt"><b>'+pLab(P.p)+'</b></div>'+(bn?'<div class="flag" style="margin-top:8px">'+bn+' number'+(bn>1?'s':'')+' in the teamdata tab could not be read. Totals may be low.</div>':'');
  if(M){var o=M.rows[0],dim=new Date(+P.p.slice(0,4),+P.p.slice(5,7),0).getDate(),dd=+isoOf(TD).slice(8,10),left=Math.max(1,dim-dd);
@@ -1984,7 +1985,7 @@ function teamRhythm(){
  if(miss.length)e+='<p class="meta" style="margin-top:6px">No reading yet: day '+miss.join(', ')+'</p>';
  return [a,b,c,d,e+'</div>']}
 function teamVolumeSample(){
- return ['<div class="card"><h2>Team volume</h2><p>No team data from the Sheet yet. Send a genealogy file to Claude and the numbers show up here.</p></div>','']}
+ return ['<div class="card"><h2>Team volume</h2><p>No team data from the Sheet yet. Upload the Genealogy PDF in Pulse and the numbers show up here.</p></div>','']}
 function mtgData(){
  var o={rcp:[],msm:[],bse1:[],bse2:[]},n=0;
  TDATA.forEach(function(r){if(r.type!=='mtg')return;var set={};try{JSON.parse(r.note).forEach(function(x){set[String(x).toUpperCase()]=1})}catch(e){return}
@@ -2023,7 +2024,7 @@ function teamConv(){var C=convData();
  return out}
 function reportText(){
  var P=pvData(),M=teamModel();
- if(!P||!M)return 'No team volume from the Sheet yet. Send a genealogy file first, the report is not made from sample numbers.';
+ if(!P||!M)return 'No team volume from the Sheet yet. Upload the Genealogy PDF first, the report is not made from sample numbers.';
  var o=M.rows[0],goal=(P.tree.orgGoal||0)*1000,pp=pvPace(P),pc=pp.pc,L=[];
  L.push('Monitoring AJ · '+dLab(P.hi));L.push('');
  L.push('TOV '+num(o.c)+(goal?' / '+num(goal)+' ('+Math.round(o.c/goal*100)+'%)':''));
@@ -2046,8 +2047,8 @@ function team(){
  h+='<div class="hrow"><h1>Monitoring</h1><small>'+(M?pLab(M.cur):'')+'</small></div><p class="sub">PT. Alvacy Hana Utama</p>';
  if(wide()){
   var g=teamGrowth(),v=teamVolume(),rt=teamRhythm(),m=teamMeet(),c=teamConv(),pl=teamPulse();
-  var PV=pvData();return h+tErr()+'<div style="margin:6px 0">'+(PV?fresh(PV):'<span class="meta">No genealogy data yet</span>')+'</div>'+pl[0]+'<div class="tgrid">'+pl.slice(1).concat(v.filter(Boolean).concat(rt.length>4?[rt[0],rt[1],rt[3],rt[2],rt[4]]:rt,[m[0],m[1]]).concat(c,[teamRep()]),g).join('')+'</div>'}
- {var PV=pvData();h+=tErr()+'<div style="margin:6px 0">'+(PV?fresh(PV):'<span class="meta">No genealogy data yet</span>')+'</div>'}
+  var PV=pvData();return h+tErr()+'<div style="margin:6px 0">'+(PV?fresh(PV):'<span class="meta">No genealogy data yet</span>')+genUpBtn()+'</div>'+pl[0]+'<div class="tgrid">'+pl.slice(1).concat(v.filter(Boolean).concat(rt.length>4?[rt[0],rt[1],rt[3],rt[2],rt[4]]:rt,[m[0],m[1]]).concat(c,[teamRep()]),g).join('')+'</div>'}
+ {var PV=pvData();h+=tErr()+'<div style="margin:6px 0">'+(PV?fresh(PV):'<span class="meta">No genealogy data yet</span>')+genUpBtn()+'</div>'}
  h+='<div class="seg">'+tabs.map(function(t){return '<button class="chip" data-tt="'+t+'" aria-pressed="'+(teamTab===t)+'">'+t+'</button>'}).join('')+'</div>';
  if(teamTab==='Pulse')return h+teamPulse().join('');
  if(teamTab==='Long game')return h+teamGrowth().join('');
@@ -3578,7 +3579,7 @@ var SIDE=[['Every day',[['today','tasks','Today'],['work','users','People'],['te
 /* ---------- genealogy: read-only view of the Genealogy page (Sheet tab treenodes, newest snapshot). Laid out like Nu Skin's Group and Team reports ---------- */
 var GEN=[],GTAB='team',GOPEN={},GQ='',GVOL=false,GPAST=false;
 try{GEN=JSON.parse(localStorage.getItem('hq-gen')||'[]')}catch(e){}
-function pullGen(){if(!CFG.url)return;getTab('treenodes').then(function(j){if(j.error||!j.rows||!j.rows.length)return;var rows=j.rows.filter(function(r){return r.snap&&r.id});if(!rows.length)return;var last=rows[rows.length-1].snap;GEN=rows.filter(function(r){return r.snap===last});try{localStorage.setItem('hq-gen',JSON.stringify(GEN))}catch(e){}if(!document.querySelector('.sheet-bg')&&tab==='gen'&&!GQ)renderBg()}).catch(function(){})}
+function pullGen(){if(!CFG.url)return;getTab('treenodes').then(function(j){if(j.error||!j.rows||!j.rows.length)return;var rows=j.rows.filter(function(r){return r.snap&&r.id});if(!rows.length)return;var lastBy={};rows.forEach(function(r){lastBy[r.tree]=r.snap});GEN=rows.filter(function(r){return r.snap===lastBy[r.tree]});try{localStorage.setItem('hq-gen',JSON.stringify(GEN))}catch(e){}if(!document.querySelector('.sheet-bg')&&tab==='gen'&&!GQ)renderBg()}).catch(function(){})}
 function gKids(id){var k=GEN.filter(function(n){return n.parent===id&&n.tree===GTAB});return k.filter(function(n){return String(n.past)!=='1'}).concat(k.filter(function(n){return String(n.past)==='1'}))}
 function gN(v){var x=parseFloat(String(v==null?'':v).replace(/\s/g,'').replace(',','.'));return isNaN(x)?0:x}
 function gFmt(v){return gN(v).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})}
@@ -3607,17 +3608,17 @@ function gList(){
  if(!r.length)return '<p class="meta" style="padding:14px 4px">'+(GQ?'No one matches "'+esc(GQ)+'".':GVOL?'No one has volume yet this period.':'Nothing in this tree yet.')+'</p>';
  var hd=GTAB==='team'?'<th>Title</th><th class="n">BBLK</th><th class="n">GSV</th><th class="n">LTSV</th><th class="n">Flex Bloc</th>':'<th>Status</th><th class="n">PSV</th><th class="n">GSV</th><th class="n">Last order</th>';
  return '<div class="gtw"><table class="gtab"><thead><tr><th class="lv">Level</th><th class="gname">Name</th>'+hd+'</tr></thead><tbody>'+r.map(function(n){return gRow(n,0)}).join('')+'</tbody></table></div>'}
-function gStamp(){var s=GEN[0]&&GEN[0].snap,m=/s(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})/.exec(s||'');return m?(+m[3])+' '+MON[+m[2]-1]+' '+m[1]+' '+m[4]+':'+m[5]:''}
+function gStamp(){var g0=GEN.filter(function(n){return n.tree===GTAB})[0],s=g0&&g0.snap,m=/s(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})/.exec(s||'');return m?(+m[3])+' '+MON[+m[2]-1]+' '+m[1]+' '+m[4]+':'+m[5]:''}
 function gAll(open){GEN.forEach(function(n){if(n.tree===GTAB)GOPEN[n.id]=open});render(true)}
 function genealogyPage(){
  var top='<div class="top"><div class="stats"></div><div class="capsule"><button data-act="menu" aria-label="Menu">'+ic('dots',20)+'</button></div></div><div class="hrow"><h1>Genealogy</h1></div>';
  if(!CFG.url)return top+'<span class="sample">Connect the Sheet first in Sync</span>';
- if(!GEN.length)return top+'<div class="missed"><b>No genealogy yet</b><p class="meta" style="margin:6px 0 0">Open the Genealogy page in Claude and tap Save to HQ once. It shows up here after that.</p></div>';
+ if(!GEN.length)return top+'<div class="missed"><b>No genealogy yet</b><p class="meta" style="margin:6px 0 0">Upload the Genealogy PDF in Monitoring, Pulse. It shows up here after you save.</p>'+genUpBtn()+'</div>';
  var bar='<div class="gbar"><div class="gseg2" role="tablist" aria-label="Tree"><button data-gt="group" aria-pressed="'+(GTAB==='group')+'">Group</button><button data-gt="team" aria-pressed="'+(GTAB==='team')+'">Team</button></div>'
   +'<button class="gck" data-gvol="1" aria-pressed="'+GVOL+'"><span class="bx">'+(GVOL?'✓':'')+'</span>Has volume</button>'
   +(GTAB==='group'?'<button class="gck" data-gpast="1" aria-pressed="'+GPAST+'"><span class="bx">'+(GPAST?'✓':'')+'</span>Hide past</button>':'')
   +'<span style="flex:1"></span><button class="gck" data-gall="1">Expand all</button><button class="gck" data-gall="0">Collapse all</button></div>';
- return top+bar+'<div class="search" style="position:static;padding:0 0 10px"><label><input id="gq" type="text" placeholder="Search name" value="'+esc(GQ)+'"></label></div><div id="glist">'+gList()+'</div><p class="meta gfoot">Last updated '+esc(gStamp())+' · Save to HQ again from the Genealogy page to refresh</p>'}
+ return top+bar+'<div class="search" style="position:static;padding:0 0 10px"><label><input id="gq" type="text" placeholder="Search name" value="'+esc(GQ)+'"></label></div><div id="glist">'+gList()+'</div><p class="meta gfoot">Last updated '+esc(gStamp())+' · Upload a new Genealogy PDF in Monitoring to refresh</p>'}
 var PGRP=['work','people','lists','gen'];
 function navOn(k){return tab===k||(k==='work'&&PGRP.indexOf(tab)>-1)||(k==='more'&&!wide()&&['content','trips','health','recordings'].indexOf(tab)>-1)}
 function gseg(){return '<div class="gseg" role="tablist" aria-label="People views">'+[['work','Focus'],['people','My group'],['lists','Lists'],['gen','Genealogy']].map(function(x){return '<button data-tab="'+x[0]+'"'+(tab===x[0]?' aria-current="page"':'')+'>'+x[1]+'</button>'}).join('')+'</div>'}
@@ -3649,7 +3650,7 @@ function renderInner(keep){
  SC.scrollTop=keep?y:0}
 function addSheet(part){
  var mt=false,when=part==='nod'?'nod':'today',pt=(part==='afternoon'||part==='evening'||part==='morning')?part:'morning',du='15m';
- var s=sheet('<h3>Add</h3><input id="nt" type="text" placeholder="What needs doing?" autocomplete="off"><div class="lbl">When</div><div class="chips"><button class="chip" data-w="today">Today</button><button class="chip" data-w="tom">Tomorrow</button><button class="chip" data-w="nod">No date</button></div><div class="lbl">Time of day</div><div class="chips"><button class="chip" data-p="morning">Morning</button><button class="chip" data-p="afternoon">Afternoon</button><button class="chip" data-p="evening">Evening</button></div><div class="lbl">Meeting</div><div class="chips"><button class="chip" data-m="1">Meeting, 2 hours on the calendar</button></div><input id="mtm" type="time" value="10:00" style="display:none"><div class="lbl">Duration</div><div class="chips"><button class="chip" data-d="5m">5m</button><button class="chip" data-d="15m">15m</button><button class="chip" data-d="30m">30m</button><button class="chip" data-d="1h">1h</button></div><p class="meta" style="margin:0">Even without a date it still shows in Today, under No date.</p><button class="btn" id="sv" style="margin-top:0">Save</button>');
+ var s=sheet('<h3>Add</h3><input id="nt" type="text" placeholder="What needs doing?" autocomplete="off"><div class="lbl">When</div><div class="chips"><button class="chip" data-w="today">Today</button><button class="chip" data-w="tom">Tomorrow</button><button class="chip" data-w="nod">No date</button></div><div class="lbl">Time of day</div><div class="chips"><button class="chip" data-p="morning">Morning</button><button class="chip" data-p="afternoon">Afternoon</button><button class="chip" data-p="evening">Evening</button></div><div class="lbl">Meeting</div><div class="chips"><button class="chip" data-m="1">Meeting, 2 hours on the calendar</button></div><input id="mtm" type="time" value="10:00" style="display:none"><div class="lbl">Duration</div><div class="chips"><button class="chip" data-d="5m">5m</button><button class="chip" data-d="15m">15m</button><button class="chip" data-d="30m">30m</button><button class="chip" data-d="1h">1h</button></div><p class="meta" style="margin:0">Even without a date it still shows in Today, under No date.</p><button class="btn" id="sv" style="margin-top:0">Save</button><button class="btn alt" data-brain="1" data-close="1" style="margin-top:0">Brain note</button>');
  function sync(){s.querySelectorAll('[data-w]').forEach(function(b){b.setAttribute('aria-pressed',b.dataset.w===when)});s.querySelectorAll('[data-p]').forEach(function(b){b.setAttribute('aria-pressed',b.dataset.p===pt)});s.querySelectorAll('[data-d]').forEach(function(b){b.setAttribute('aria-pressed',b.dataset.d===du)});s.querySelectorAll('[data-m]').forEach(function(b){b.setAttribute('aria-pressed',mt)});s.querySelector('#mtm').style.display=mt?'block':'none'}
  sync();
  s.addEventListener('click',function(e){var b=e.target.closest('[data-w],[data-p],[data-d],[data-m]');if(!b)return;if(b.dataset.m)mt=!mt;if(b.dataset.w)when=b.dataset.w;if(b.dataset.p)pt=b.dataset.p;if(b.dataset.d)du=b.dataset.d;sync()});
@@ -3762,9 +3763,125 @@ function completeTask(el){
   setTimeout(function(){if(gone)row.classList.add('leave')},REDUCE?0:380);
   setTimeout(function(){render(true);if(wasLate>0&&lateTasks().length===0){haptic(true);toast('Nothing overdue. Nothing missed.');var f=$('#spk');f&&burst(f,true)}},REDUCE?0:760);
  }else{row.classList.remove('done','pop');haptic(false);setTimeout(function(){render(true)},120)}}
+/* ---------- Genealogy PDF upload, Journal card, Brain note ---------- */
+function postAct(o){o.token=CFG.token;return fetch(CFG.url,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify(o)}).then(function(r){return r.json()})}
+function actErr(j,what){if(!j)return 'No answer from the Sheet. '+what+' was not saved.';if(j.error==='token')return 'The secret code does not match. '+what+' was not saved.';if(j.error==='bad-request')return 'Apps Script is out of date. Paste the latest apps-script.gs, then Deploy, Manage deployments, Edit, New version. '+what+' was not saved.';if(j.error==='exists')return 'That as-of date is already in the Sheet. Nothing was written.';if(j.error==='not-found')return 'The row is not in the Sheet. '+what+' was not saved.';if(j.error==='check')return String(j.message||'The numbers did not pass the check')+'. Nothing was written.';return 'Sheet error'+(j.message?(': '+String(j.message).slice(0,80)):'')+'. '+what+' was not saved.'}
+/*GP-PARSER-START*/
+var GP_TITLE=/\s(Blue Diamond|Brand Representative|Diamond|Emerald|Ruby|Lapis|Gold|Silver|Platinum|Pearl|Sapphire|Bronze)$/;
+var GP_MON=['january','february','march','april','may','june','july','august','september','october','november','december'];
+function gpNum(s){s=String(s).trim();if(s==='-'||s==='')return null;if(!/^\d{1,3}(,\d{3})*(\.\d+)?$|^\d+(\.\d+)?$/.test(s))return NaN;return parseFloat(s.replace(/,/g,''))}
+function gpDate(cd){var m=/^D:(\d{4})(\d{2})(\d{2})(\d{2})?(\d{2})?(\d{2})?(Z|[+-]\d{2}'?\d{2}'?)?/.exec(String(cd||''));if(!m)return '';
+ var ms=Date.UTC(+m[1],+m[2]-1,+m[3],+(m[4]||0),+(m[5]||0),+(m[6]||0)),z=m[7];
+ if(z&&z!=='Z'){var o=/([+-])(\d{2})'?(\d{2})/.exec(z);ms-=(o[1]==='-'?-1:1)*((+o[2])*60+(+o[3]))*60000}
+ return new Date(ms+7*36e5).toISOString().slice(0,10)}
+/* pages: array of pages, each an array of {s:text,x:number,y:number}. Returns {period,rows,errors} */
+function gpParse(pages){
+ var lines=[],errors=[],rows=[],period='';
+ pages.forEach(function(items){
+  var its=items.filter(function(i){return String(i.s).trim()}).sort(function(a,b){return b.y-a.y||a.x-b.x}),cur=null;
+  its.forEach(function(i){if(!cur||Math.abs(cur.y-i.y)>3){cur={y:i.y,it:[]};lines.push(cur)}cur.it.push(i)});
+  });
+ lines.forEach(function(L){L.it.sort(function(a,b){return a.x-b.x});L.t=L.it.map(function(i){return String(i.s).trim()});L.txt=L.t.join(' ').replace(/\s+/g,' ')});
+ lines.forEach(function(L){var m=/Commission Period\s+([A-Za-z]+)\s+(\d{4})/i.exec(L.txt);if(m&&!period){var mi=GP_MON.indexOf(m[1].toLowerCase());if(mi>-1)period=m[2]+'-'+('0'+(mi+1)).slice(-2)}});
+ lines.forEach(function(L){
+  var t=L.t;if(t.length<6||!/^\d{1,2}$/.test(t[0]))return;
+  var n=t.length,fx=t[n-1],lt=t[n-2],gs=t[n-3],bb=t[n-4],mid=t.slice(1,n-4);
+  if(!/^\d+$/.test(bb)||!/^\d+$|^-$/.test(fx)||!/^[\d,]+\.\d+$|^-$/.test(lt)||!/^[\d,]+\.\d+$/.test(gs))return;
+  var name,title,m=GP_TITLE.exec(' '+mid.join(' ').replace(/\s+/g,' '));
+  if(m){title=m[1];name=(' '+mid.join(' ').replace(/\s+/g,' ')).slice(0,m.index).trim()}
+  else if(mid.length>=2){title=mid[mid.length-1];name=mid.slice(0,-1).join(' ')}
+  else{errors.push('Could not tell the title from the name on level '+t[0]+': '+mid.join(' '));return}
+  rows.push({lvl:+t[0],name:name,title:title,bblk:+bb,gsv:gpNum(gs),ltsv:gpNum(lt),flex:gpNum(fx)})});
+ return {period:period,rows:rows,errors:errors}}
+function gpCheck(P){
+ var e=P.errors.slice(),R=P.rows;
+ if(!P.period)e.push('The commission period was not found in the PDF');
+ if(!R.length){e.push('No rows were found in the PDF');return e}
+ if(R[0].lvl!==0)e.push('The first row is not level 0');
+ if(R.filter(function(r){return r.lvl===0}).length!==1)e.push('There should be exactly one level 0 row');
+ var seen={},sum={},stack=[],i;
+ R.forEach(function(r,k){r._k=k;sum[k]=0;
+  if(seen[r.name])e.push('The name "'+r.name+'" appears twice');seen[r.name]=1;
+  if(isNaN(r.gsv)||r.gsv===null||(r.ltsv!==null&&isNaN(r.ltsv)))e.push('A number could not be read on "'+r.name+'"');
+  if(k>0&&r.lvl>R[k-1].lvl+1)e.push('"'+r.name+'" jumps from level '+R[k-1].lvl+' to '+r.lvl);
+  stack.length=r.lvl;r._p=r.lvl>0&&stack[r.lvl-1]!=null?stack[r.lvl-1]:-1;stack[r.lvl]=k;
+  if(r.lvl>0&&r._p<0)e.push('"'+r.name+'" has no parent row');
+  if(r.lvl>0&&r.ltsv===null)e.push('"'+r.name+'" has no LTSV')});
+ R.forEach(function(r){if(r._p>=0&&r.ltsv!==null&&!isNaN(r.ltsv))sum[r._p]+=r.ltsv});
+ R.forEach(function(r,k){if(r.lvl===0)return;var want=r.gsv+sum[k];if(Math.abs(want-r.ltsv)>0.01)e.push('LTSV does not add up for "'+r.name+'": the PDF says '+gpFmt(r.ltsv)+', own GSV plus the legs below gives '+gpFmt(want))});
+ return e}
+function gpFmt(n){return n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})}
+function gpSummary(P){var R=P.rows,root=R[0],legs=R.filter(function(r){return r.lvl===1}),org=root.gsv;legs.forEach(function(l){org+=l.ltsv});return {org:org,personal:root.gsv,legs:legs}}
+/*GP-PARSER-END*/
+var GPST=null;
+function gpLoad(){if(window.pdfjsLib)return Promise.resolve();return new Promise(function(res,rej){var s=document.createElement('script');s.src='assets/pdfjs/pdf.min.js';s.onload=function(){try{window.pdfjsLib.GlobalWorkerOptions.workerSrc='assets/pdfjs/pdf.worker.min.js';res()}catch(e){rej(e)}};s.onerror=function(){rej(new Error('pdf.js did not load'))};document.head.appendChild(s)})}
+function gpMsg(title,text,list){var h='<h3>'+esc(title)+'</h3><p class="meta" style="margin:0;font-size:13.5px;line-height:1.5;color:var(--ink)">'+esc(text)+'</p>';if(list&&list.length)h+='<div class="flag" style="margin:0">'+list.slice(0,6).map(function(x){return '<div>'+esc(x)+'</div>'}).join('')+(list.length>6?'<div>and '+(list.length-6)+' more</div>':'')+'</div>';sheet(h+'<button class="btn alt" data-close="1" style="margin-top:0">Close</button>')}
+function gpPrev(T,asof){var ds={};T.forEach(function(r){if(r.type==='snap'){var d=dIso(r.period);if(d&&d<asof)ds[d]=1}});var ks=Object.keys(ds).sort(),last=ks[ks.length-1];if(!last)return null;var m={};T.forEach(function(r){if(r.type==='snap'&&dIso(r.period)===last){var o=jparse(r.note,{});m[r.scope]={g:nf(r.value),l:o.ltsv==null?null:+o.ltsv}}});return {date:last,m:m}}
+function gpStart(file){
+ if(!CFG.url){toast('Connect the Sheet first in Sync');return}
+ var wait=sheet('<h3>Genealogy PDF</h3><p class="meta" style="margin:0">Reading the PDF on this device...</p>');
+ var fail=function(t,x,l){wait.remove();gpMsg(t,x,l)};
+ var rd=new Promise(function(res,rej){var fr=new FileReader();fr.onload=function(){res(fr.result)};fr.onerror=function(){rej(new Error('The file could not be opened'))};fr.readAsArrayBuffer(file)});
+ rd.then(function(buf){return gpLoad().then(function(){return window.pdfjsLib.getDocument({data:new Uint8Array(buf)}).promise})}).then(function(doc){
+  var pgs=[],i;var chain=Promise.resolve();
+  for(i=1;i<=doc.numPages;i++)(function(n){chain=chain.then(function(){return doc.getPage(n)}).then(function(p){return p.getTextContent()}).then(function(tc){pgs.push(tc.items.map(function(it){return {s:it.str,x:it.transform[4],y:it.transform[5]}}))})})(i);
+  return chain.then(function(){return doc.getMetadata()}).then(function(md){return {pages:pgs,cd:md&&md.info&&md.info.CreationDate}})}).then(function(r){
+  var P=gpParse(r.pages),asof=gpDate(r.cd),errs=gpCheck(P);
+  if(!asof)errs.push('The PDF has no creation date, so the as-of date is unknown');
+  if(errs.length){fail('The PDF did not pass the check','Nothing was saved. '+(P.rows.length?P.rows.length+' rows were read.':''),errs);return}
+  return getTab('teamdata').then(function(j){
+   if(j.error||!j.rows){fail('Could not read the Sheet','Nothing was saved. Check your connection and try again.');return}
+   var T=j.rows.filter(function(x){return x.type});
+   if(T.some(function(x){return x.type==='snap'&&dIso(x.period)===asof})){fail('Already saved','The Sheet already has a snapshot as of '+dLab(asof)+'. Nothing was written.');return}
+   wait.remove();GPST={P:P,asof:asof,prev:gpPrev(T,asof)};gpPreview()})}).catch(function(err){fail('Could not read the PDF','Nothing was saved. '+String(err&&err.message||err).slice(0,120))})}
+function gpPreview(){
+ var S=GPST,P=S.P,sm=gpSummary(P),R=P.rows,prev=S.prev,h='<h3>Genealogy PDF</h3><p class="meta" style="margin:0">'+pLab(P.period)+' · as of '+dLab(S.asof)+' · '+R.length+' people</p>';
+ var row=function(a,b){return '<div class="lt"><b>'+esc(a)+'</b><span class="meta">'+esc(b)+'</span></div>'};
+ h+=row('Org TOV',gpFmt(sm.org))+row('Personal (root GSV)',gpFmt(sm.personal));
+ h+='<div class="lbl">Legs</div>'+sm.legs.map(function(l){return row(l.name,gpFmt(l.ltsv))}).join('');
+ var low=R.filter(function(r){return r.gsv<3000});
+ h+='<div class="lbl">Below 3,000 GSV ('+low.length+')</div>'+(low.length?low.map(function(r){return row(r.name,gpFmt(r.gsv))}).join(''):'<p class="meta" style="margin:0">Everyone is at 3,000 or more.</p>');
+ if(prev){var ch=[],nw=[];R.forEach(function(r){var o=prev.m[r.name];if(!o){nw.push(r);return}var d=r.gsv-o.g,dl=r.ltsv!=null&&o.l!=null?r.ltsv-o.l:0;if(Math.abs(d)>=0.005||Math.abs(dl)>=0.005)ch.push({n:r.name,d:d,dl:dl})});
+  ch.sort(function(a,b){return Math.abs(b.d)-Math.abs(a.d)});
+  h+='<div class="lbl">Changes since '+dLab(prev.date)+' ('+ch.length+')</div>'+(ch.length?ch.slice(0,12).map(function(c){return row(c.n,(c.d>=0?'+':'')+gpFmt(c.d)+' GSV')}).join('')+(ch.length>12?'<p class="meta" style="margin:0">and '+(ch.length-12)+' more</p>':''):'<p class="meta" style="margin:0">No GSV changes.</p>');
+  h+='<div class="lbl">New names ('+nw.length+')</div>'+(nw.length?nw.map(function(r){return row(r.name,r.title+' · '+gpFmt(r.gsv))}).join(''):'<p class="meta" style="margin:0">No new names.</p>')}
+ else h+='<p class="meta" style="margin:0">No earlier snapshot in the Sheet, so there is nothing to compare with yet.</p>';
+ h+='<button class="btn" id="gps">Save</button><button class="btn alt" data-close="1" style="margin-top:0">Cancel</button>';
+ var sb=sheet(h);
+ sb.querySelector('#gps').onclick=function(){var b=this;b.disabled=true;b.textContent='Saving...';
+  postAct({action:'teamupdate',period:P.period,asof:S.asof,people:R.map(function(r){return {lvl:r.lvl,name:r.name,title:r.title,bblk:r.bblk,gsv:r.gsv,ltsv:r.ltsv,flex:r.flex}})}).then(function(j){
+   if(j&&j.ok){sb.remove();toast('Saved: '+j.people+' people, as of '+dLab(S.asof));haptic(true);GPST=null;pullTeam();pullGen()}
+   else{b.disabled=false;b.textContent='Save';var m=sb.querySelector('.gperr');if(!m){m=document.createElement('div');m.className='flag gperr';m.style.margin='0';b.parentNode.insertBefore(m,b)}m.textContent=actErr(j,'The snapshot')}
+  }).catch(function(){b.disabled=false;b.textContent='Save';toast('Could not reach the Sheet. Nothing was saved. Try again.')})}}
+function genUpBtn(){return '<button class="btn" data-genup="1" style="margin-top:8px">Upload Genealogy PDF</button>'}
+function genPick(){var f=document.getElementById('genfile');if(!f){f=document.createElement('input');f.type='file';f.id='genfile';f.accept='application/pdf,.pdf';f.style.display='none';f.onchange=function(){var x=f.files&&f.files[0];f.value='';if(x)gpStart(x)};document.body.appendChild(f)}f.click()}
+/* Journal card on Today: tonight's draft comes from the "journal" tab */
+var JR=[];try{JR=JSON.parse(localStorage.getItem('hq-journal')||'[]')}catch(e){}
+function pullJournal(){if(!CFG.url)return;getTab('journal').then(function(j){if(j.error||!j.rows)return;JR=j.rows.filter(function(r){return r.date&&r.draft&&String(r.draft).trim()});try{localStorage.setItem('hq-journal',JSON.stringify(JR))}catch(e){}if(!document.querySelector('.sheet-bg'))renderBg()}).catch(function(){})}
+function jrCur(){var t=isoOf(TD),y=isoOf(TD-1),pick=null;JR.forEach(function(r){var d=dIso(r.date);if((d===t||d===y)&&(r.status==='draft'||r.status==='unconfirmed')&&(!pick||d>=dIso(pick.date)))pick=r});return pick}
+function jrCard(){var r=jrCur();if(!r)return '';var d=dIso(r.date);
+ return '<div class="card jr"><h2>Journal for '+(d===isoOf(TD)?'today':'yesterday')+'</h2><p class="jrt">'+esc(r.draft)+'</p><div class="jrb"><button class="btn sm" data-jr="ok">OK</button><button class="btn sm alt" data-jr="edit">Edit</button></div></div>'}
+function jrSave(r,text,done){if(!CFG.url){toast('Connect the Sheet first in Sync');return}var d=dIso(r.date);
+ postAct({action:'journalupdate',date:d,status:'confirmed',final:text}).then(function(j){
+  if(j&&j.ok){r.status='confirmed';r.final=text;try{localStorage.setItem('hq-journal',JSON.stringify(JR))}catch(e){}if(done)done();toast('Journal saved');haptic(true);render(true)}
+  else{gpMsg('Journal not saved',actErr(j,'The journal'))}}).catch(function(){gpMsg('Journal not saved','Could not reach the Sheet. The journal was not saved. Try again.')})}
+function jrEdit(){var r=jrCur();if(!r)return;
+ var s=sheet('<h3>Edit journal</h3><textarea id="jrx" rows="9" autocomplete="off"></textarea><button class="btn" id="jrs" style="margin-top:0">Save</button><button class="btn alt" data-close="1" style="margin-top:0">Cancel</button>');
+ var ta=s.querySelector('#jrx');ta.value=r.draft;
+ s.querySelector('#jrs').onclick=function(){var v=ta.value.trim();if(!v){toast('Write something first');return}jrSave(r,v,function(){s.remove()})}}
+/* Brain note: appended to the "inbox" tab, new */
+function brainSheet(){
+ var s=sheet('<h3>Brain note</h3><textarea id="bnt" rows="7" placeholder="Type or dictate. A line can start with a tag like #hq or #jayden." autocomplete="off"></textarea><button class="btn" id="bns" style="margin-top:0">Save</button><button class="btn alt" data-close="1" style="margin-top:0">Close</button>'),ta=s.querySelector('#bnt');
+ setTimeout(function(){try{ta.focus()}catch(e){}},60);
+ s.querySelector('#bns').onclick=function(){var b=this,v=ta.value.trim();if(!v){toast('Write something first');return}if(!CFG.url){toast('Connect the Sheet first in Sync');return}
+  b.disabled=true;b.textContent='Saving...';
+  postAct({action:'inboxadd',text:v}).then(function(j){if(j&&j.ok){s.remove();toast('Saved to inbox');haptic(true)}else{b.disabled=false;b.textContent='Save';gpMsg('Note not saved',actErr(j,'The note'))}}).catch(function(){b.disabled=false;b.textContent='Save';gpMsg('Note not saved','Could not reach the Sheet. The note was not saved. Try again.')})}}
 document.addEventListener('click',function(e){
- var el=e.target.closest('[data-gall],[data-gvol],[data-gpast],[data-gtog],[data-gwa],[data-gt],[data-tgset],[data-today],[data-tab],[data-done],[data-fold],[data-day],[data-add],[data-open],[data-act],[data-pv],[data-ptoggle],[data-msg],[data-igm],[data-log],[data-next],[data-pdet],[data-jump],[data-tt],[data-rm],[data-rmo],[data-rop],[data-copy],[data-wa],[data-addp],[data-goto],[data-ct],[data-cmove],[data-cv],[data-idea],[data-mode],[data-theme-set],[data-gotab],[data-sync],[data-impor],[data-hab],[data-trips],[data-hx],[data-tback],[data-ttick],[data-tcopy],[data-fudone],[data-evdone],[data-pprod],[data-promo],[data-newlist],[data-laddm],[data-lmenu],[data-lmst],[data-lmprod],[data-lmtick],[data-buy],[data-edit],[data-hs],[data-fwa],[data-lwa],[data-score],[data-rwa],[data-bdwa],[data-chkin],[data-chkwa],[data-bulk],[data-tmove],[data-nbwa],[data-pstage],[data-qopen],[data-qmsg],[data-reply],[data-unsent],[data-fix],[data-fresh],[data-gv],[data-qo],[data-qpath],[data-qn],[data-qmore],[data-qm],[data-qi],[data-qsave],[data-fx]');if(!el)return;
+ var el=e.target.closest('[data-genup],[data-jr],[data-brain],[data-gall],[data-gvol],[data-gpast],[data-gtog],[data-gwa],[data-gt],[data-tgset],[data-today],[data-tab],[data-done],[data-fold],[data-day],[data-add],[data-open],[data-act],[data-pv],[data-ptoggle],[data-msg],[data-igm],[data-log],[data-next],[data-pdet],[data-jump],[data-tt],[data-rm],[data-rmo],[data-rop],[data-copy],[data-wa],[data-addp],[data-goto],[data-ct],[data-cmove],[data-cv],[data-idea],[data-mode],[data-theme-set],[data-gotab],[data-sync],[data-impor],[data-hab],[data-trips],[data-hx],[data-tback],[data-ttick],[data-tcopy],[data-fudone],[data-evdone],[data-pprod],[data-promo],[data-newlist],[data-laddm],[data-lmenu],[data-lmst],[data-lmprod],[data-lmtick],[data-buy],[data-edit],[data-hs],[data-fwa],[data-lwa],[data-score],[data-rwa],[data-bdwa],[data-chkin],[data-chkwa],[data-bulk],[data-tmove],[data-nbwa],[data-pstage],[data-qopen],[data-qmsg],[data-reply],[data-unsent],[data-fix],[data-fresh],[data-gv],[data-qo],[data-qpath],[data-qn],[data-qmore],[data-qm],[data-qi],[data-qsave],[data-fx]');if(!el)return;
  var d=el.dataset;
+ if(d.genup){genPick();return}
+ if(d.jr){if(d.jr==='ok'){var jr0=jrCur();if(jr0)jrSave(jr0,jr0.draft)}else jrEdit();return}
+ if(d.brain){brainSheet();return}
  if(d.gt){GTAB=d.gt;render(true);return}
  if(d.gall){gAll(d.gall==='1');return}
  if(d.gvol){GVOL=!GVOL;render(true);return}

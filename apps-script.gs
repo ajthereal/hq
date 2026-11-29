@@ -1,4 +1,6 @@
 // HQ sync. Paste into script.google.com, change TOKEN, deploy as Web app.
+// After pasting a new version of this file you MUST re-deploy: Deploy > Manage deployments > Edit (pencil) > Version: New version > Deploy.
+// Otherwise the web app keeps running the old code and new actions (teamupdate, journalupdate, inboxadd) answer bad-request.
 const TOKEN = 'CHANGE-THIS-TO-YOUR-SECRET-CODE';
 
 function ss_() {
@@ -84,6 +86,17 @@ function doPost(e) {
     const st = new Date(b.date + 'T' + b.time + ':00+07:00');
     CalendarApp.getDefaultCalendar().createEvent(b.title, st, new Date(st.getTime() + (b.minutes || 120) * 60000));
     return json_({ ok: true });
+  }
+  if (b.action === 'teamupdate' || b.action === 'journalupdate' || b.action === 'inboxadd') {
+    try {
+      ss_(); // make sure the sheet exists before taking the lock
+      const lock = LockService.getScriptLock(); lock.waitLock(30000);
+      try {
+        if (b.action === 'teamupdate') return json_(teamupdate_(b));
+        if (b.action === 'journalupdate') return json_(journalupdate_(b));
+        return json_(inboxadd_(b));
+      } finally { lock.releaseLock(); }
+    } catch (err) { return json_({ error: 'server', message: String(err) }); }
   }
   if (typeof b.name !== 'string' || !b.name || !Array.isArray(b.rows)) return json_({ error: 'bad-request' });
   try {
@@ -187,3 +200,110 @@ function waudio_() {
 }
 // Run this once in the Apps Script editor to give the script permission to read Drive.
 function authDrive() { DriveApp.getFolderById(EBOOKS_FOLDER).getName(); DriveApp.getFolderById(RECORDINGS_FOLDER).getName(); DriveApp.getFolderById(WORSHIP_FOLDER).getName(); }
+
+// ---- Appending actions. These never rewrite a tab: they append rows or touch single rows. ----
+const TZ_ = 'Asia/Jakarta';
+function day_(v) { return v instanceof Date ? Utilities.formatDate(v, TZ_, 'yyyy-MM-dd') : String(v == null ? '' : v).trim(); }
+function now_(p) { return Utilities.formatDate(new Date(), TZ_, p); }
+function cols_(vals, names) { // header row -> column indexes (0-based), -1 if missing
+  const h = vals[0].map(x => String(x).trim()); const o = {};
+  names.forEach(n => { o[n] = h.indexOf(n); }); return o;
+}
+// Genealogy PDF, parsed in HQ. people = [{lvl,name,title,bblk,gsv,ltsv,flex}] in PDF order.
+// teamdata: tov and pv rows of the period are updated in place (else appended), snap rows are always appended.
+// treenodes: a new Team snapshot is appended (older snapshots stay).
+function teamupdate_(b) {
+  const P = b.people, period = String(b.period || ''), asof = String(b.asof || '');
+  if (!/^\d{4}-\d{2}$/.test(period) || !/^\d{4}-\d{2}-\d{2}$/.test(asof) || !Array.isArray(P) || !P.length) return { error: 'bad-request' };
+  const seen = {}, stack = [];
+  for (let i = 0; i < P.length; i++) {
+    const p = P[i];
+    if (!p || typeof p.name !== 'string' || !p.name || typeof p.lvl !== 'number' || typeof p.gsv !== 'number') return { error: 'bad-request' };
+    if (seen[p.name]) return { error: 'check', message: 'The name ' + p.name + ' appears twice' };
+    seen[p.name] = 1;
+    if ((i === 0) !== (p.lvl === 0)) return { error: 'check', message: 'Only the first row can be level 0' };
+    if (i > 0 && (p.lvl > P[i - 1].lvl + 1 || typeof p.ltsv !== 'number')) return { error: 'check', message: 'Levels or LTSV are not valid at ' + p.name };
+    stack.length = p.lvl; p._p = p.lvl > 0 ? stack[p.lvl - 1] : -1; stack[p.lvl] = i;
+  }
+  const kids = P.map(() => 0);
+  P.forEach(p => { if (p._p >= 0) kids[p._p] += p.ltsv; });
+  for (let i = 1; i < P.length; i++) if (Math.abs(P[i].gsv + kids[i] - P[i].ltsv) > 0.01) return { error: 'check', message: 'LTSV does not add up for ' + P[i].name };
+  const fmt = n => n.toFixed(2).replace('.', ',');
+  const root = P[0], legs = P.filter(p => p.lvl === 1);
+  const org = root.gsv + legs.reduce((a, l) => a + l.ltsv, 0);
+  const want = [{ type: 'tov', scope: 'org', value: fmt(org), note: 'per ' + asof }, { type: 'tov', scope: 'personal', value: fmt(root.gsv), note: '' }]
+    .concat(legs.map(l => ({ type: 'tov', scope: 'leg:' + l.name, value: fmt(l.ltsv), note: '' })))
+    .concat(P.map(p => ({ type: 'pv', scope: p.name, value: fmt(p.gsv), note: 'ltsv:' + (p.lvl === 0 ? p.gsv : p.ltsv) + '|asof:' + asof })));
+
+  // teamdata
+  const t = sh_('teamdata');
+  let vals = t.getLastRow() ? t.getDataRange().getValues() : [];
+  if (!vals.length || !String(vals[0][0]).trim()) { t.getRange(1, 1, 1, 5).setNumberFormat('@').setValues([['type', 'period', 'scope', 'value', 'note']]); vals = [['type', 'period', 'scope', 'value', 'note']]; }
+  const c = cols_(vals, ['type', 'period', 'scope', 'value', 'note']);
+  if (Object.keys(c).some(k => c[k] < 0)) return { error: 'server', message: 'teamdata needs the columns type, period, scope, value, note' };
+  for (let r = 1; r < vals.length; r++) if (String(vals[r][c.type]) === 'snap' && day_(vals[r][c.period]) === asof) return { error: 'exists' };
+  backup_('teamdata');
+  const at = {};
+  for (let r = 1; r < vals.length; r++) { const ty = String(vals[r][c.type]); if (ty === 'tov' || ty === 'pv') at[ty + '|' + day_(vals[r][c.period]).slice(0, 7) + '|' + vals[r][c.scope]] = r + 1; }
+  const add = [], n = { tov: [0, 0], pv: [0, 0] };
+  const mk = (ty, per, sc, v, nt) => { const row = new Array(vals[0].length).fill(''); row[c.type] = ty; row[c.period] = per; row[c.scope] = sc; row[c.value] = v; row[c.note] = nt; return row; };
+  want.forEach(w => {
+    const k = w.type + '|' + period + '|' + w.scope;
+    if (at[k]) {
+      t.getRange(at[k], c.value + 1).setNumberFormat('@').setValue(w.value);
+      t.getRange(at[k], c.note + 1).setNumberFormat('@').setValue(w.note); n[w.type][0]++;
+    } else { add.push(mk(w.type, period, w.scope, w.value, w.note)); n[w.type][1]++; }
+  });
+  P.forEach(p => add.push(mk('snap', asof, p.name, fmt(p.gsv),
+    JSON.stringify({ lvl: p.lvl, title: p.title, ltsv: p.lvl === 0 ? null : p.ltsv, bblk: p.bblk, flex: p.flex == null ? null : p.flex }))));
+  const g = t.getRange(t.getLastRow() + 1, 1, add.length, vals[0].length);
+  g.setNumberFormat('@'); g.setValues(add);
+
+  // treenodes: new Team snapshot
+  const HEAD = ['snap', 'id', 'name', 'parent', 'tree', 'status', 'hq', 'past', 'last', 'psv', 'gsv', 'bblk', 'ltsv', 'flex'];
+  const tn = sh_('treenodes');
+  let tv = tn.getLastRow() ? tn.getDataRange().getValues() : [];
+  if (!tv.length || !String(tv[0][0]).trim()) { tn.getRange(1, 1, 1, HEAD.length).setNumberFormat('@').setValues([HEAD]); tv = [HEAD]; }
+  const tc = cols_(tv, HEAD), ncol = tv[0].length, prev = {};
+  let lastSnap = '';
+  for (let r = 1; r < tv.length; r++) if (String(tv[r][tc.tree]) === 'team') lastSnap = String(tv[r][tc.snap]);
+  for (let r = 1; r < tv.length; r++) if (String(tv[r][tc.tree]) === 'team' && String(tv[r][tc.snap]) === lastSnap) prev[String(tv[r][tc.name])] = { id: String(tv[r][tc.id]), hq: String(tv[r][tc.hq]) };
+  const snap = 's' + asof.replace(/-/g, '') + now_('HHmm');
+  const ids = P.map(p => prev[p.name] && prev[p.name].id ? prev[p.name].id : 'g' + Utilities.getUuid().replace(/-/g, '').slice(0, 10));
+  const nodes = P.map((p, i) => {
+    const row = new Array(ncol).fill(''), set = (k, v) => { if (tc[k] >= 0) row[tc[k]] = v; };
+    set('snap', snap); set('id', ids[i]); set('name', p.name); set('parent', p._p >= 0 ? ids[p._p] : ''); set('tree', 'team');
+    set('status', p.title); set('hq', prev[p.name] ? prev[p.name].hq : ''); set('past', '0'); set('gsv', fmt(p.gsv)); set('bblk', String(p.bblk));
+    set('ltsv', p.lvl === 0 ? '' : fmt(p.ltsv)); set('flex', p.flex == null ? '' : String(p.flex));
+    return row;
+  });
+  const g2 = tn.getRange(tn.getLastRow() + 1, 1, nodes.length, ncol);
+  g2.setNumberFormat('@'); g2.setValues(nodes);
+  return { ok: true, people: P.length, tov: n.tov, pv: n.pv, snap: P.length, nodes: nodes.length, org: fmt(org) };
+}
+// Journal: updates the one row for b.date (status, final, updated). The tab is never rewritten.
+function journalupdate_(b) {
+  const date = String(b.date || ''), status = String(b.status || '');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || ['draft', 'confirmed', 'unconfirmed'].indexOf(status) < 0) return { error: 'bad-request' };
+  const s = ss_().getSheetByName('journal');
+  if (!s || s.getLastRow() < 2) return { error: 'not-found' };
+  const v = s.getDataRange().getValues(), c = cols_(v, ['date', 'status', 'final', 'updated']);
+  if (c.date < 0 || c.status < 0) return { error: 'server', message: 'journal needs the columns date and status' };
+  let row = 0;
+  for (let r = 1; r < v.length; r++) if (day_(v[r][c.date]) === date) row = r + 1; // the last row for that date wins
+  if (!row) return { error: 'not-found' };
+  s.getRange(row, c.status + 1).setNumberFormat('@').setValue(status);
+  if (typeof b.final === 'string' && c.final >= 0) s.getRange(row, c.final + 1).setNumberFormat('@').setValue(b.final);
+  if (c.updated >= 0) s.getRange(row, c.updated + 1).setNumberFormat('@').setValue(now_('yyyy-MM-dd HH:mm:ss'));
+  return { ok: true };
+}
+// Brain note: appends one row (ts, text, status new) to the inbox tab. Text is kept as typed.
+function inboxadd_(b) {
+  const text = typeof b.text === 'string' ? b.text.replace(/\s+$/, '') : '';
+  if (!text.trim() || text.length > 20000) return { error: 'bad-request' };
+  const s = sh_('inbox');
+  if (!s.getLastRow()) s.getRange(1, 1, 1, 3).setNumberFormat('@').setValues([['ts', 'text', 'status']]);
+  const g = s.getRange(s.getLastRow() + 1, 1, 1, 3);
+  g.setNumberFormat('@'); g.setValues([[now_('yyyy-MM-dd HH:mm:ss'), text, 'new']]);
+  return { ok: true };
+}

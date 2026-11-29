@@ -31,6 +31,8 @@ function tgMorning() {
   if (ev) lines.push('First: ' + tgEsc_(d.events[0].time + ' ' + d.events[0].t));
   if (d.follow.length) lines.push('Reach today (' + d.follow.length + ' due): ' + tgEsc_(d.follow.slice(0, 5).map(p => p.name).join(', ')));
   if (d.bdays.length) lines.push('Birthday: ' + tgEsc_(d.bdays.join(', ')));
+  const teamAge = typeof teamDataAgeLine_ === 'function' ? teamDataAgeLine_() : '';
+  if (teamAge) lines.push(tgEsc_(teamAge));
   lines.push('Goal: ' + TG_PEOPLE + ' people, ' + TG_NAMES + ' new names.');
   tgSend_('morning', lines.join('\n'));
 }

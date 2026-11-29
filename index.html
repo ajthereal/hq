@@ -3758,6 +3758,7 @@ document.addEventListener('change',function(e){var t=e.target;
  if(t.id==='pfil'){PFIL=t.value;renderPeopleBody();var rl=$('#rail');return}
  if(t.dataset&&t.dataset.qd){QL.nd=t.value;QL.ndM=1;var qc=t.closest('.qlog');if(qc){var qp=people[+qc.dataset.qlp];if(qp)qc.outerHTML=qlogHtml(qp)}}});
 document.addEventListener('input',function(e){var t=e.target;if(t.dataset&&t.dataset.qnote)QL.note=t.value;if(t.id==='lq'){LQ=t.value;var cur=lById(PLST),L=$('#lmlist');if(cur&&L){var q=LQ.trim().toLowerCase(),ms=LM.filter(function(m){return m.lid===cur.id&&byPid(m.pid)&&(!q||byPid(m.pid).n.toLowerCase().indexOf(q)>-1)});L.innerHTML=ms.length?ms.map(function(m){return lmRow(cur,m)}).join(''):'<div class="empty">Nobody matches.</div>'}}});
+document.addEventListener('input',function(e){if(e.target.id==='sq'){STKQ=e.target.value;var sb=$('#stkbody');if(sb)sb.innerHTML=stkBody();return}});
 document.addEventListener('input',function(e){if(e.target.id==='gq'){GQ=e.target.value.trim().toLowerCase();var gl=$('#glist');if(gl)gl.innerHTML=gList();return}});
 document.addEventListener('input',function(e){if(e.target.id==='pq'){pq=e.target.value;renderPeopleBody();var ch=$('#pchips');if(ch)ch.querySelectorAll('[data-pv]').forEach(function(b){b.setAttribute('aria-pressed',!pq&&b.dataset.pv===pview)})}});
 function completeTask(el){
@@ -3954,22 +3955,28 @@ function stkGroup(title,list,empty,sub,btn,ico){
  stkGroups(list).forEach(function(g){
   h+='<div class="stk-c"><b>'+esc(g.name)+'</b><span class="meta">'+g.list.length+(g.list.length===1?' item':' items')+'</span></div><div class="list">'+g.list.map(function(x){var sb=sub(x);return stkRow(sb?Object.assign({},x,{invoice:(x.invoice?x.invoice+' · ':'')+sb}):x,btn(x))}).join('')+'</div>'});
  return h}
+var STKQ='';
+function stkHit(a){var q=STKQ.trim().toLowerCase();return !q||a.join(' ').toLowerCase().indexOf(q)>-1}
+function stkBody(){
+ var S=stkStages(STK.rows,isoOf(TD)),h='',F=function(l){return l.filter(function(x){return stkHit([x.items,x.customer,x.invoice,x.id,x.notes])})};
+ h+=stkGroup('Waiting for pickup',F(S.pickup),'No orders waiting at Nu Skin.',function(x){return x.place},function(x){return '<button class="chip stk-go" data-stk="pick:'+esc(x.id)+'">Picked up</button>'},'clock');
+ h+=stkGroup('Waiting for delivery',F(S.delivery),'No deliveries on the way.',function(x){return x.place},function(x){return '<button class="chip stk-go" data-stk="arr:'+esc(x.id)+'">Arrived</button>'},'plane');
+ h+=stkGroup('Waiting for handover',F(S.handover),(STKQ?'Nothing matches.':'Everything picked up has been handed over.'),function(x){return ''},function(x){return '<button class="chip stk-go" data-stk="out:'+esc(x.id)+'">Handed over</button>'},'inbox');
+ h+=stkGroup('In stock',F(S.instock),'No loose stock logged.',function(x){return ''},function(x){return '<button class="chip stk-go" data-stk="out:'+esc(x.id)+'">Handed over</button>'},'inbox');
+ var H=STK.rows.filter(function(r){return stkHit([r['Items'],r['Customer'],r['Invoice'],r['Entry ID'],r['Notes']])}).slice().sort(function(a,b){var x=String(a['Logged at']||''),y=String(b['Logged at']||'');return x<y?1:x>y?-1:0}).slice(0,30);
+ h+='<div class="gp"><span class="gpb nod">'+ic('clock',16)+'History <em>'+H.length+'</em></span></div>';
+ h+=H.length?'<div class="list">'+H.map(function(r){var ty=String(r['Type']).toUpperCase(),out=ty==='OUT',ord=ty==='ORDER',loc=stkPlace(r['Location']);
+  return '<div class="stk-r"><span class="stk-ty '+(out?'o':ord?'d':'i')+'">'+(ord?'ORDER':out?'OUT':'IN')+'</span><div class="stk-t"><b>'+esc(r['Customer']||'')+'</b><small>'+esc(r['Items']||'')+'</small><small>'+esc(dLab(r['Date'])+(loc?' · '+loc:'')+' · '+(r['Entry ID']||''))+'</small></div>'+(r['Photo link']?'<a class="chip" href="'+esc(r['Photo link'])+'" target="_blank" rel="noopener">Photo</a>':'')+'</div>'}).join('')+'</div>':'<p class="note">No entries yet.</p>';
+ return h}
 function stockPage(){
  var top='<div class="top"><div class="stats"><span style="color:var(--mute)">Nu Skin orders and pickups</span></div><div class="capsule"><button data-act="menu" aria-label="Menu">'+ic('dots',20)+'</button><button data-stk="order" aria-label="New order">'+ic('plus',22)+'</button></div></div><div class="hrow"><h1>Stock</h1></div>';
  if(!CFG.url)return top+'<p class="note">Connect the Sheet first in Sync.</p>';
  var h=top;
  if(STK.err)h+='<div class="flag" style="margin:6px 0">'+esc(STK.err)+'</div>';
  if(!STK.loaded)return h+'<div class="missed"><b>Loading the stock log</b><p class="meta" style="margin:6px 0 0">If this stays empty, check your connection.</p><button class="btn" data-stk="order">+ New order</button></div>';
- var S=stkStages(STK.rows,isoOf(TD));
+ var S=null;
  h+='<div class="stk-new"><button class="btn" data-stk="order" style="margin:0">+ New order</button><button class="chip" data-stk="in">+ Stock in (already picked up)</button></div>';
- h+=stkGroup('Waiting for pickup',S.pickup,'No orders waiting at Nu Skin.',function(x){return x.place},function(x){return '<button class="chip stk-go" data-stk="pick:'+esc(x.id)+'">Picked up</button>'},'clock');
- h+=stkGroup('Waiting for delivery',S.delivery,'No deliveries on the way.',function(x){return x.place},function(x){return '<button class="chip stk-go" data-stk="arr:'+esc(x.id)+'">Arrived</button>'},'plane');
- h+=stkGroup('Waiting for handover',S.handover,'Everything picked up has been handed over.',function(x){return ''},function(x){return '<button class="chip stk-go" data-stk="out:'+esc(x.id)+'">Handed over</button>'},'inbox');
- h+=stkGroup('In stock',S.instock,'No loose stock logged.',function(x){return ''},function(x){return '<button class="chip stk-go" data-stk="out:'+esc(x.id)+'">Handed over</button>'},'inbox');
- var H=STK.rows.slice().sort(function(a,b){var x=String(a['Logged at']||''),y=String(b['Logged at']||'');return x<y?1:x>y?-1:0}).slice(0,30);
- h+='<div class="gp"><span class="gpb nod">'+ic('clock',16)+'History <em>'+H.length+'</em></span></div>';
- h+=H.length?'<div class="list">'+H.map(function(r){var ty=String(r['Type']).toUpperCase(),out=ty==='OUT',ord=ty==='ORDER',loc=stkPlace(r['Location']);
-  return '<div class="stk-r"><span class="stk-ty '+(out?'o':ord?'d':'i')+'">'+(ord?'ORDER':out?'OUT':'IN')+'</span><div class="stk-t"><b>'+esc(r['Customer']||'')+'</b><small>'+esc(r['Items']||'')+'</small><small>'+esc(dLab(r['Date'])+(loc?' · '+loc:'')+' · '+(r['Entry ID']||''))+'</small></div>'+(r['Photo link']?'<a class="chip" href="'+esc(r['Photo link'])+'" target="_blank" rel="noopener">Photo</a>':'')+'</div>'}).join('')+'</div>':'<p class="note">No entries yet.</p>';
+ h+='<div class="search" style="position:static;padding:0 0 10px"><label>'+ic('search',18)+'<input id="sq" type="search" placeholder="Search items, names, invoice" autocomplete="off" value="'+esc(STKQ)+'"></label></div><div id="stkbody">'+stkBody()+'</div>';
  return h+'<p class="meta gfoot"><button class="chip" data-stk="pull">Refresh</button></p>'}
 /* Resizes on the device: longest side 1600px, JPEG 0.8. Resolves {name,mime,base64,kb} */
 function stkPhoto(file,name){return new Promise(function(res,rej){

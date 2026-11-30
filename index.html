@@ -263,6 +263,7 @@ h1{font-family:var(--display);font-weight:700;font-size:36px;line-height:1.02;ma
 .rmini{background:transparent;border:1px solid var(--line);border-radius:16px;padding:10px 10px 4px;text-align:left;color:inherit;font:inherit;min-height:44px;width:100%;cursor:pointer}.rmini.big{grid-column:1/-1}.rmini .lt b{font-size:14px}
 .rtab{border-collapse:collapse;width:100%;font-size:13px}.rtab th,.rtab td{padding:8px 6px;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}.rtab th:first-child,.rtab td:first-child{text-align:left}.rtab th{font-weight:600;color:var(--mute);font-size:12px;border-bottom:1px solid var(--line)}.rtab td.h{border-radius:6px}
 .rgap{display:grid;gap:3px;margin:10px 0 6px}.rgap span{height:22px;border-radius:4px;background:var(--card2)}.rgap span.y{background:var(--chart)}.rgap span.t{outline:2px solid var(--ink);outline-offset:-2px}
+.seg.mtabs{gap:4px;overflow:visible}.seg.mtabs .chip{padding:0 9px;font-size:12.5px;flex:1 1 auto;justify-content:center;min-width:0}
 .tgrid .card{margin-top:0}.tgrid .full{grid-column:1/-1}
 svg.chart{width:100%;height:auto;margin-top:8px}
 .chart text{fill:var(--mute);font-size:11px;font-family:var(--body)}
@@ -1792,17 +1793,26 @@ function pct(x){return (x>=0?'+':'-')+Math.abs(x*100).toLocaleString('en-US',{mi
 function teamModel(){
  var cfg={},tov={};
  TDATA.forEach(function(r){
-  if(r.type==='cfg')cfg[r.scope]={v:nf(r.value)};
+  if(r.type==='cfg')cfg[r.scope]={v:nf(r.value),p:r.period||'',n:r.note||''};
   else if(r.type==='tov'&&r.period){(tov[r.period]=tov[r.period]||{})[r.scope]=nf(r.value);if(r.scope==='org'&&r.note)tov[r.period]._n=r.note}});
  var ps=Object.keys(tov).filter(function(p){return tov[p].org!=null}).sort();
  if(ps.length<2)return null;
  var cur=ps[ps.length-1],prev=ps[ps.length-2],C=tov[cur],P=tov[prev];
- var gm=cfg.growth_min?cfg.growth_min.v:.1,gs=cfg.growth_stretch?cfg.growth_stretch.v:.2;
+ var gm=cfg.growth_min?cfg.growth_min.v:.1,gs=cfg.growth_stretch?cfg.growth_stretch.v:.2,cr=cfg.comm_rate?cfg.comm_rate.v:.05;
  var tdy=isoOf(TD),live=tdy.slice(0,7)===cur,dim=new Date(+cur.slice(0,4),+cur.slice(5,7),0).getDate(),day=+tdy.slice(8,10),frac=live?day/dim:1;
  var legs=Object.keys(C).filter(function(k){return k.indexOf('leg:')===0}).sort(function(a,b){return C[b]-C[a]});
  var rows=['org','personal'].concat(legs).map(function(k){var c=C[k]||0,p=P[k]||0;
   var pj=live&&frac>0?c/frac:c;return {k:k,n:k==='org'?'Org total':k==='personal'?'Personal (PT AHU)':k.slice(4),c:c,p:p,pj:pj,early:live&&day<4,g:p>0?c/p-1:null,gp:p>0?pj/p-1:null,min:p*(1+gm),str:p*(1+gs),nmin:(live?(day<4?p:pj):c)*(1+gm),nstr:(live?(day<4?p:pj):c)*(1+gs)}});
- return {cur:cur,prev:prev,live:live,day:day,dim:dim,note:tov[cur]._n||'',rows:rows,gm:gm,gs:gs}}
+ var base=live?(day<4?(P.org||C.org):(frac>0?C.org/frac:C.org)):C.org,c0=base*cr,life=cfg.lifetime?cfg.lifetime.v:0,paths={};
+ [['min',gm],['str',gs]].forEach(function(a){var cum=life,arr=[],yr={};
+  for(var k=1;k<=120;k++){var f=Math.pow(1+a[1],k),com=c0*f,per=pAdd(cur,k),y=per.slice(0,4);cum+=com;arr.push({p:per,com:com,cum:cum});
+   var o=yr[y]=yr[y]||{com:0,tov:0,n:0};o.com+=com;o.tov+=base*f;o.n++}
+  paths[a[0]]={arr:arr,yr:yr}});
+ var coe=[1,2,3,4,5].map(function(i){var t=cfg['coe'+i];if(!t)return null;var o={i:i,t:t.v,gy:(t.n.match(/\d{4}/)||[''])[0]};
+  ['min','str'].forEach(function(s){var a=paths[s].arr,hit=null;for(var j=0;j<a.length;j++)if(a[j].cum>=t.v){hit=a[j].p;break}o[s]=hit});return o}).filter(Boolean);
+ return {base:base,cur:cur,prev:prev,live:live,day:day,dim:dim,note:tov[cur]._n||'',rows:rows,gm:gm,gs:gs,cr:cr,c0:c0,life:life,lifeAt:cfg.lifetime?cfg.lifetime.p:'',paths:paths,coe:coe,coe1:cfg.coe1?cfg.coe1.v:1e6}}
+function usd(n){return 'USD '+num(n)}
+function bigM(v){return v===0?'0':(v/1e6).toLocaleString('en-US',{maximumFractionDigits:1})+'M'}
 function gStat(r){if(r.g===null)return r.c>0?['pan','New']:['pan','Empty'];if(r.early)return ['pan','Early month'];var v=r.pj;if(v>=r.str)return ['reached','Stretch pace'];if(v>=r.min)return ['track','On pace'];return r.gp<0?['urgent','Falling']:['behind','Below pace']}
 function pvData(){
  var o={m:{},tree:null,p:'',lo:'',hi:''};
@@ -2030,12 +2040,12 @@ function monGap(v,goal,pace,T){
  return s+(T.left>0?'. Needs '+num((goal-v)/T.left)+' a day':'')}
 function monAct(p){
  if(!p.has)return 'No numbers in the Sheet for this person yet';
- if(p.st==='reached')return p.down&&monBehind(p.tst)?'Personal goal is done. Ask how the team is doing.':'Celebrate and set the next step';
+ if(p.st==='reached')return p.down&&monBehind(p.tst)?'Personal goal is done. Ask how the team is doing.':'Celebrate and set the next goal';
  if(p.st==='pan')return 'On the panelist list, nothing to chase';
- if(p.st==='urgent')return 'Call today and agree on the next order together';
- if(p.st==='behind')return 'Call today';
+ if(p.st==='urgent')return 'Call today and ask what is blocking them';
+ if(p.st==='behind')return 'Check in and set the next 3 days';
  if(monBehind(p.tst))return 'Personal is on pace. Ask how the team is doing.';
- return 'On pace. A short message is enough.'}
+ return 'Keep the rhythm, send a quick well done'}
 /* one person: bar with today's pace marker, TOV when there is a downline; full adds the gap, the next action and Chat */
 function monRow(p,T,full,i){
  var h='<div class="lrow'+(i?'':' first')+'"><div class="lt"><b>'+esc(p.n)+'</b><span class="cs '+p.st+'">'+STL[p.st]+'</span></div>';
@@ -2134,6 +2144,39 @@ function monFocus(P){
  monSort(list).forEach(function(p){out.push('<div class="card">'+monRow(p,T,true,0)+'</div>')});
  return out}
 
+function growthChart(M){
+ var cp=M.cur,gy=+((M.coe[0]&&M.coe[0].gy)||2028),n=(gy-(+cp.slice(0,4)))*12+(12-(+cp.slice(5,7)));
+ if(n<3)n=24;
+ var mn=M.paths.min.arr,st=M.paths.str.arr,life=M.life,coe1=M.coe1;
+ var endS=st[n-1].cum,v=Math.max(coe1*1.1,Math.min(endS,coe1*3)),ym=Math.ceil(v/5e5)*5e5;
+ var W=340,H=214,L=40,R=14,T=16,B=30;
+ var X=function(k){return L+k/n*(W-L-R)},Y=function(c){return T+(1-Math.min(c,ym)/ym)*(H-T-B)};
+ var s='<svg class="chart" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Lifetime earning on two growth paths and the COE1 line">';
+ for(var i=0;i<=4;i++){var gv=ym*i/4;s+='<line class="g" x1="'+L+'" x2="'+(W-R)+'" y1="'+Y(gv)+'" y2="'+Y(gv)+'"/><text x="'+(L-6)+'" y="'+(Y(gv)+3)+'" text-anchor="end">'+bigM(gv)+'</text>'}
+ for(var k=0;k<=n;k++){var per=pAdd(cp,k),lab=null;if(k===0)lab=MONID[+per.slice(5,7)-1];else if(per.slice(5,7)==='01'||k===n)lab=MONID[+per.slice(5,7)-1]+' '+per.slice(2,4);if(lab)s+='<text x="'+X(k)+'" y="'+(H-10)+'" text-anchor="'+(k===n?'end':'middle')+'">'+lab+'</text>'}
+ var path=function(a){var d='M'+X(0).toFixed(1)+' '+Y(life).toFixed(1);for(var k=1;k<=n;k++)d+=' L'+X(k).toFixed(1)+' '+Y(a[k-1].cum).toFixed(1);return d};
+ s+='<path class="p" d="M'+L+' '+Y(coe1)+' L'+(W-R)+' '+Y(coe1)+'"/><text x="'+(L+4)+'" y="'+(Y(coe1)-5)+'">COE1 '+bigM(coe1)+'</text>';
+ s+='<path class="m" d="'+path(mn)+'"/><path class="a" d="'+path(st)+'"/>';
+ var hit=0;for(var j=0;j<n;j++)if(st[j].cum>=coe1){hit=j+1;break}
+ if(hit)s+='<circle cx="'+X(hit)+'" cy="'+Y(coe1)+'" r="4.5" fill="var(--chart)"/><text x="'+(X(hit)-7)+'" y="'+(Y(coe1)+15)+'" text-anchor="end" style="fill:var(--ink);font-weight:600;font-size:11px">'+pLab(st[hit-1].p)+'</text>';
+ s+='<text x="'+(W-R)+'" y="'+(Y(mn[n-1].cum)-7)+'" text-anchor="end" style="fill:var(--ink);font-weight:600;font-size:11px">'+bigM(mn[n-1].cum)+'</text>';
+ s+='<text x="'+(W-R)+'" y="'+(Y(endS)-7)+'" text-anchor="end" style="fill:var(--ink);font-weight:600;font-size:11px">'+bigM(endS)+'</text>';
+ return s+'</svg>'}
+/* ---- Long game: commission per year, lifetime earning and COE (bottom of Team) ---- */
+function monLong(M){
+ var gm=Math.round(M.gm*100),gs=Math.round(M.gs*100),out=[];
+ var gy=+((M.coe[0]&&M.coe[0].gy)||2028),yrs=Object.keys(M.paths.min.yr).filter(function(y){return +y<=gy}).sort();
+ var c='<div class="card"><h2>Commission per year</h2><p>Compounding from commission '+pLab(M.cur)+(M.live?' at its pace so far':'')+' ('+usd(M.c0)+'). The yearly goal is the sum of the monthly projections.</p>';
+ yrs.forEach(function(y){var m=M.paths.min.yr[y],s=M.paths.str.yr[y];
+  c+='<div class="tline"><b>'+(m.n===1?'Dec '+y:m.n<12?MONID[12-m.n]+'-Dec '+y:y)+'</b><small>Min '+usd(m.com)+' · Stretch '+usd(s.com)+'</small><small>TOV min '+num(m.tov)+' · stretch '+num(s.tov)+'</small></div>'});
+ out.push(c+'</div>');
+ out.push('<div class="card"><h2>Lifetime earning and COE</h2><p>Starting from '+usd(M.life)+(M.lifeAt?' per '+dLab(M.lifeAt):'')+', plus projected commission each month.</p>'+growthChart(M)+'<div class="lg"><span><i></i>Stretch +'+gs+'%</span><span><i class="m"></i>Minimum +'+gm+'%</span><span><i class="d"></i>COE1</span></div></div>');
+ var e='<div class="card"><h2>When each COE is reached</h2>';
+ M.coe.forEach(function(x,i){var chip='';
+  if(x.gy){var ok=function(p){return p&&p.slice(0,4)<=x.gy},cl=ok(x.min)?['reached','On path']:ok(x.str)?['behind','Stretch only']:['urgent','Past goal'];chip='<span class="cs '+cl[0]+'">'+cl[1]+' '+x.gy+'</span>'}
+  e+='<div class="lrow'+(i?'':' first')+'"><div class="lt"><b>COE'+x.i+' · '+bigM(x.t)+'</b>'+chip+'</div><div class="meta">Stretch '+(x.str?pLab(x.str):'beyond 10 years')+' · Minimum '+(x.min?pLab(x.min):'beyond 10 years')+'</div></div>'});
+ out.push(e+'<p class="meta" style="margin-top:8px">Commission is calculated at '+Math.round(M.cr*100)+'% of TOV, TOV is treated as equal to USD.</p></div>');
+ return out}
 /* ---- Team ---- */
 function monTeam(P){
  var M=teamModel(),out=[];
@@ -2141,7 +2184,7 @@ function monTeam(P){
  if(M){var o=M.rows[0],gm=Math.round(M.gm*100),gs=Math.round(M.gs*100),nx=pAdd(M.cur,1),below=o.c<o.min;
   out.push('<div class="card full" style="margin-top:0"><h2>Org TOV '+pLab(M.cur)+'</h2><p>Target is last month plus '+gm+'% (minimum) and '+gs+'% (stretch).</p><div class="tiles">'+
    '<div class="tile'+(below?' warn':'')+'"><small>TOV now</small><b>'+num(o.c)+'</b><span>'+(o.g===null?'':pct(o.g)+' of '+pLab(M.prev))+'</span></div>'+
-   '<div class="tile"><small>Last month</small><b>'+num(o.p)+'</b><span>'+pLab(M.prev)+'</span></div>'+
+   '<div class="tile"><small>Estimated commission</small><b>'+usd(o.c*M.cr)+'</b><span>'+Math.round(M.cr*100)+'% of TOV</span></div>'+
    '<div class="tile"><small>Minimum +'+gm+'%</small><b>'+num(o.min)+'</b><span>'+(o.c>=o.min?'already passed':'short by '+num(o.min-o.c))+'</span></div>'+
    '<div class="tile"><small>Stretch +'+gs+'%</small><b>'+num(o.str)+'</b><span>'+(o.c>=o.str?'already passed':'short by '+num(o.str-o.c))+'</span></div></div></div>');
   var a='<div class="card"><h2>'+pLab(M.cur)+' vs '+pLab(M.prev)+'</h2><p>The line on each bar is the minimum.</p>';
@@ -2158,6 +2201,7 @@ function monTeam(P){
   all.forEach(function(p,i){c+=monRow(p,T,false,i)});
   out.push(c+'</div>')}
  var hc=histCard();if(hc)out.push(hc);
+ if(M)out=out.concat(monLong(M));
  return out}
 
 /* ---- Rising: Brand Affiliates AJ is spotting for BR. Rows come from the Sheet (teamdata type rising), read only here. ---- */
@@ -2189,7 +2233,7 @@ function team(){
  var h='<div class="top"><div class="stats"><span style="color:var(--mute)">'+(M?pLab(M.cur)+(M.note?' · '+esc(M.note):''):'Team')+'</span></div><div class="capsule"><button data-act="menu" aria-label="Menu">'+ic('dots',20)+'</button><button data-add="today" aria-label="Add">'+ic('plus',22)+'</button></div></div>';
  h+='<div class="hrow"><h1>Monitoring</h1><small>'+(M?pLab(M.cur):'')+'</small></div><p class="sub">PT. Alvacy Hana Utama</p>';
  h+=tErr()+'<div style="margin:6px 0">'+(P?fresh(P):'<span class="meta">No genealogy data yet</span>')+genUpBtn()+'</div>';
- h+='<div class="seg">'+MTABS.map(function(t){return '<button class="chip" data-tt="'+t+'" aria-pressed="'+(teamTab===t)+'">'+t+'</button>'}).join('')+'</div>';
+ h+='<div class="seg mtabs">'+MTABS.map(function(t){return '<button class="chip" data-tt="'+t+'" aria-pressed="'+(teamTab===t)+'">'+t+'</button>'}).join('')+'</div>';
  if(teamTab==='Genealogy')return h+genealogyPage();
  var c=teamTab==='Focus'?monFocus(P):teamTab==='Team'?monTeam(P):teamTab==='Rising'?monRising():monRhythm();
  return h+(wide()?'<div class="tgrid">'+c.join('')+'</div>':c.join(''))}

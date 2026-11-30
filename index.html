@@ -1815,13 +1815,17 @@ function usd(n){return 'USD '+num(n)}
 function bigM(v){return v===0?'0':(v/1e6).toLocaleString('en-US',{maximumFractionDigits:1})+'M'}
 function gStat(r){if(r.g===null)return r.c>0?['pan','New']:['pan','Empty'];if(r.early)return ['pan','Early month'];var v=r.pj;if(v>=r.str)return ['reached','Stretch pace'];if(v>=r.min)return ['track','On pace'];return r.gp<0?['urgent','Falling']:['behind','Below pace']}
 function pvData(){
- var o={m:{},tree:null,p:'',lo:'',hi:''};
+ var o={m:{},a:{},tree:null,p:'',lo:'',hi:''};
+ TDATA.forEach(function(r){if(r.type==='pv'){var p=String(r.period||'').slice(0,7);if(p>o.p)o.p=p}});
  TDATA.forEach(function(r){
-  if(r.type==='pv'){var l=(r.note||'').match(/ltsv:([\d.,]+)/),a=(r.note||'').match(/asof:(\d{4}-\d{2}-\d{2})/);
-   o.m[String(r.scope).toUpperCase()]={g:nf(r.value),l:l?nf(l[1]):nf(r.value)};o.p=r.period||o.p;
-   if(a){if(!o.lo||a[1]<o.lo)o.lo=a[1];if(a[1]>o.hi)o.hi=a[1]}}
+  if(r.type==='pv'){if(String(r.period||'').slice(0,7)!==o.p)return;var l=(r.note||'').match(/ltsv:([\d.,]+)/),a=(r.note||'').match(/asof:(\d{4}-\d{2}-\d{2})/),k=String(r.scope).toUpperCase(),d=a?a[1]:'';
+   if(o.m[k]&&d<o.a[k])return;
+   o.m[k]={g:nf(r.value),l:l?nf(l[1]):nf(r.value)};o.a[k]=d;
+   if(d>o.hi)o.hi=d}
   else if(r.type==='mon'&&r.scope==='tree'){try{o.tree=JSON.parse(r.note)}catch(e){}}});
  if(!o.hi||!o.tree)return null;
+ /* a person whose own latest as-of is more than 4 days behind the newest file is no longer in the genealogy */
+ Object.keys(o.m).forEach(function(k){var d=o.a[k];if(!d||dn(o.hi)-dn(d)>4)delete o.m[k];else if(!o.lo||d<o.lo)o.lo=d});
  LEAD.forEach(function(m){var x=o.m[LKEY[m.n]];if(x)m.v=x.g});
  return o}
 function pvSrc(P){return 'Genealogy data as of '+dLab(P.lo)+(P.hi>P.lo?', AJ per '+dLab(P.hi):'')}
@@ -2024,11 +2028,23 @@ function monInfo(P){var I={};
   walk(sc.nodes)});
  return I}
 function monPerson(P,I,T,m){
- var key=LKEY[m.n],x=key?P.m[key]:null,f=(key&&I[key])||{},goal=f.goal||3000,v=x?x.g:0,pace=goal*T.frac;
+ var key=m.key,x=key?P.m[key]:null,f=(key&&I[key])||{},goal=f.goal||3000,v=x?x.g:0,pace=goal*T.frac;
  var o={n:m.n,key:key,has:!!x,pan:m.pan,v:v,goal:goal,pace:pace,st:pvSt({v:v,pan:m.pan},pace,goal),tov:x?x.l:0,tg:f.tg||0};
  o.down=!!x&&!!(f.leg||f.kids||o.tov-v>0.5);
  o.tpace=o.tg*T.frac;o.tst=o.tg?pvSt({v:o.tov,pan:0},o.tpace,o.tg):'';
  return o}
+/* every BR in the newest genealogy file (pv keys), not only the hand-made lead rows. withRoot adds AJ's own row. */
+function monBR(P,withRoot){
+ var root=LKEY['AJ']||'',byKey={},names={},out=[],used={};
+ LEAD.forEach(function(m,i){if(LKEY[m.n])byKey[LKEY[m.n]]={n:m.n,pan:m.pan,i:i}});
+ P.tree.sections.forEach(function(sc){var walk=function(ns){ns.forEach(function(n){if(n.key){var k=String(n.key).toUpperCase();if(!names[k]&&n.name)names[k]=n.name}if(n.children)walk(n.children)})};walk(sc.nodes)});
+ var title=function(k){return k.toLowerCase().replace(/\b[a-z]/g,function(c){return c.toUpperCase()})},I=monInfo(P);
+ Object.keys(P.m).forEach(function(k){
+  var isRoot=k===root||/^PT\.?\s+ALVACY/.test(k);if(isRoot&&!withRoot)return;
+  var L=byKey[k],n=L?L.n:(names[k]||title(k));
+  if(used[n])n=n+' ('+title(k)+')';used[n]=1;
+  out.push({n:n,key:k,pan:L?L.pan:0,i:L?L.i:1e6,v:P.m[k].g,l:P.m[k].l,goal:(I[k]&&I[k].goal)||3000})});
+ return out.sort(function(a,b){return a.i!==b.i?a.i-b.i:(a.n<b.n?-1:1)})}
 function monBehind(st){return st==='behind'||st==='urgent'}
 function monBar(v,goal,pace,live,st){
  return '<div class="trk'+(st==='reached'?' reached':st==='behind'?' behind':st==='urgent'?' urgent':'')+'"><b style="width:'+Math.min(100,goal?v/goal*100:0)+'%"></b>'+(live&&goal?'<i style="left:calc('+Math.min(100,pace/goal*100)+'% - 1px)"></i>':'')+'</div>'}
@@ -2061,7 +2077,7 @@ function monSort(a){return a.slice().sort(function(x,y){var a1=MRK[x.st],b1=MRK[
 var FOC={m:{},err:''},FOCT=null;try{var _fc=JSON.parse(localStorage.getItem('hq-focus')||'{}');if(_fc&&_fc.m)FOC.m=_fc.m}catch(e){}
 function focStore(){try{localStorage.setItem('hq-focus',JSON.stringify({m:FOC.m}))}catch(e){}}
 function monSel(mo){
- var L=FOC.m[mo],ok=function(a){return a.filter(function(n){return LEAD.some(function(m){return m.n===n})})};
+ var L=FOC.m[mo],ok=function(a){return a};
  if(L&&!L.s)return ok(L.n);
  var r=TDATA.filter(function(x){return x.type==='focus'&&String(x.period||'').slice(0,7)===mo})[0];
  if(r){var a=jparse(r.note,null);if(Array.isArray(a))return ok(a.map(String))}
@@ -2079,9 +2095,11 @@ function focPush(mo){
   else focFail(actErr(j,'Your choice')+' It is kept on this device.')
  }).catch(function(){focFail('Could not reach the Sheet. Your choice was not saved there, it is kept on this device.')})}
 function focPick(){
- var mo=monMonth(),sel=monSel(mo)||[];
+ var mo=monMonth(),sel=monSel(mo)||[],P0=pvData();
+ if(!P0){toast('No team numbers in the Sheet yet, so there is nobody to choose from');return}
+ var BR=monBR(P0);
  sheet('<h3>Who to watch in '+monMName(mo)+'</h3><p class="meta" style="margin:0">Tap a name to add or remove it. Each change is saved to your Sheet.</p><div class="chips" style="flex-wrap:wrap;margin-top:10px">'+
-  LEAD.filter(function(m){return m.n!=='AJ'}).map(function(m){return '<button class="chip" style="min-height:44px" data-fp="'+esc(m.n)+'" aria-pressed="'+(sel.indexOf(m.n)>-1)+'">'+esc(m.n)+'</button>'}).join('')+'</div><button class="btn" data-close="1">Done</button>')}
+  BR.map(function(m){return '<button class="chip" style="min-height:44px" data-fp="'+esc(m.n)+'" aria-pressed="'+(sel.indexOf(m.n)>-1)+'">'+esc(m.n)+'</button>'}).join('')+'</div><button class="btn" data-close="1">Done</button>')}
 
 /* ---- Nudges. Fixed checkpoints of the team habit: 3,000 before the 12th, 10K for each leader every month. automations.gs teamNudge uses the same rules. ---- */
 function monNudges(){
@@ -2089,7 +2107,7 @@ function monNudges(){
  if(!P)return out;
  var T=monT(P),mo=monMonth(),dd=+isoOf(TD).slice(8,10),I=monInfo(P),sel=monSel(mo)||[],seen={},age=dn(P.hi)!=null?TD-dn(P.hi):0;
  var add=function(o){if(o.n){if(seen[o.n])return;seen[o.n]=1}out.push(o)};
- var ppl=T.live?LEAD.filter(function(m){return m.n!=='AJ'&&!m.pan&&LKEY[m.n]}).map(function(m){return monPerson(P,I,T,m)}).filter(function(p){return p.has}):[];
+ var ppl=T.live?monBR(P).filter(function(m){return !m.pan}).map(function(m){return monPerson(P,I,T,m)}):[];
  var low=function(a,b){return a.v-b.v};
  if(T.live&&dd>=5)ppl.filter(function(p){return sel.indexOf(p.n)>-1&&monBehind(p.st)}).sort(low).forEach(function(p){
   add({k:'focus',n:p.n,pri:1,t:p.n+' is behind pace',d:'Watching this month. '+num(p.v)+' of '+num(p.goal)+', pace line '+num(p.pace)+'. Call today.',c:'peach',i:'users'})});
@@ -2132,7 +2150,7 @@ function monOrg(P,T){
 function monFocus(P){
  if(!P)return ['<div class="card"><h2>Focus</h2><p>No team volume from the Sheet yet. Upload the Genealogy PDF and this page fills in.</p></div>'];
  var T=monT(P),mo=monMonth(),sel=monSel(mo),I=monInfo(P),MN=monMName(mo),out=[monOrg(P,T),monNeeds()];
- var all=LEAD.filter(function(m){return m.n!=='AJ'}).map(function(m){return monPerson(P,I,T,m)}),list,chosen=sel&&sel.length;
+ var all=monBR(P).map(function(m){return monPerson(P,I,T,m)}),list,chosen=sel&&sel.length;
  if(chosen)list=all.filter(function(p){return sel.indexOf(p.n)>-1});
  else list=all.filter(function(p){return !p.pan&&p.has&&monBehind(p.st)});
  var pend=FOC.m[mo]&&!FOC.m[mo].s,hd='<div class="card full"><h2>'+(chosen?'Watching in '+MN:'Who needs you most')+'</h2>';
@@ -2196,7 +2214,7 @@ function monTeam(P){
   var b='<div class="card"><h2>Target '+pLab(nx)+'</h2><p>'+(M.live?(M.day<4?'Calculated from '+pLab(M.prev)+', because '+pLab(M.cur)+' has only just started.':'Calculated from where '+pLab(M.cur)+' is heading at its pace so far.'):'Calculated from '+pLab(M.cur)+'.')+'</p>';
   M.rows.forEach(function(r){b+='<div class="tline"><b>'+esc(r.n)+'</b><small>Min '+num(r.nmin)+' · Stretch '+num(r.nstr)+'</small></div>'});
   out.push(b+'</div>')}
- if(P){var T=monT(P),I=monInfo(P),all=monSort(LEAD.map(function(m){return monPerson(P,I,T,m)}));
+ if(P){var T=monT(P),I=monInfo(P),all=monSort(monBR(P,true).map(function(m){return monPerson(P,I,T,m)}));
   var c='<div class="card"><h2>Everyone · '+pLab(P.p)+'</h2><p>'+(T.live?'The white line is where each person should be today. Team volume shows for leaders with a downline.':'The month is over, the white line is at the goal.')+'</p>';
   all.forEach(function(p,i){c+=monRow(p,T,false,i)});
   out.push(c+'</div>')}

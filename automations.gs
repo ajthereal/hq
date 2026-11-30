@@ -471,31 +471,42 @@ function au_teamNudge_() {
   const dim = new Date(Date.UTC(+today.slice(0, 4), +today.slice(5, 7), 0)).getUTCDate();
   const team = read_('teamdata'), frac = dd / dim, left = Math.max(1, dim - dd);
   const jp = s => { try { return JSON.parse(s); } catch (e) { return null; } };
-  const key = {}, pan = {}, leads = [], pv = {}, goals = {};
-  let asof = '', orgGoal = 0, org = null, sel = [];
+  const title = k => k.toLowerCase().replace(/\b[a-z]/g, c => c.toUpperCase());
+  const leadBy = {}, goals = {}, tnames = {};
+  let orgGoal = 0, sel = [], newest = '', rootKey = '';
+  team.forEach(r => {
+    if (r.type === 'pv') { const p = String(r.period || '').slice(0, 7); if (p > newest) newest = p; }
+    else if (r.type === 'lead') { const j = jp(r.note) || {}; if (j.key) { const k = String(j.key).toUpperCase(); leadBy[k] = { n: r.scope, pan: !!j.pan, i: Object.keys(leadBy).length }; if (r.scope === 'AJ') rootKey = k; } }
+  });
+  if (!newest) throw new Error('no pv rows in teamdata, so there is nothing to check yet');
+  const live = newest === month, pvRows = {};
+  let asof = '', org = null;
   team.forEach(r => {
     const per = String(r.period || '').slice(0, 7);
-    if (r.type === 'lead') { const j = jp(r.note) || {}; leads.push(r.scope); if (j.key) key[r.scope] = String(j.key).toUpperCase(); if (j.pan) pan[r.scope] = 1; }
-    else if (r.type === 'pv' && per === month) {
-      pv[String(r.scope).toUpperCase()] = au_num_(r.value);
-      const a = (String(r.note || '').match(/asof:(\d{4}-\d{2}-\d{2})/) || [])[1]; if (a && a > asof) asof = a;
+    if (r.type === 'pv' && per === newest) {
+      const k = String(r.scope).toUpperCase(), a = (String(r.note || '').match(/asof:(\d{4}-\d{2}-\d{2})/) || [])[1] || '';
+      if (!pvRows[k] || a >= pvRows[k].a) pvRows[k] = { a: a, v: au_num_(r.value) };
+      if (a > asof) asof = a;
     }
     else if (r.type === 'mon' && r.scope === 'tree') {
       const t = jp(r.note) || {}; orgGoal = (t.orgGoal || 0) * 1000;
-      const walk = ns => (ns || []).forEach(n => { if (n.key && n.goal) goals[String(n.key).toUpperCase()] = n.goal * 1000; walk(n.children); });
+      const walk = ns => (ns || []).forEach(n => { if (n.key) { const k = String(n.key).toUpperCase(); if (n.goal) goals[k] = n.goal * 1000; if (n.name && !tnames[k]) tnames[k] = n.name; } walk(n.children); });
       (t.sections || []).forEach(sc => walk(sc.nodes));
     }
     else if (r.type === 'tov' && per === month && r.scope === 'org') org = au_num_(r.value);
     else if (r.type === 'focus' && per === month) { const a = jp(r.note); if (Array.isArray(a)) sel = a.map(String); }
   });
-  if (!asof) throw new Error('no pv rows for ' + month + ' in teamdata, so there is nothing to check yet');
-  const age = au_dn_(today) - au_dn_(asof), lines = [], seen = {};
+  if (!asof) throw new Error('no as-of dates on the pv rows for ' + newest + ' in teamdata');
+  const age = au_dn_(today) - au_dn_(asof), lines = [], seen = {}, used = {};
   const st = (v, goal) => v >= goal ? 'reached' : (v >= goal * frac ? 'track' : (v >= goal * frac * 0.6 ? 'behind' : 'urgent'));
   const behind = s => s === 'behind' || s === 'urgent';
-  const ppl = leads.filter(n => n !== 'AJ' && !pan[n] && key[n] && pv[key[n]] != null).map(n => {
-    const v = pv[key[n]], goal = goals[key[n]] || 3000;
-    return { n: n, v: v, goal: goal, pace: goal * frac, st: st(v, goal) };
-  }).sort((a, b) => a.v - b.v);
+  // every BR in the newest file whose own latest as-of is within 4 days of the newest, root company key left out
+  const ppl = live ? Object.keys(pvRows).filter(k => k !== rootKey && !/^PT\.?\s+ALVACY/.test(k) && au_dn_(asof) - au_dn_(pvRows[k].a) <= 4).map(k => {
+    const L = leadBy[k]; let n = L ? L.n : (tnames[k] || title(k));
+    if (used[n]) n = n + ' (' + title(k) + ')'; used[n] = 1;
+    const v = pvRows[k].v, goal = goals[k] || 3000;
+    return { n: n, pan: L ? L.pan : false, v: v, goal: goal, pace: goal * frac, st: st(v, goal) };
+  }).filter(p => !p.pan).sort((a, b) => a.v - b.v) : [];
   const add = (n, txt) => { if (n) { if (seen[n]) return; seen[n] = 1; } lines.push(txt); };
   const nm = n => tgEsc_(n);
   if (dd >= 5) ppl.filter(p => sel.indexOf(p.n) > -1 && behind(p.st)).forEach(p =>
@@ -504,7 +515,7 @@ function au_teamNudge_() {
   else if (dd >= 8) ppl.filter(p => p.v < 3000).forEach(p => { const D = 12 - dd; add(p.n, nm(p.n) + ' is at ' + au_n_(p.v) + ' of 3,000, 12th is in ' + D + (D === 1 ? ' day' : ' days') + '. Call today.'); });
   if (dd === 20 || dd === 25) ppl.filter(p => behind(p.st)).forEach(p =>
     add(p.n, nm(p.n) + ' is at ' + au_n_(p.v) + ' of ' + au_n_(p.goal) + ', pace line ' + au_n_(p.pace) + ', ' + (dim - dd + 1) + ' days left. Call today.'));
-  if (org != null && orgGoal && dd >= 5 && [10, 15, 20, 25].indexOf(dd) > -1 && org < orgGoal * frac * 0.9)
+  if (live && org != null && orgGoal && dd >= 5 && [10, 15, 20, 25].indexOf(dd) > -1 && org < orgGoal * frac * 0.9)
     lines.push('Org TOV is at ' + Math.round(org / (orgGoal * frac) * 100) + '% of pace (' + au_n_(org) + ' of ' + au_n_(orgGoal) + '). Needs ' + au_n_((orgGoal - org) / left) + ' a day.');
   if (age >= 2) lines.push('Team data is ' + age + ' days old. Upload the Genealogy PDF in HQ.');
   if (!lines.length) return;

@@ -24,6 +24,7 @@
 //   brainBackup     Sunday 03:00   zip backups of three GitHub repos into Drive "Brain backups"
 //   devotion        daily 06:14    Psalm of the day, one question, one prayer prompt
 //   instagramNudge  daily 11:45    Story idea (and Reel on Mon, Wed, Fri)
+//   teamNudge       daily 09:30    Monitoring nudges, sent only when something needs you
 //
 // teamDataAgeLine_() is for the morning message. In telegram.gs, inside tgMorning(), add after the
 // "Goal:" line and before tgSend_:   const age = teamDataAgeLine_(); if (age) lines.push(tgEsc_(age));
@@ -32,7 +33,7 @@ const AU_TZ = 'Asia/Jakarta';
 const AU_QUIZ_ID = '1yHdiK7L0D8T37zbj6ZB-NBk6dZMbjvdrdQKgliL9ZsQ';
 const AU_URL = 'https://ajthereal.github.io/hq/';
 const AU_PSV_SCOPE = 'PT. ALVACY HANA UTAMA';
-const AU_JOBS = ['quizLeadsSync', 'quizLeadsDigest', 'statementWatch', 'pscCoach', 'journalDraft', 'inboxToBrain', 'brainBackup', 'devotion', 'instagramNudge'];
+const AU_JOBS = ['quizLeadsSync', 'quizLeadsDigest', 'statementWatch', 'pscCoach', 'journalDraft', 'inboxToBrain', 'brainBackup', 'devotion', 'instagramNudge', 'teamNudge'];
 
 // ---------- setup ----------
 function automationsSetup() {
@@ -47,6 +48,7 @@ function automationsSetup() {
   ScriptApp.newTrigger('brainBackup').timeBased().onWeekDay(ScriptApp.WeekDay.SUNDAY).atHour(3).nearMinute(0).inTimezone(AU_TZ).create();
   daily('devotion', 6, 14);
   daily('instagramNudge', 11, 45);
+  daily('teamNudge', 9, 30);
   tgSend_('auto', 'Automations are on: ' + AU_JOBS.length + ' jobs scheduled. Quiz leads sync every 30 minutes.');
 }
 
@@ -456,4 +458,56 @@ function teamDataAgeLine_() {
     const age = au_dn_(au_today_()) - au_dn_(newest);
     return age >= 1 ? 'Team data is ' + age + (age === 1 ? ' day' : ' days') + ' old — upload the Genealogy PDF in HQ' : '';
   } catch (e) { return ''; }
+}
+
+// ---------- 11. team nudge ----------
+// Same rules as the Monitoring nudges in HQ (monNudges in index.html), read from teamdata. Sends ONE message, only when something needs AJ.
+// Checkpoints of the team habit: 3,000 before the 12th, 10K for each leader every month.
+// To avoid nagging, each rule only speaks on certain days: 3,000 reminder days 8-11, missed on the 12th and 15th,
+// behind-pace-to-goal on the 20th and 25th, org TOV on the 10th, 15th, 20th and 25th, a focused BR behind pace and stale data every day.
+function teamNudge() { au_run_('teamNudge', au_teamNudge_); }
+function au_teamNudge_() {
+  const today = au_today_(), month = today.slice(0, 7), dd = +today.slice(8, 10);
+  const dim = new Date(Date.UTC(+today.slice(0, 4), +today.slice(5, 7), 0)).getUTCDate();
+  const team = read_('teamdata'), frac = dd / dim, left = Math.max(1, dim - dd);
+  const jp = s => { try { return JSON.parse(s); } catch (e) { return null; } };
+  const key = {}, pan = {}, leads = [], pv = {}, goals = {};
+  let asof = '', orgGoal = 0, org = null, sel = [];
+  team.forEach(r => {
+    const per = String(r.period || '').slice(0, 7);
+    if (r.type === 'lead') { const j = jp(r.note) || {}; leads.push(r.scope); if (j.key) key[r.scope] = String(j.key).toUpperCase(); if (j.pan) pan[r.scope] = 1; }
+    else if (r.type === 'pv' && per === month) {
+      pv[String(r.scope).toUpperCase()] = au_num_(r.value);
+      const a = (String(r.note || '').match(/asof:(\d{4}-\d{2}-\d{2})/) || [])[1]; if (a && a > asof) asof = a;
+    }
+    else if (r.type === 'mon' && r.scope === 'tree') {
+      const t = jp(r.note) || {}; orgGoal = (t.orgGoal || 0) * 1000;
+      const walk = ns => (ns || []).forEach(n => { if (n.key && n.goal) goals[String(n.key).toUpperCase()] = n.goal * 1000; walk(n.children); });
+      (t.sections || []).forEach(sc => walk(sc.nodes));
+    }
+    else if (r.type === 'tov' && per === month && r.scope === 'org') org = au_num_(r.value);
+    else if (r.type === 'focus' && per === month) { const a = jp(r.note); if (Array.isArray(a)) sel = a.map(String); }
+  });
+  if (!asof) throw new Error('no pv rows for ' + month + ' in teamdata, so there is nothing to check yet');
+  const age = au_dn_(today) - au_dn_(asof), lines = [], seen = {};
+  const st = (v, goal) => v >= goal ? 'reached' : (v >= goal * frac ? 'track' : (v >= goal * frac * 0.6 ? 'behind' : 'urgent'));
+  const behind = s => s === 'behind' || s === 'urgent';
+  const ppl = leads.filter(n => n !== 'AJ' && !pan[n] && key[n] && pv[key[n]] != null).map(n => {
+    const v = pv[key[n]], goal = goals[key[n]] || 3000;
+    return { n: n, v: v, goal: goal, pace: goal * frac, st: st(v, goal) };
+  }).sort((a, b) => a.v - b.v);
+  const add = (n, txt) => { if (n) { if (seen[n]) return; seen[n] = 1; } lines.push(txt); };
+  const nm = n => tgEsc_(n);
+  if (dd >= 5) ppl.filter(p => sel.indexOf(p.n) > -1 && behind(p.st)).forEach(p =>
+    add(p.n, nm(p.n) + ' (watching) is at ' + au_n_(p.v) + ' of ' + au_n_(p.goal) + ', pace line ' + au_n_(p.pace) + '. Call today.'));
+  if (dd >= 12) { if (dd === 12 || dd === 15) ppl.filter(p => p.v < 3000).forEach(p => add(p.n, nm(p.n) + ' missed 3,000 before the 12th (' + au_n_(p.v) + '). Call and plan the catch-up.')); }
+  else if (dd >= 8) ppl.filter(p => p.v < 3000).forEach(p => { const D = 12 - dd; add(p.n, nm(p.n) + ' is at ' + au_n_(p.v) + ' of 3,000, 12th is in ' + D + (D === 1 ? ' day' : ' days') + '. Call today.'); });
+  if (dd === 20 || dd === 25) ppl.filter(p => behind(p.st)).forEach(p =>
+    add(p.n, nm(p.n) + ' is at ' + au_n_(p.v) + ' of ' + au_n_(p.goal) + ', pace line ' + au_n_(p.pace) + ', ' + (dim - dd + 1) + ' days left. Call today.'));
+  if (org != null && orgGoal && dd >= 5 && [10, 15, 20, 25].indexOf(dd) > -1 && org < orgGoal * frac * 0.9)
+    lines.push('Org TOV is at ' + Math.round(org / (orgGoal * frac) * 100) + '% of pace (' + au_n_(org) + ' of ' + au_n_(orgGoal) + '). Needs ' + au_n_((orgGoal - org) / left) + ' a day.');
+  if (age >= 2) lines.push('Team data is ' + age + ' days old. Upload the Genealogy PDF in HQ.');
+  if (!lines.length) return;
+  const cap = lines.slice(0, 8);
+  tgSend_('teamnudge', '<b>Monitoring: ' + lines.length + (lines.length === 1 ? ' thing needs' : ' things need') + ' you</b>\n' + cap.join('\n') + (lines.length > cap.length ? '\nand ' + (lines.length - cap.length) + ' more in HQ, Monitoring, Focus' : ''));
 }

@@ -1,6 +1,6 @@
 // HQ sync. Paste into script.google.com, change TOKEN, deploy as Web app.
 // After pasting a new version of this file you MUST re-deploy: Deploy > Manage deployments > Edit (pencil) > Version: New version > Deploy.
-// Otherwise the web app keeps running the old code and new actions (teamupdate, journalupdate, inboxadd, stockadd) answer bad-request.
+// Otherwise the web app keeps running the old code and new actions (teamupdate, teamfocus, journalupdate, inboxadd, stockadd) answer bad-request.
 // Stock needs one more thing: run authDrive once after pasting, so the script may open the stock Sheet and save photos to Drive.
 const TOKEN = 'CHANGE-THIS-TO-YOUR-SECRET-CODE';
 
@@ -89,12 +89,13 @@ function doPost(e) {
     CalendarApp.getDefaultCalendar().createEvent(b.title, st, new Date(st.getTime() + (b.minutes || 120) * 60000));
     return json_({ ok: true });
   }
-  if (b.action === 'teamupdate' || b.action === 'journalupdate' || b.action === 'inboxadd' || b.action === 'stockadd') {
+  if (b.action === 'teamupdate' || b.action === 'teamfocus' || b.action === 'journalupdate' || b.action === 'inboxadd' || b.action === 'stockadd') {
     try {
       ss_(); // make sure the sheet exists before taking the lock
       const lock = LockService.getScriptLock(); lock.waitLock(30000);
       try {
         if (b.action === 'teamupdate') return json_(teamupdate_(b));
+        if (b.action === 'teamfocus') return json_(teamfocus_(b));
         if (b.action === 'journalupdate') return json_(journalupdate_(b));
         if (b.action === 'stockadd') return json_(stockadd_(b));
         return json_(inboxadd_(b));
@@ -287,6 +288,35 @@ function teamupdate_(b) {
   const g2 = tn.getRange(tn.getLastRow() + 1, 1, nodes.length, ncol);
   g2.setNumberFormat('@'); g2.setValues(nodes);
   return { ok: true, people: P.length, tov: n.tov, pv: n.pv, snap: P.length, nodes: nodes.length, org: fmt(org) };
+}
+// Monitoring focus: who AJ watches this month. One teamdata row: type focus, period yyyy-mm, scope yyyy-mm, note = JSON array of names.
+// The row for the month is updated in place (else appended). Nothing else in the tab is touched.
+function teamfocus_(b) {
+  const period = String(b.period || ''), names = b.names;
+  if (!/^\d{4}-\d{2}$/.test(period) || !Array.isArray(names) || names.length > 60) return { error: 'bad-request' };
+  const clean = [];
+  for (let i = 0; i < names.length; i++) {
+    if (typeof names[i] !== 'string') return { error: 'bad-request' };
+    const n = names[i].trim();
+    if (n && n.length <= 80 && clean.indexOf(n) < 0) clean.push(n);
+  }
+  const t = sh_('teamdata');
+  let vals = t.getLastRow() ? t.getDataRange().getValues() : [];
+  if (!vals.length || !String(vals[0][0]).trim()) { t.getRange(1, 1, 1, 5).setNumberFormat('@').setValues([['type', 'period', 'scope', 'value', 'note']]); vals = [['type', 'period', 'scope', 'value', 'note']]; }
+  const c = cols_(vals, ['type', 'period', 'scope', 'value', 'note']);
+  if (Object.keys(c).some(k => c[k] < 0)) return { error: 'server', message: 'teamdata needs the columns type, period, scope, value, note' };
+  const note = JSON.stringify(clean);
+  for (let r = 1; r < vals.length; r++) {
+    if (String(vals[r][c.type]) === 'focus' && day_(vals[r][c.period]).slice(0, 7) === period) {
+      t.getRange(r + 1, c.note + 1).setNumberFormat('@').setValue(note);
+      return { ok: true, names: clean.length, updated: true };
+    }
+  }
+  const row = new Array(vals[0].length).fill('');
+  row[c.type] = 'focus'; row[c.period] = period; row[c.scope] = period; row[c.value] = ''; row[c.note] = note;
+  const g = t.getRange(t.getLastRow() + 1, 1, 1, vals[0].length);
+  g.setNumberFormat('@'); g.setValues([row]);
+  return { ok: true, names: clean.length, updated: false };
 }
 // Journal draft: updates the one row in the journaldraft tab for b.date (status, final, updated). Never rewritten.
 // On confirm it also appends one row to the real "journal" tab (its own header, matched by name); a re-save updates that row's met.

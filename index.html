@@ -627,7 +627,7 @@ function burst(host,big){if(REDUCE||!host)return;var n=big?18:10,r0=document.cre
 
 /* ---------- state ---------- */
 var TD=Math.floor((Date.now()+7*36e5)/864e5);
-var tab='today',sel=TD,collapsed={},teamTab='Pulse',pview='Queue',pq='',pprod='',selPid=-1,ctSel=1,ctView='Board',mode='auto',theme='auto';
+var tab='today',sel=TD,collapsed={},teamTab='Focus',pview='Queue',pq='',pprod='',selPid=-1,ctSel=1,ctView='Board',mode='auto',theme='auto';
 var tasks=[
  {id:1,t:'Follow up Rina, Prysm result',day:30,part:'morning',dur:'10m',ic:'chat',c:'sky',done:false},
  {id:2,t:'PPh 21 payment proof',day:29,part:'afternoon',dur:'15m',ic:'tasks',c:'sand',done:false},
@@ -1422,13 +1422,13 @@ function reorderCard(){if(!CFG.url)return '';var L=reorderList();if(!L.length)re
 function bdCard(){if(!CFG.url)return '';var L=birthdayList();if(!L.length)return '';
  return gp('bday','nod','spark','Birthday',L.length)+(collapsed.bday?'':'<div class="list">'+L.map(function(o){return actRow(o.p,o.d===0?'Today':o.d===1?'Tomorrow':o.d+' days','bd','Birthday')}).join('')+'</div>')}
 function numStrip(){if(!CFG.url)return '';var P=null,M=null;try{P=pvData();M=teamModel()}catch(e){}
- if(!P||!M)return '<div class="missed" data-goto="team:Pulse"><b>No numbers for this month yet</b><p class="meta" style="margin:6px 0 0">Open Monitoring and upload the Genealogy PDF. Your personal PV and org volume show up here.</p></div>';
+ if(!P||!M)return '<div class="missed" data-goto="team:Focus"><b>No numbers for this month yet</b><p class="meta" style="margin:6px 0 0">Open Monitoring and upload the Genealogy PDF. Your personal PV and org volume show up here.</p></div>';
  var pp=pvPace(P),me=LEAD.filter(function(m){return m.n==='AJ'})[0],mine=me?me.v:0,org=M.rows[0].c,goal=(P.tree.orgGoal||0)*1000;
  var y=+P.p.slice(0,4),mo=+P.p.slice(5,7),dim=new Date(y,mo,0).getDate(),left=pp.live?Math.max(1,dim-(+isoOf(TD).slice(8,10))+1):0;
  var need=function(v,g){return pp.live&&g>v?' · need '+num((g-v)/left)+' per day':(g&&v>=g?' · reached':'')};
  var behind=LEAD.filter(function(m){return !m.pan&&m.n!=='AJ'&&['behind','urgent'].indexOf(pvSt(m,pp.pc))>-1}).length;
  var age=dn(P.hi)!=null?TD-dn(P.hi):0;
- var h='<div class="card" data-goto="team:Pulse" role="button" style="margin-top:0;cursor:pointer"><h2>This month\'s numbers</h2>';
+ var h='<div class="card" data-goto="team:Focus" role="button" style="margin-top:0;cursor:pointer"><h2>This month\'s numbers</h2>';
  h+='<div class="lt" style="margin-top:8px"><b>Personal</b><span class="meta">'+num(mine)+' / 3,000'+need(mine,3000)+'</span></div><div class="trk"><b style="width:'+Math.min(100,mine/3000*100)+'%"></b></div>';
  if(goal)h+='<div class="lt" style="margin-top:10px"><b>Org</b><span class="meta">'+num(org)+' / '+num(goal)+need(org,goal)+'</span></div><div class="trk"><b style="width:'+Math.min(100,org/goal*100)+'%"></b></div>';
  h+='<div class="meta" style="margin-top:8px">'+(behind?behind+' leaders behind pace · ':'')+'Data as of '+dLab(P.hi)+(pp.live?'':' (new month not in yet)')+(age>=2?'. '+age+' days old, upload the latest Genealogy PDF in Monitoring':'')+'</div></div>';
@@ -1452,9 +1452,10 @@ function reconRow(p){return actRow(p,reconSub(p),'','Reconnect')}
 function needToKnow(){
  var out=[];
  if(CFG.url){var PVb=null;try{PVb=pvData()}catch(e){}
-  if(PVb){var ab=dn(PVb.hi),ag=ab==null?0:TD-ab;if(ag>=2)out.push({t:'Team data is '+ag+' days old',d:'Upload the latest Genealogy PDF in Monitoring',go:'team:Pulse',c:'sand',i:'chart'});
-   var rk=leadRisk(PVb);if(rk.length)out.push({t:rk.length+' leader'+(rk.length>1?'s':'')+' behind pace',d:rk.slice(0,3).map(function(m){return m.n}).join(', ')+(rk.length>3?'…':''),go:'team:Pulse',c:'peach',i:'users'});
-   var cvb=convOpen();if(cvb&&cvb.un.length&&cvb.left<=60)out.push({t:cvb.un.length+' not paid for convention',d:cvb.left+(cvb.left===1?' day left':' days left'),go:'team:Convention',c:'sky',i:'eye'})}}
+  if(PVb){var nn=monNudges(),cut=nn.length>3?2:3;
+   nn.slice(0,cut).forEach(function(n){out.push({t:n.t,d:n.d,go:'team:Focus',c:n.c,i:n.i})});
+   if(nn.length>3)out.push({t:(nn.length-2)+' more in Monitoring',d:'Open Focus to see all of them',go:'team:Focus',c:'sand',i:'chart'});
+   var cvb=convOpen();if(cvb&&cvb.un.length&&cvb.left<=60)out.push({t:cvb.un.length+' not paid for convention',d:cvb.left+(cvb.left===1?' day left':' days left'),go:'team:Rhythm',c:'sky',i:'eye'})}}
  return out}
 function bsRow(b){return '<div class="task"><div class="ic '+b.c+'">'+ic(b.i,17)+'</div><button class="tb" data-goto="'+b.go+'"><b>'+esc(b.t)+'</b><small>'+esc(b.d)+'</small></button><span class="ck" style="color:var(--mute)">'+ic('right',16)+'</span></div>'}
 function durMin(s){if(!s)return 30;return /h/.test(s)?parseInt(s)*60:parseInt(s)}
@@ -1788,77 +1789,21 @@ function pLab(p){return MONID[+p.slice(5,7)-1]+' '+p.slice(0,4)}
 function pAdd(p,k){var m=+p.slice(0,4)*12+(+p.slice(5,7)-1)+k;return Math.floor(m/12)+'-'+('0'+(m%12+1)).slice(-2)}
 function dLab(s){var m=String(s).match(/^(\d{4})-(\d{2})-(\d{2})/);return m?(+m[3])+' '+MONID[+m[2]-1]+' '+m[1]:''}
 function pct(x){return (x>=0?'+':'-')+Math.abs(x*100).toLocaleString('en-US',{minimumFractionDigits:1,maximumFractionDigits:1})+'%'}
-function usd(n){return 'USD '+num(n)}
-function bigM(v){return v===0?'0':(v/1e6).toLocaleString('en-US',{maximumFractionDigits:1})+'M'}
 function teamModel(){
  var cfg={},tov={};
  TDATA.forEach(function(r){
-  if(r.type==='cfg')cfg[r.scope]={v:nf(r.value),p:r.period||'',n:r.note||''};
+  if(r.type==='cfg')cfg[r.scope]={v:nf(r.value)};
   else if(r.type==='tov'&&r.period){(tov[r.period]=tov[r.period]||{})[r.scope]=nf(r.value);if(r.scope==='org'&&r.note)tov[r.period]._n=r.note}});
  var ps=Object.keys(tov).filter(function(p){return tov[p].org!=null}).sort();
  if(ps.length<2)return null;
  var cur=ps[ps.length-1],prev=ps[ps.length-2],C=tov[cur],P=tov[prev];
- var gm=cfg.growth_min?cfg.growth_min.v:.1,gs=cfg.growth_stretch?cfg.growth_stretch.v:.2,cr=cfg.comm_rate?cfg.comm_rate.v:.05;
+ var gm=cfg.growth_min?cfg.growth_min.v:.1,gs=cfg.growth_stretch?cfg.growth_stretch.v:.2;
  var tdy=isoOf(TD),live=tdy.slice(0,7)===cur,dim=new Date(+cur.slice(0,4),+cur.slice(5,7),0).getDate(),day=+tdy.slice(8,10),frac=live?day/dim:1;
  var legs=Object.keys(C).filter(function(k){return k.indexOf('leg:')===0}).sort(function(a,b){return C[b]-C[a]});
  var rows=['org','personal'].concat(legs).map(function(k){var c=C[k]||0,p=P[k]||0;
   var pj=live&&frac>0?c/frac:c;return {k:k,n:k==='org'?'Org total':k==='personal'?'Personal (PT AHU)':k.slice(4),c:c,p:p,pj:pj,early:live&&day<4,g:p>0?c/p-1:null,gp:p>0?pj/p-1:null,min:p*(1+gm),str:p*(1+gs),nmin:(live?(day<4?p:pj):c)*(1+gm),nstr:(live?(day<4?p:pj):c)*(1+gs)}});
- var base=live?(day<4?(P.org||C.org):(frac>0?C.org/frac:C.org)):C.org,c0=base*cr,life=cfg.lifetime?cfg.lifetime.v:0,paths={};
- [['min',gm],['str',gs]].forEach(function(a){var cum=life,arr=[],yr={};
-  for(var k=1;k<=120;k++){var f=Math.pow(1+a[1],k),com=c0*f,per=pAdd(cur,k),y=per.slice(0,4);cum+=com;arr.push({p:per,com:com,cum:cum});
-   var o=yr[y]=yr[y]||{com:0,tov:0,n:0};o.com+=com;o.tov+=base*f;o.n++}
-  paths[a[0]]={arr:arr,yr:yr}});
- var coe=[1,2,3,4,5].map(function(i){var t=cfg['coe'+i];if(!t)return null;var o={i:i,t:t.v,gy:(t.n.match(/\d{4}/)||[''])[0]};
-  ['min','str'].forEach(function(s){var a=paths[s].arr,hit=null;for(var j=0;j<a.length;j++)if(a[j].cum>=t.v){hit=a[j].p;break}o[s]=hit});return o}).filter(Boolean);
- return {base:base,cur:cur,prev:prev,live:live,day:day,dim:dim,note:tov[cur]._n||'',rows:rows,gm:gm,gs:gs,cr:cr,c0:c0,life:life,lifeAt:cfg.lifetime?cfg.lifetime.p:'',paths:paths,coe:coe,coe1:cfg.coe1?cfg.coe1.v:1e6}}
+ return {cur:cur,prev:prev,live:live,day:day,dim:dim,note:tov[cur]._n||'',rows:rows,gm:gm,gs:gs}}
 function gStat(r){if(r.g===null)return r.c>0?['pan','New']:['pan','Empty'];if(r.early)return ['pan','Early month'];var v=r.pj;if(v>=r.str)return ['reached','Stretch pace'];if(v>=r.min)return ['track','On pace'];return r.gp<0?['urgent','Falling']:['behind','Below pace']}
-function growthChart(M){
- var cp=M.cur,gy=+((M.coe[0]&&M.coe[0].gy)||2028),n=(gy-(+cp.slice(0,4)))*12+(12-(+cp.slice(5,7)));
- if(n<3)n=24;
- var mn=M.paths.min.arr,st=M.paths.str.arr,life=M.life,coe1=M.coe1;
- var endS=st[n-1].cum,v=Math.max(coe1*1.1,Math.min(endS,coe1*3)),ym=Math.ceil(v/5e5)*5e5;
- var W=340,H=214,L=40,R=14,T=16,B=30;
- var X=function(k){return L+k/n*(W-L-R)},Y=function(c){return T+(1-Math.min(c,ym)/ym)*(H-T-B)};
- var s='<svg class="chart" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Lifetime earning on two growth paths and the COE1 line">';
- for(var i=0;i<=4;i++){var gv=ym*i/4;s+='<line class="g" x1="'+L+'" x2="'+(W-R)+'" y1="'+Y(gv)+'" y2="'+Y(gv)+'"/><text x="'+(L-6)+'" y="'+(Y(gv)+3)+'" text-anchor="end">'+bigM(gv)+'</text>'}
- for(var k=0;k<=n;k++){var per=pAdd(cp,k),lab=null;if(k===0)lab=MONID[+per.slice(5,7)-1];else if(per.slice(5,7)==='01'||k===n)lab=MONID[+per.slice(5,7)-1]+' '+per.slice(2,4);if(lab)s+='<text x="'+X(k)+'" y="'+(H-10)+'" text-anchor="'+(k===n?'end':'middle')+'">'+lab+'</text>'}
- var path=function(a){var d='M'+X(0).toFixed(1)+' '+Y(life).toFixed(1);for(var k=1;k<=n;k++)d+=' L'+X(k).toFixed(1)+' '+Y(a[k-1].cum).toFixed(1);return d};
- s+='<path class="p" d="M'+L+' '+Y(coe1)+' L'+(W-R)+' '+Y(coe1)+'"/><text x="'+(L+4)+'" y="'+(Y(coe1)-5)+'">COE1 '+bigM(coe1)+'</text>';
- s+='<path class="m" d="'+path(mn)+'"/><path class="a" d="'+path(st)+'"/>';
- var hit=0;for(var j=0;j<n;j++)if(st[j].cum>=coe1){hit=j+1;break}
- if(hit)s+='<circle cx="'+X(hit)+'" cy="'+Y(coe1)+'" r="4.5" fill="var(--chart)"/><text x="'+(X(hit)-7)+'" y="'+(Y(coe1)+15)+'" text-anchor="end" style="fill:var(--ink);font-weight:600;font-size:11px">'+pLab(st[hit-1].p)+'</text>';
- s+='<text x="'+(W-R)+'" y="'+(Y(mn[n-1].cum)-7)+'" text-anchor="end" style="fill:var(--ink);font-weight:600;font-size:11px">'+bigM(mn[n-1].cum)+'</text>';
- s+='<text x="'+(W-R)+'" y="'+(Y(endS)-7)+'" text-anchor="end" style="fill:var(--ink);font-weight:600;font-size:11px">'+bigM(endS)+'</text>';
- return s+'</svg>'}
-function teamGrowth(){
- var M=teamModel();
- if(!M)return ['<div class="card"><h2>No Team data yet</h2><p>'+(CFG.url?'Upload the Genealogy PDF for this month and the last two months of TOV fill in as you save them.':'Connect the Sheet first from the Sync menu.')+'</p></div>'];
- var o=M.rows[0],gm=Math.round(M.gm*100),gs=Math.round(M.gs*100),nx=pAdd(M.cur,1),out=[],below=o.c<o.min;
- out.push('<div class="tiles"><div class="tile'+(below?' warn':'')+'"><small>TOV '+pLab(M.cur)+'</small><b>'+num(o.c)+'</b><span>'+(o.g===null?'':pct(o.g)+' of '+pLab(M.prev))+'</span></div>'+
-  '<div class="tile"><small>Estimated commission</small><b>'+usd(o.c*M.cr)+'</b><span>'+Math.round(M.cr*100)+'% of TOV</span></div>'+
-  '<div class="tile"><small>Minimum +'+gm+'%</small><b>'+num(o.min)+'</b><span>'+(o.c>=o.min?'already passed':'short by '+num(o.min-o.c))+'</span></div>'+
-  '<div class="tile"><small>Stretch +'+gs+'%</small><b>'+num(o.str)+'</b><span>'+(o.c>=o.str?'already passed':'short by '+num(o.str-o.c))+'</span></div></div>');
- var a='<div class="card"><h2>'+pLab(M.cur)+' vs '+pLab(M.prev)+'</h2><p>This month\'s target is last month plus '+gm+'% (minimum) and '+gs+'% (stretch). The line on each bar is the minimum.</p>';
- M.rows.forEach(function(r,i){var s=gStat(r);
-  a+='<div class="lrow'+(i?'':' first')+'"><div class="lt"><b>'+esc(r.n)+'</b><span class="cs '+s[0]+'">'+s[1]+'</span></div>'+
-   (r.p>0?'<div class="trk '+(s[0]==='track'||s[0]==='pan'?'':s[0])+'"><b style="width:'+Math.min(100,r.c/r.str*100)+'%"></b><i style="left:calc('+((1+M.gm)/(1+M.gs)*100)+'% - 1px)"></i></div>':'<div style="height:6px"></div>')+
-   '<div class="meta">'+num(r.c)+' of '+num(r.p)+(r.g===null?'':' · '+pct(r.g))+'</div>'+(r.p>0?'<div class="meta">Min '+num(r.min)+' · Stretch '+num(r.str)+'</div>':'')+'</div>'});
- out.push(a+'</div>');
- var b='<div class="card"><h2>Target '+pLab(nx)+'</h2><p>'+(M.live?(M.day<4?'Calculated from '+pLab(M.prev)+', because '+pLab(M.cur)+' has only just started.':'Calculated from where '+pLab(M.cur)+' is heading at its pace so far.'):'Calculated from '+pLab(M.cur)+'.')+'</p>';
- M.rows.forEach(function(r){b+='<div class="tline"><b>'+esc(r.n)+'</b><small>Min '+num(r.nmin)+' · Stretch '+num(r.nstr)+'</small></div>'});
- out.push(b+'</div>');
- var gy=+((M.coe[0]&&M.coe[0].gy)||2028),yrs=Object.keys(M.paths.min.yr).filter(function(y){return +y<=gy}).sort();
- var c='<div class="card"><h2>Commission per year</h2><p>Compounding from commission '+pLab(M.cur)+(M.live?' at its pace so far':'')+' ('+usd(M.c0)+'). The yearly goal is the sum of the monthly projections.</p>';
- yrs.forEach(function(y){var m=M.paths.min.yr[y],s=M.paths.str.yr[y];
-  c+='<div class="tline"><b>'+(m.n===1?'Dec '+y:m.n<12?MONID[12-m.n]+'-Dec '+y:y)+'</b><small>Min '+usd(m.com)+' · Stretch '+usd(s.com)+'</small><small>TOV min '+num(m.tov)+' · stretch '+num(s.tov)+'</small></div>'});
- out.push(c+'</div>');
- out.push('<div class="card"><h2>Lifetime earning and COE</h2><p>Starting from '+usd(M.life)+(M.lifeAt?' per '+dLab(M.lifeAt):'')+', plus projected commission each month.</p>'+growthChart(M)+'<div class="lg"><span><i></i>Stretch +'+gs+'%</span><span><i class="m"></i>Minimum +'+gm+'%</span><span><i class="d"></i>COE1</span></div></div>');
- var e='<div class="card"><h2>When each COE is reached</h2>';
- M.coe.forEach(function(x,i){var chip='';
-  if(x.gy){var ok=function(p){return p&&p.slice(0,4)<=x.gy},cl=ok(x.min)?['reached','On path']:ok(x.str)?['behind','Stretch only']:['urgent','Past goal'];chip='<span class="cs '+cl[0]+'">'+cl[1]+' '+x.gy+'</span>'}
-  e+='<div class="lrow'+(i?'':' first')+'"><div class="lt"><b>COE'+x.i+' · '+bigM(x.t)+'</b>'+chip+'</div><div class="meta">Stretch '+(x.str?pLab(x.str):'beyond 10 years')+' · Minimum '+(x.min?pLab(x.min):'beyond 10 years')+'</div></div>'});
- out.push(e+'<p class="meta" style="margin-top:8px">Commission is calculated at '+Math.round(M.cr*100)+'% of TOV, TOV is treated as equal to USD.</p></div>');
- return out}
 function pvData(){
  var o={m:{},tree:null,p:'',lo:'',hi:''};
  TDATA.forEach(function(r){
@@ -1872,60 +1817,13 @@ function pvData(){
 function pvSrc(P){return 'Genealogy data as of '+dLab(P.lo)+(P.hi>P.lo?', AJ per '+dLab(P.hi):'')}
 function pvPace(P){var y=+P.p.slice(0,4),mo=+P.p.slice(5,7),dim=new Date(y,mo,0).getDate(),t=isoOf(TD);
  if(t.slice(0,7)===P.p)return {pc:3000*(+t.slice(8,10))/dim,live:true};return {pc:3000,live:false}}
-function pvSt(m,pc){if(m.v>=3000)return 'reached';if(m.pan)return 'pan';if(m.v>=pc)return 'track';if(m.v>=pc*.6)return 'behind';return 'urgent'}
+function pvSt(m,pc,g){g=g||3000;if(m.v>=g)return 'reached';if(m.pan)return 'pan';if(m.v>=pc)return 'track';if(m.v>=pc*.6)return 'behind';return 'urgent'}
 function pvTree(P,fn){P.tree.sections.forEach(function(sc){fn.leg(sc);var walk=function(ns,d){ns.forEach(function(n){fn.node(n,d);if(n.children)walk(n.children,d+1)})};walk(sc.nodes,0)})}
 function fresh(P){if(!P)return '';var a=dn(P.hi),age=a==null?0:TD-a,cl=age>=4?'urgent':age>=2?'behind':'reached';
  return '<span class="cs '+cl+'">'+(age<=0?'Data is current':'Data is '+age+' day'+(age>1?'s':'')+' old')+'</span> <span class="meta">as of '+dLab(P.hi)+'</span>'}
 function leadRisk(P){var pp=pvPace(P),pc=pp.pc,rk={urgent:0,behind:1};
  return LEAD.filter(function(m){return !m.pan&&m.n!=='AJ'&&pvSt(m,pc)in rk}).sort(function(x,y){var a1=rk[pvSt(x,pc)],b1=rk[pvSt(y,pc)];return a1!==b1?a1-b1:x.v-y.v})}
 function convOpen(){var C=convData();if(!C||!C.meta||!C.meta.start)return null;var dd=dn(C.meta.start);if(dd==null)return null;var left=dd-TD;if(left<0)return null;var un=C.ppl.filter(function(p){return p.tr==='st26'&&!p.paid});return {C:C,left:left,un:un}}
-function teamPulse(){var P=pvData(),M=teamModel();
- if(!P)return ['<div class="card"><h2>Pulse</h2><p>No team volume from the Sheet yet. Upload the Genealogy PDF and this page fills in.</p>'+genUpBtn()+'</div>'];
- var pp=pvPace(P),pc=pp.pc,goal=(P.tree.orgGoal||0)*1000,out=[],bn=badNums();
- var head='<div class="card" style="margin-top:0"><div class="lt"><b>'+pLab(P.p)+'</b></div>'+(bn?'<div class="flag" style="margin-top:8px">'+bn+' number'+(bn>1?'s':'')+' in the teamdata tab could not be read. Totals may be low.</div>':'');
- if(M){var o=M.rows[0],dim=new Date(+P.p.slice(0,4),+P.p.slice(5,7),0).getDate(),dd=+isoOf(TD).slice(8,10),left=Math.max(1,dim-dd);
-  head+='<div class="lt" style="margin-top:12px"><b>Org TOV</b><span class="meta">'+num(o.c)+(goal?' / '+num(goal):'')+'</span></div>';
-  if(goal){var pace=goal*dd/dim,pcnt=Math.round(o.c/Math.max(1,pace)*100);
-   head+='<div class="trk'+(o.c>=goal?' reached':'')+'"><b style="width:'+Math.min(100,o.c/goal*100)+'%"></b>'+(pp.live?'<i style="left:calc('+Math.min(100,dd/dim*100)+'% - 1px)"></i>':'')+'</div>';
-   head+='<div class="meta" style="margin-top:6px">'+(pp.live?(o.c>=goal?'Goal reached.':(dd>=4?'Pace '+pcnt+'%. ':'')+'Need '+num((goal-o.c)/left)+' per day for '+left+' days. '+(dd>=4?'Projected '+num(o.c/(dd/dim))+'.':'')):'Month is over.')+'</div>'}
-  else head+='<div class="meta" style="margin-top:6px">No org goal in the Sheet yet.</div>'}
- var me=LEAD.filter(function(m){return m.n==='AJ'})[0],mine=me?me.v:0;
- head+='<div class="lt" style="margin-top:14px"><b>Personal</b><span class="meta">'+num(mine)+' / 3,000'+(mine<3000?' · short by '+num(3000-mine):' · reached')+'</span></div><div class="trk'+(mine>=3000?' reached':'')+'"><b style="width:'+Math.min(100,mine/3000*100)+'%"></b>'+(pp.live?'<i style="left:calc('+(pc/3000*100)+'% - 1px)"></i>':'')+'</div></div>';
- out.push(head);
- var rows=[],risk=leadRisk(P);
- risk.slice(0,4).forEach(function(m){rows.push({n:m.n,t:pvSt(m,pc)==='urgent'?'Far behind pace':'Behind pace',s:num(m.v)+' of 3,000, pace line '+num(pc),wa:1})});
- if(M)M.rows.filter(function(r){return r.k.indexOf('leg:')===0&&!r.early&&r.gp!==null&&r.gp<0}).slice(0,2).forEach(function(r){rows.push({n:'Leg '+r.n,t:'Falling',s:'Projected '+num(r.pj)+' vs '+num(r.p)+' last month',wa:0})});
- var cv=convOpen();if(cv&&cv.un.length&&cv.left<=60)rows.push({n:'Convention',t:cv.un.length+' not paid',s:cv.left+(cv.left===1?' day left. ':' days left. ')+cv.un.slice(0,4).map(function(p){return p.n}).join(', ')+(cv.un.length>4?'...':''),wa:0});
- var M2=mtgData();if(M2){var rc=LEAD.filter(function(m){var r=mtgCount(M2,m,'rcp');return !m.pan&&m.n!=='AJ'&&LKEY[m.n]&&r[1]&&r[0]/r[1]<.5}).length;if(rc)rows.push({n:'RCP attendance',t:rc+' leader'+(rc>1?'s':'')+' under half',s:'See the Meetings tab',wa:0})}
- var nd='<div class="card"><h2>Needs you now</h2>';
- if(!rows.length)nd+='<p>Nothing is flagged. Everyone is at or above pace.</p>';
- else rows.slice(0,6).forEach(function(r,i){nd+='<div class="lrow'+(i?'':' first')+'"><div class="lt"><b>'+esc(r.n)+'</b>'+(r.wa?'<button class="chip" style="min-height:44px" data-wa="'+esc(r.n)+'">'+ic('send',14)+'Chat</button>':'<span class="cs behind">'+esc(r.t)+'</span>')+'</div><div class="meta">'+(r.wa?esc(r.t)+' · ':'')+esc(r.s)+'</div></div>'});
- out.push(nd+'</div>');
- if(M){var lg=M.rows.filter(function(r){return r.k.indexOf('leg:')===0}),ll='<div class="card"><h2>Legs vs last month</h2><p>'+(M.live?'Pace-adjusted to day '+M.day+' of '+M.dim+'.':'Full month.')+'</p>';
-  lg.forEach(function(r,i){var st=gStat(r);ll+='<div class="lrow'+(i?'':' first')+'"><div class="lt"><b>'+esc(r.n)+'</b><span class="cs '+st[0]+'">'+st[1]+'</span></div><div class="meta">'+num(r.c)+' now'+(M.live&&!r.early?', projected '+num(r.pj):'')+' · last month '+num(r.p)+(r.gp!==null&&!r.early?' ('+pct(r.gp)+')':'')+'</div></div>'});
-  if(lg.length)out.push(ll+'</div>')}
- out.push('<div class="card"><button class="btn" data-tt="Report" style="margin:0">Open the daily report</button></div>');
- return out}
-function teamVolume(){
- var P=pvData();
- if(!P)return teamVolumeSample();
- var pp=pvPace(P),pc=pp.pc;
- var a='<div class="card"><h2>3,000 minimum</h2><p>'+(pp.live?'The white line is where you should be today ('+num(pc)+').':'Month '+pLab(P.p)+' is over, the white line is at 3,000.')+'</p>';
- var rk={urgent:0,behind:1,track:2,pan:3,reached:4};
- LEAD.slice().sort(function(x,y){var a1=rk[pvSt(x,pc)],b1=rk[pvSt(y,pc)];return a1!==b1?a1-b1:(a1===4?y.v-x.v:x.v-y.v)}).forEach(function(m,i){var st=pvSt(m,pc),w=Math.min(100,m.v/3000*100);
-  a+='<div class="lrow'+(i?'':' first')+'"><div class="lt"><b>'+esc(m.n)+'</b><span class="cs '+st+'">'+STL[st]+'</span></div><div class="trk '+(st==='pan'?'':st)+'"><b style="width:'+w+'%"></b><i style="left:calc('+(pc/3000*100)+'% - 1px)"></i></div><div class="meta">'+num(m.v)+' of 3,000'+(m.v<3000?' · short by '+num(3000-m.v):'')+'</div></div>'});
- a+='</div>';
- var b='<div class="card"><h2>Personal goals · '+pLab(P.p)+'</h2><p>Your monitoring list. Leg rows use the leader\'s LTSV.</p>',first=true;
- var bar=function(g,goal){return '<div class="trk'+(g>=goal?' reached':'')+'"><b style="width:'+Math.min(100,g/goal*100)+'%"></b></div>'};
- P.tree.sections.forEach(function(sc){
-  if(sc.legKey&&P.m[sc.legKey]){var L=P.m[sc.legKey],lg=(sc.legGoal||0)*1000;
-   b+='<div class="lrow'+(first?' first':'')+'"><div class="lt"><b>Leg '+esc(sc.title)+'</b><span class="meta">'+num(L.l)+(lg?' / '+num(lg):'')+'</span></div>'+(lg?bar(L.l,lg):'')+'</div>';first=false}
-  var walk=function(ns,d){ns.forEach(function(n){var x=n.key?P.m[String(n.key).toUpperCase()]:null,goal=(n.goal||0)*1000;
-   var right=(x&&goal)?num(x.g)+' / '+num(goal):(x?num(x.g):(n.label?esc(n.label):''));
-   b+='<div class="lrow'+(first?' first':'')+(d?' nest':'')+'" style="'+(d?'margin-left:'+(d>1?(d-1)*14:0)+'px;':'')+(first?'':'border-top:0')+'"><div class="lt"><b>'+esc(n.name)+'</b><span class="meta">'+right+'</span></div>'+(x&&goal?bar(x.g,goal):'')+(n.note?'<div class="meta">'+esc(n.note)+'</div>':'')+'</div>';first=false;
-   if(n.children)walk(n.children,d+1)})};
-  walk(sc.nodes,0)});
- var hc=histCard();return hc?[a,hc,b+'</div>']:[a,b+'</div>']}
 function histCard(){
  if(!THIST.length)return '';
  var days=THIST.filter(function(r){return r.name==='ORG TOV'}).map(function(r){return r.date}).sort();
@@ -2044,8 +1942,6 @@ function teamRhythm(){
  e+='</div><div class="lt meta"><span>1</span><span>12</span><span>'+T.dim+'</span></div>';
  if(miss.length)e+='<p class="meta" style="margin-top:6px">No reading yet: day '+miss.join(', ')+'</p>';
  return [a,b,c,d,e+'</div>']}
-function teamVolumeSample(){
- return ['<div class="card"><h2>Team volume</h2><p>No team data from the Sheet yet. Upload the Genealogy PDF in Pulse and the numbers show up here.</p></div>','']}
 function mtgData(){
  var o={rcp:[],msm:[],bse1:[],bse2:[]},n=0;
  TDATA.forEach(function(r){if(r.type!=='mtg')return;var set={};try{JSON.parse(r.note).forEach(function(x){set[String(x).toUpperCase()]=1})}catch(e){return}
@@ -2101,22 +1997,202 @@ function reportText(){
  if(need.length)L.push('Behind pace, needs a call: '+need.join(', '));
  return L.join('\n')}
 function teamRep(){return '<div class="card"><h2>Daily report to upline</h2><p>Built from the numbers above, in the same format as now.</p><pre id="wat">'+esc(reportText())+'</pre><button class="btn" data-copy="1">Copy and open WhatsApp</button></div>'}
+/* ---------- Monitoring: Focus, Team, Rising, Genealogy, Rhythm. All people and numbers come from the Sheet (teamdata, treenodes). ---------- */
+var MTABS=['Focus','Team','Rising','Genealogy','Rhythm'];
+var MRK={urgent:0,behind:1,track:2,pan:3,reached:4};
+function monMonth(){return isoOf(TD).slice(0,7)}
+function monMName(mo){return RMN[+mo.slice(5,7)-1]}
+/* day-of-month facts for the month the numbers are about */
+function monT(P){var pp=pvPace(P),t=isoOf(TD),dim=new Date(+P.p.slice(0,4),+P.p.slice(5,7),0).getDate(),dd=pp.live?+t.slice(8,10):dim;
+ return {live:pp.live,pc:pp.pc,dim:dim,dd:dd,left:pp.live?dim-dd+1:0,frac:pp.live?dd/dim:1}}
+/* goal and leg goal per person key, read from the tree saved in the Sheet */
+function monInfo(P){var I={};
+ P.tree.sections.forEach(function(sc){
+  if(sc.legKey){var k=String(sc.legKey).toUpperCase();I[k]=I[k]||{};I[k].leg=1;I[k].tg=(sc.legGoal||0)*1000}
+  var walk=function(ns){ns.forEach(function(n){if(n.key){var k=String(n.key).toUpperCase();I[k]=I[k]||{};I[k].goal=(n.goal||0)*1000;if(n.children&&n.children.length)I[k].kids=1}
+   if(n.children)walk(n.children)})};
+  walk(sc.nodes)});
+ return I}
+function monPerson(P,I,T,m){
+ var key=LKEY[m.n],x=key?P.m[key]:null,f=(key&&I[key])||{},goal=f.goal||3000,v=x?x.g:0,pace=goal*T.frac;
+ var o={n:m.n,key:key,has:!!x,pan:m.pan,v:v,goal:goal,pace:pace,st:pvSt({v:v,pan:m.pan},pace,goal),tov:x?x.l:0,tg:f.tg||0};
+ o.down=!!x&&!!(f.leg||f.kids||o.tov-v>0.5);
+ o.tpace=o.tg*T.frac;o.tst=o.tg?pvSt({v:o.tov,pan:0},o.tpace,o.tg):'';
+ return o}
+function monBehind(st){return st==='behind'||st==='urgent'}
+function monBar(v,goal,pace,live,st){
+ return '<div class="trk'+(st==='reached'?' reached':st==='behind'?' behind':st==='urgent'?' urgent':'')+'"><b style="width:'+Math.min(100,goal?v/goal*100:0)+'%"></b>'+(live&&goal?'<i style="left:calc('+Math.min(100,pace/goal*100)+'% - 1px)"></i>':'')+'</div>'}
+function monGap(v,goal,pace,T){
+ if(goal&&v>=goal)return 'Goal reached';
+ var s='Short by '+num(goal-v);
+ if(!T.live)return s+'. The month is over';
+ var d=v-pace;s+=d>=0?', '+num(d)+' ahead of the pace line':', '+num(-d)+' under the pace line';
+ return s+(T.left>0?'. Needs '+num((goal-v)/T.left)+' a day':'')}
+function monAct(p){
+ if(!p.has)return 'No numbers in the Sheet for this person yet';
+ if(p.st==='reached')return p.down&&monBehind(p.tst)?'Personal goal is done. Ask how the team is doing.':'Celebrate and set the next step';
+ if(p.st==='pan')return 'On the panelist list, nothing to chase';
+ if(p.st==='urgent')return 'Call today and agree on the next order together';
+ if(p.st==='behind')return 'Call today';
+ if(monBehind(p.tst))return 'Personal is on pace. Ask how the team is doing.';
+ return 'On pace. A short message is enough.'}
+/* one person: bar with today's pace marker, TOV when there is a downline; full adds the gap, the next action and Chat */
+function monRow(p,T,full,i){
+ var h='<div class="lrow'+(i?'':' first')+'"><div class="lt"><b>'+esc(p.n)+'</b><span class="cs '+p.st+'">'+STL[p.st]+'</span></div>';
+ if(!p.has)return h+'<div class="meta">No numbers in the Sheet for this person yet</div></div>';
+ h+=monBar(p.v,p.goal,p.pace,T.live,p.st)+'<div class="meta">'+num(p.v)+' of '+num(p.goal)+' personal'+(full?' · '+esc(monGap(p.v,p.goal,p.pace,T)):(p.v<p.goal?' · short by '+num(p.goal-p.v):''))+'</div>';
+ if(p.down){h+='<div class="lt" style="margin-top:8px"><b style="font-size:13px">Team volume (TOV)</b><span class="meta">'+num(p.tov)+(p.tg?' / '+num(p.tg):'')+'</span></div>';
+  if(p.tg)h+=monBar(p.tov,p.tg,p.tpace,T.live,p.tst)+(full?'<div class="meta">'+esc(monGap(p.tov,p.tg,p.tpace,T))+'</div>':'')}
+ if(full)h+='<div class="lt" style="margin-top:8px"><span class="meta" style="color:var(--ink);font-weight:600">'+esc(monAct(p))+'</span>'+(p.pan?'':'<button class="chip" style="min-height:44px" data-wa="'+esc(p.n)+'">'+ic('send',14)+'Chat</button>')+'</div>';
+ return h+'</div>'}
+function monSort(a){return a.slice().sort(function(x,y){var a1=MRK[x.st],b1=MRK[y.st];return a1!==b1?a1-b1:(a1===4?y.v-x.v:x.v-y.v)})}
+
+/* ---- Focus choice, saved per month. Sheet row: type focus, period yyyy-mm, scope yyyy-mm, note = JSON array of names. ---- */
+var FOC={m:{},err:''},FOCT=null;try{var _fc=JSON.parse(localStorage.getItem('hq-focus')||'{}');if(_fc&&_fc.m)FOC.m=_fc.m}catch(e){}
+function focStore(){try{localStorage.setItem('hq-focus',JSON.stringify({m:FOC.m}))}catch(e){}}
+function monSel(mo){
+ var L=FOC.m[mo],ok=function(a){return a.filter(function(n){return LEAD.some(function(m){return m.n===n})})};
+ if(L&&!L.s)return ok(L.n);
+ var r=TDATA.filter(function(x){return x.type==='focus'&&String(x.period||'').slice(0,7)===mo})[0];
+ if(r){var a=jparse(r.note,null);if(Array.isArray(a))return ok(a.map(String))}
+ return L?ok(L.n):null}
+function focSet(mo,names){FOC.m[mo]={n:names,s:0};focStore();clearTimeout(FOCT);FOCT=setTimeout(function(){focPush(mo)},700)}
+function focFail(why){FOC.err=why;focStore();toast(why);renderBg()}
+function focPush(mo){
+ var L=FOC.m[mo];if(!L)return;var names=L.n.slice();
+ if(!CFG.url){focFail('Your choice is kept on this device only. HQ is not connected to your Sheet yet, so nothing was saved there (Sync menu).');return}
+ postAct({action:'teamfocus',period:mo,names:names}).then(function(j){
+  if(j&&j.ok){var cur=FOC.m[mo];if(cur&&cur.n.join('|')===names.join('|'))cur.s=1;FOC.err='';
+   TDATA=TDATA.filter(function(r){return !(r.type==='focus'&&String(r.period||'').slice(0,7)===mo)});TDATA.push({type:'focus',period:mo,scope:mo,value:'',note:JSON.stringify(names)});
+   try{localStorage.setItem('hq-team',JSON.stringify(TDATA))}catch(e){}
+   focStore();renderBg()}
+  else focFail(actErr(j,'Your choice')+' It is kept on this device.')
+ }).catch(function(){focFail('Could not reach the Sheet. Your choice was not saved there, it is kept on this device.')})}
+function focPick(){
+ var mo=monMonth(),sel=monSel(mo)||[];
+ sheet('<h3>Who to watch in '+monMName(mo)+'</h3><p class="meta" style="margin:0">Tap a name to add or remove it. Each change is saved to your Sheet.</p><div class="chips" style="flex-wrap:wrap;margin-top:10px">'+
+  LEAD.filter(function(m){return m.n!=='AJ'}).map(function(m){return '<button class="chip" style="min-height:44px" data-fp="'+esc(m.n)+'" aria-pressed="'+(sel.indexOf(m.n)>-1)+'">'+esc(m.n)+'</button>'}).join('')+'</div><button class="btn" data-close="1">Done</button>')}
+
+/* ---- Nudges. Fixed checkpoints of the team habit: 3,000 before the 12th, 10K for each leader every month. automations.gs teamNudge uses the same rules. ---- */
+function monNudges(){
+ var out=[],P=null;try{P=pvData()}catch(e){}
+ if(!P)return out;
+ var T=monT(P),mo=monMonth(),dd=+isoOf(TD).slice(8,10),I=monInfo(P),sel=monSel(mo)||[],seen={},age=dn(P.hi)!=null?TD-dn(P.hi):0;
+ var add=function(o){if(o.n){if(seen[o.n])return;seen[o.n]=1}out.push(o)};
+ var ppl=T.live?LEAD.filter(function(m){return m.n!=='AJ'&&!m.pan&&LKEY[m.n]}).map(function(m){return monPerson(P,I,T,m)}).filter(function(p){return p.has}):[];
+ var low=function(a,b){return a.v-b.v};
+ if(T.live&&dd>=5)ppl.filter(function(p){return sel.indexOf(p.n)>-1&&monBehind(p.st)}).sort(low).forEach(function(p){
+  add({k:'focus',n:p.n,pri:1,t:p.n+' is behind pace',d:'Watching this month. '+num(p.v)+' of '+num(p.goal)+', pace line '+num(p.pace)+'. Call today.',c:'peach',i:'users'})});
+ if(dd>=12)ppl.filter(function(p){return p.v<3000}).sort(low).forEach(function(p){
+  add({k:'miss',n:p.n,pri:2,t:p.n+' missed 3,000 before the 12th',d:num(p.v)+' of 3,000. Call and plan the catch-up.',c:'peach',i:'users'})});
+ else if(dd>=8)ppl.filter(function(p){return p.v<3000}).sort(low).forEach(function(p){var D=12-dd;
+  add({k:'sig',n:p.n,pri:2,t:p.n+' is at '+num(p.v)+' of 3,000',d:'12th is in '+D+(D===1?' day':' days')+'. Call today.',c:'sand',i:'users'})});
+ if(dd>=20)ppl.filter(function(p){return monBehind(p.st)}).sort(low).forEach(function(p){
+  add({k:'goal',n:p.n,pri:3,t:p.n+' is behind pace for '+(p.goal>=10000?'10K':num(p.goal)),d:num(p.v)+' of '+num(p.goal)+', pace line '+num(p.pace)+'. '+T.left+(T.left===1?' day':' days')+' left.',c:'peach',i:'users'})});
+ var M=null;try{M=teamModel()}catch(e){}
+ var goal=(P.tree.orgGoal||0)*1000;
+ if(M&&goal&&T.live&&dd>=5){var o=M.rows[0],pace=goal*T.frac;
+  if(o.c<pace*.9)add({k:'org',pri:4,t:'Org TOV is behind pace',d:'Pace '+Math.round(o.c/Math.max(1,pace)*100)+'%, '+num(o.c)+' of '+num(goal)+'. Needs '+num((goal-o.c)/Math.max(1,T.left))+' a day.',c:'peach',i:'chart'})}
+ if(age>=2)add({k:'stale',pri:5,t:'Team data is '+age+' days old',d:'Upload the latest Genealogy PDF',c:'sand',i:'chart'});
+ out.sort(function(a,b){return a.pri-b.pri});
+ return out}
+function monNeeds(){
+ var rows=monNudges(),cv=convOpen(),M2=mtgData();
+ if(cv&&cv.un.length&&cv.left<=60)rows.push({t:cv.un.length+' not paid for convention',d:cv.left+(cv.left===1?' day left. ':' days left. ')+cv.un.slice(0,4).map(function(p){return p.n}).join(', ')+(cv.un.length>4?'...':''),tt:'Rhythm'});
+ if(M2){var rc=LEAD.filter(function(m){var r=mtgCount(M2,m,'rcp');return !m.pan&&m.n!=='AJ'&&LKEY[m.n]&&r[1]&&r[0]/r[1]<.5}).length;if(rc)rows.push({t:rc+' leader'+(rc>1?'s':'')+' at RCP under half',d:'Attendance is on the Rhythm page',tt:'Rhythm'})}
+ var h='<div class="card"><h2>Needs you</h2>';
+ if(!rows.length)return h+'<p>Nothing is flagged right now.</p></div>';
+ rows.slice(0,8).forEach(function(r,i){h+='<div class="lrow'+(i?'':' first')+'"><div class="lt"><b>'+esc(r.t)+'</b>'+(r.n?'<button class="chip" style="min-height:44px" data-wa="'+esc(r.n)+'">'+ic('send',14)+'Chat</button>':r.tt?'<button class="chip" style="min-height:44px" data-tt="'+r.tt+'">Open</button>':'')+'</div><div class="meta">'+esc(r.d)+'</div></div>'});
+ if(rows.length>8)h+='<p class="meta" style="margin-top:8px">and '+(rows.length-8)+' more</p>';
+ return h+'</div>'}
+
+/* ---- Focus ---- */
+function monOrg(P,T){
+ var M=teamModel(),goal=(P.tree.orgGoal||0)*1000,bn=badNums();
+ var h='<div class="card full" style="margin-top:0"><div class="lt"><b>'+pLab(P.p)+'</b></div>'+(bn?'<div class="flag" style="margin-top:8px">'+bn+' number'+(bn>1?'s':'')+' in the teamdata tab could not be read. Totals may be low.</div>':'');
+ if(M){var o=M.rows[0],left=Math.max(1,T.dim-T.dd);
+  h+='<div class="lt" style="margin-top:12px"><b>Org TOV</b><span class="meta">'+num(o.c)+(goal?' / '+num(goal):'')+'</span></div>';
+  if(goal){var pace=goal*T.frac,pcnt=Math.round(o.c/Math.max(1,pace)*100);
+   h+='<div class="trk'+(o.c>=goal?' reached':'')+'"><b style="width:'+Math.min(100,o.c/goal*100)+'%"></b>'+(T.live?'<i style="left:calc('+Math.min(100,T.frac*100)+'% - 1px)"></i>':'')+'</div>';
+   h+='<div class="meta" style="margin-top:6px">'+(T.live?(o.c>=goal?'Goal reached.':(T.dd>=4?'Pace '+pcnt+'%. ':'')+'Need '+num((goal-o.c)/left)+' per day for '+left+' days. '+(T.dd>=4?'Projected '+num(o.c/T.frac)+'.':'')):'Month is over.')+'</div>'}
+  else h+='<div class="meta" style="margin-top:6px">No org goal in the Sheet yet.</div>'}
+ var me=LEAD.filter(function(m){return m.n==='AJ'})[0],mine=me?me.v:0;
+ h+='<div class="lt" style="margin-top:14px"><b>Personal</b><span class="meta">'+num(mine)+' / 3,000'+(mine<3000?' · short by '+num(3000-mine):' · reached')+'</span></div><div class="trk'+(mine>=3000?' reached':'')+'"><b style="width:'+Math.min(100,mine/3000*100)+'%"></b>'+(T.live?'<i style="left:calc('+(T.frac*100)+'% - 1px)"></i>':'')+'</div></div>';
+ return h}
+function monFocus(P){
+ if(!P)return ['<div class="card"><h2>Focus</h2><p>No team volume from the Sheet yet. Upload the Genealogy PDF and this page fills in.</p></div>'];
+ var T=monT(P),mo=monMonth(),sel=monSel(mo),I=monInfo(P),MN=monMName(mo),out=[monOrg(P,T),monNeeds()];
+ var all=LEAD.filter(function(m){return m.n!=='AJ'}).map(function(m){return monPerson(P,I,T,m)}),list,chosen=sel&&sel.length;
+ if(chosen)list=all.filter(function(p){return sel.indexOf(p.n)>-1});
+ else list=all.filter(function(p){return !p.pan&&p.has&&monBehind(p.st)});
+ var pend=FOC.m[mo]&&!FOC.m[mo].s,hd='<div class="card full"><h2>'+(chosen?'Watching in '+MN:'Who needs you most')+'</h2>';
+ if(chosen)hd+='<p>'+list.length+(list.length===1?' person':' people')+' you chose for this month. Everyone else is on the Team page.</p><button class="chip" style="min-height:44px;margin-top:10px" data-fpick="1">Choose who</button>';
+ else hd+='<p>You have not chosen who to watch in '+MN+' yet. Until you do, this shows everyone who is behind pace.</p><button class="btn" data-fpick="1" style="margin-top:10px">Choose who to watch</button>';
+ if(pend)hd+='<div class="flag">'+esc(FOC.err||'Your choice is not in the Sheet yet.')+' <button class="chip" style="min-height:44px" data-fretry="1">Try again</button></div>';
+ out.push(hd+'</div>');
+ if(!list.length)out.push('<div class="card full"><p>'+(chosen?'Nobody on your list yet.':'Everyone is at or above pace.')+'</p></div>');
+ monSort(list).forEach(function(p){out.push('<div class="card">'+monRow(p,T,true,0)+'</div>')});
+ return out}
+
+/* ---- Team ---- */
+function monTeam(P){
+ var M=teamModel(),out=[];
+ if(!M&&!P)return ['<div class="card"><h2>No Team data yet</h2><p>'+(CFG.url?'Upload the Genealogy PDF for this month and the last two months of TOV fill in as you save them.':'Connect the Sheet first from the Sync menu.')+'</p></div>'];
+ if(M){var o=M.rows[0],gm=Math.round(M.gm*100),gs=Math.round(M.gs*100),nx=pAdd(M.cur,1),below=o.c<o.min;
+  out.push('<div class="card full" style="margin-top:0"><h2>Org TOV '+pLab(M.cur)+'</h2><p>Target is last month plus '+gm+'% (minimum) and '+gs+'% (stretch).</p><div class="tiles">'+
+   '<div class="tile'+(below?' warn':'')+'"><small>TOV now</small><b>'+num(o.c)+'</b><span>'+(o.g===null?'':pct(o.g)+' of '+pLab(M.prev))+'</span></div>'+
+   '<div class="tile"><small>Last month</small><b>'+num(o.p)+'</b><span>'+pLab(M.prev)+'</span></div>'+
+   '<div class="tile"><small>Minimum +'+gm+'%</small><b>'+num(o.min)+'</b><span>'+(o.c>=o.min?'already passed':'short by '+num(o.min-o.c))+'</span></div>'+
+   '<div class="tile"><small>Stretch +'+gs+'%</small><b>'+num(o.str)+'</b><span>'+(o.c>=o.str?'already passed':'short by '+num(o.str-o.c))+'</span></div></div></div>');
+  var a='<div class="card"><h2>'+pLab(M.cur)+' vs '+pLab(M.prev)+'</h2><p>The line on each bar is the minimum.</p>';
+  M.rows.forEach(function(r,i){var s=gStat(r);
+   a+='<div class="lrow'+(i?'':' first')+'"><div class="lt"><b>'+esc(r.n)+'</b><span class="cs '+s[0]+'">'+s[1]+'</span></div>'+
+    (r.p>0?'<div class="trk '+(s[0]==='track'||s[0]==='pan'?'':s[0])+'"><b style="width:'+Math.min(100,r.c/r.str*100)+'%"></b><i style="left:calc('+((1+M.gm)/(1+M.gs)*100)+'% - 1px)"></i></div>':'<div style="height:6px"></div>')+
+    '<div class="meta">'+num(r.c)+' of '+num(r.p)+(r.g===null?'':' · '+pct(r.g))+'</div>'+(r.p>0?'<div class="meta">Min '+num(r.min)+' · Stretch '+num(r.str)+'</div>':'')+'</div>'});
+  out.push(a+'</div>');
+  var b='<div class="card"><h2>Target '+pLab(nx)+'</h2><p>'+(M.live?(M.day<4?'Calculated from '+pLab(M.prev)+', because '+pLab(M.cur)+' has only just started.':'Calculated from where '+pLab(M.cur)+' is heading at its pace so far.'):'Calculated from '+pLab(M.cur)+'.')+'</p>';
+  M.rows.forEach(function(r){b+='<div class="tline"><b>'+esc(r.n)+'</b><small>Min '+num(r.nmin)+' · Stretch '+num(r.nstr)+'</small></div>'});
+  out.push(b+'</div>')}
+ if(P){var T=monT(P),I=monInfo(P),all=monSort(LEAD.map(function(m){return monPerson(P,I,T,m)}));
+  var c='<div class="card"><h2>Everyone · '+pLab(P.p)+'</h2><p>'+(T.live?'The white line is where each person should be today. Team volume shows for leaders with a downline.':'The month is over, the white line is at the goal.')+'</p>';
+  all.forEach(function(p,i){c+=monRow(p,T,false,i)});
+  out.push(c+'</div>')}
+ var hc=histCard();if(hc)out.push(hc);
+ return out}
+
+/* ---- Rising: Brand Affiliates AJ is spotting for BR. Rows come from the Sheet (teamdata type rising), read only here. ---- */
+var RIS={mo:''};
+function risRows(){var o={};TDATA.forEach(function(r){if(r.type!=='rising')return;var mo=String(r.period||'').slice(0,7);if(!/^\d{4}-\d\d$/.test(mo))return;
+ var j=jparse(r.note,{})||{};(o[mo]=o[mo]||[]).push({n:String(r.scope||'').trim(),sp:String(j.sponsor||''),note:String(j.note||''),stage:String(j.stage||'')})});return o}
+function genNorm(s){return String(s||'').replace(/\s*\(LT\)\s*/i,'').replace(/\s+/g,' ').trim().toLowerCase()}
+function monRising(){
+ var R=risRows(),cur=monMonth(),months=Object.keys(R);if(months.indexOf(cur)<0)months.push(cur);months.sort().reverse();
+ if(months.indexOf(RIS.mo)<0)RIS.mo=cur;
+ var mo=RIS.mo,list=R[mo]||[],prev=R[pAdd(mo,-1)]||[],br={},have=false;
+ GEN.forEach(function(n){if(n.tree==='team'){br[genNorm(n.name)]=1;have=true}});
+ var made=prev.filter(function(x){return br[genNorm(x.n)]}).length;
+ var out=['<div class="card full" style="margin-top:0"><h2>Rising</h2><p>Brand Affiliates you are spotting to become BR. Tell Claude who is next and they show up here.</p>'+
+  (months.length>1?'<div class="seg" style="margin-top:10px;flex-wrap:wrap">'+months.map(function(x){return '<button class="chip" style="min-height:44px" data-rs="'+x+'" aria-pressed="'+(x===mo)+'">'+monMName(x).slice(0,3)+' '+x.slice(0,4)+'</button>'}).join('')+'</div>':'')+
+  '<div class="tiles" style="grid-template-columns:1fr 1fr"><div class="tile"><small>Spotted in '+monMName(mo)+'</small><b>'+list.length+'</b></div>'+
+  '<div class="tile"><small>Became BR</small><b>'+(have&&prev.length?made+' of '+prev.length:'–')+'</b><span>'+(!prev.length?'no one spotted in '+monMName(pAdd(mo,-1)):!have?'genealogy not loaded':'spotted in '+monMName(pAdd(mo,-1)))+'</span></div></div></div>'];
+ if(!list.length)out.push('<div class="card full"><p>No one spotted for '+monMName(mo)+' yet. Tell Claude who is next and they show up here.</p></div>');
+ list.forEach(function(x){var isBR=have&&br[genNorm(x.n)];
+  out.push('<div class="card"><div class="lt"><b>'+esc(x.n)+'</b><span>'+(x.stage?'<span class="cs pan">'+esc(x.stage)+'</span> ':'')+(isBR?'<span class="cs reached">BR now</span>':'')+'</span></div>'+
+   (x.sp?'<div class="meta" style="margin-top:6px">Sponsor '+esc(x.sp)+'</div>':'')+(x.note?'<p style="margin-top:6px;color:var(--ink);font-size:14px">'+esc(x.note)+'</p>':'')+'</div>')});
+ return out}
+
+/* ---- Rhythm: rhythm, meeting attendance and convention on one page, the daily report at the bottom ---- */
+function monRhythm(){return teamRhythm().concat(teamMeet(),teamConv(),[teamRep()]).filter(Boolean)}
 function team(){
- var tabs=['Pulse','Volume','Rhythm','Meetings','Convention','Report','Long game'],M=teamModel();
+ var M=teamModel(),P=pvData();
+ if(MTABS.indexOf(teamTab)<0)teamTab='Focus';
  var h='<div class="top"><div class="stats"><span style="color:var(--mute)">'+(M?pLab(M.cur)+(M.note?' · '+esc(M.note):''):'Team')+'</span></div><div class="capsule"><button data-act="menu" aria-label="Menu">'+ic('dots',20)+'</button><button data-add="today" aria-label="Add">'+ic('plus',22)+'</button></div></div>';
  h+='<div class="hrow"><h1>Monitoring</h1><small>'+(M?pLab(M.cur):'')+'</small></div><p class="sub">PT. Alvacy Hana Utama</p>';
- if(wide()){
-  var g=teamGrowth(),v=teamVolume(),rt=teamRhythm(),m=teamMeet(),c=teamConv(),pl=teamPulse();
-  var PV=pvData();return h+tErr()+'<div style="margin:6px 0">'+(PV?fresh(PV):'<span class="meta">No genealogy data yet</span>')+genUpBtn()+'</div>'+pl[0]+'<div class="tgrid">'+pl.slice(1).concat(v.filter(Boolean).concat(rt.length>4?[rt[0],rt[1],rt[3],rt[2],rt[4]]:rt,[m[0],m[1]]).concat(c,[teamRep()]),g).join('')+'</div>'}
- {var PV=pvData();h+=tErr()+'<div style="margin:6px 0">'+(PV?fresh(PV):'<span class="meta">No genealogy data yet</span>')+genUpBtn()+'</div>'}
- h+='<div class="seg">'+tabs.map(function(t){return '<button class="chip" data-tt="'+t+'" aria-pressed="'+(teamTab===t)+'">'+t+'</button>'}).join('')+'</div>';
- if(teamTab==='Pulse')return h+teamPulse().join('');
- if(teamTab==='Long game')return h+teamGrowth().join('');
- if(teamTab==='Volume')return h+teamVolume().join('');
- if(teamTab==='Rhythm')return h+teamRhythm().join('');
- if(teamTab==='Meetings')return h+teamMeet().join('');
- if(teamTab==='Convention')return h+teamConv().join('');
- return h+teamRep()}
+ h+=tErr()+'<div style="margin:6px 0">'+(P?fresh(P):'<span class="meta">No genealogy data yet</span>')+genUpBtn()+'</div>';
+ h+='<div class="seg">'+MTABS.map(function(t){return '<button class="chip" data-tt="'+t+'" aria-pressed="'+(teamTab===t)+'">'+t+'</button>'}).join('')+'</div>';
+ if(teamTab==='Genealogy')return h+genealogyPage();
+ var c=teamTab==='Focus'?monFocus(P):teamTab==='Team'?monTeam(P):teamTab==='Rising'?monRising():monRhythm();
+ return h+(wide()?'<div class="tgrid">'+c.join('')+'</div>':c.join(''))}
 
 /* ---------- Content: board on iPad and Mac, capture on iPhone ---------- */
 function ccard(c){
@@ -3639,7 +3715,7 @@ var SIDE=[['Every day',[['today','tasks','Today'],['work','users','People'],['te
 /* ---------- genealogy: read-only view of the Genealogy page (Sheet tab treenodes, newest snapshot). Laid out like Nu Skin's Group and Team reports ---------- */
 var GEN=[],GTAB='team',GOPEN={},GQ='',GVOL=false,GPAST=false;
 try{GEN=JSON.parse(localStorage.getItem('hq-gen')||'[]')}catch(e){}
-function pullGen(){if(!CFG.url)return;getTab('treenodes').then(function(j){if(j.error||!j.rows||!j.rows.length)return;var rows=j.rows.filter(function(r){return r.snap&&r.id});if(!rows.length)return;var lastBy={};rows.forEach(function(r){lastBy[r.tree]=r.snap});GEN=rows.filter(function(r){return r.snap===lastBy[r.tree]});try{localStorage.setItem('hq-gen',JSON.stringify(GEN))}catch(e){}if(!document.querySelector('.sheet-bg')&&tab==='gen'&&!GQ)renderBg()}).catch(function(){})}
+function pullGen(){if(!CFG.url)return;getTab('treenodes').then(function(j){if(j.error||!j.rows||!j.rows.length)return;var rows=j.rows.filter(function(r){return r.snap&&r.id});if(!rows.length)return;var lastBy={};rows.forEach(function(r){lastBy[r.tree]=r.snap});GEN=rows.filter(function(r){return r.snap===lastBy[r.tree]});try{localStorage.setItem('hq-gen',JSON.stringify(GEN))}catch(e){}if(!document.querySelector('.sheet-bg')&&tab==='team'&&teamTab==='Genealogy'&&!GQ)renderBg()}).catch(function(){})}
 function gKids(id){var k=GEN.filter(function(n){return n.parent===id&&n.tree===GTAB});return k.filter(function(n){return String(n.past)!=='1'}).concat(k.filter(function(n){return String(n.past)==='1'}))}
 function gN(v){var x=parseFloat(String(v==null?'':v).replace(/\s/g,'').replace(',','.'));return isNaN(x)?0:x}
 function gFmt(v){return gN(v).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})}
@@ -3671,17 +3747,16 @@ function gList(){
 function gStamp(){var g0=GEN.filter(function(n){return n.tree===GTAB})[0],s=g0&&g0.snap,m=/s(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})/.exec(s||'');return m?(+m[3])+' '+MON[+m[2]-1]+' '+m[1]+' '+m[4]+':'+m[5]:''}
 function gAll(open){GEN.forEach(function(n){if(n.tree===GTAB)GOPEN[n.id]=open});render(true)}
 function genealogyPage(){
- var top='<div class="top"><div class="stats"></div><div class="capsule"><button data-act="menu" aria-label="Menu">'+ic('dots',20)+'</button></div></div><div class="hrow"><h1>Genealogy</h1></div>';
- if(!CFG.url)return top+'<span class="sample">Connect the Sheet first in Sync</span>';
- if(!GEN.length)return top+'<div class="missed"><b>No genealogy yet</b><p class="meta" style="margin:6px 0 0">Upload the Genealogy PDF in Monitoring, Pulse. It shows up here after you save.</p>'+genUpBtn()+'</div>';
+ if(!CFG.url)return '<span class="sample">Connect the Sheet first in Sync</span>';
+ if(!GEN.length)return '<div class="missed"><b>No genealogy yet</b><p class="meta" style="margin:6px 0 0">Use the Upload Genealogy PDF button above. It shows up here after you save.</p></div>';
  var bar='<div class="gbar"><div class="gseg2" role="tablist" aria-label="Tree"><button data-gt="group" aria-pressed="'+(GTAB==='group')+'">Group</button><button data-gt="team" aria-pressed="'+(GTAB==='team')+'">Team</button></div>'
   +'<button class="gck" data-gvol="1" aria-pressed="'+GVOL+'"><span class="bx">'+(GVOL?'✓':'')+'</span>Has volume</button>'
   +(GTAB==='group'?'<button class="gck" data-gpast="1" aria-pressed="'+GPAST+'"><span class="bx">'+(GPAST?'✓':'')+'</span>Hide past</button>':'')
   +'<span style="flex:1"></span><button class="gck" data-gall="1">Expand all</button><button class="gck" data-gall="0">Collapse all</button></div>';
- return top+bar+'<div class="search" style="position:static;padding:0 0 10px"><label><input id="gq" type="text" placeholder="Search name" value="'+esc(GQ)+'"></label></div><div id="glist">'+gList()+'</div><p class="meta gfoot">Last updated '+esc(gStamp())+' · Upload a new Genealogy PDF in Monitoring to refresh</p>'}
-var PGRP=['work','people','lists','gen'];
+ return bar+'<div class="search" style="position:static;padding:0 0 10px"><label><input id="gq" type="text" placeholder="Search name" value="'+esc(GQ)+'"></label></div><div id="glist">'+gList()+'</div><p class="meta gfoot">Last updated '+esc(gStamp())+' · Upload a new Genealogy PDF in Monitoring to refresh</p>'}
+var PGRP=['work','people','lists'];
 function navOn(k){return tab===k||(k==='work'&&PGRP.indexOf(tab)>-1)||(k==='more'&&!wide()&&['content','trips','health','recordings','stock'].indexOf(tab)>-1)}
-function gseg(){return '<div class="gseg" role="tablist" aria-label="People views">'+[['work','Focus'],['people','My group'],['lists','Lists'],['gen','Genealogy']].map(function(x){return '<button data-tab="'+x[0]+'"'+(tab===x[0]?' aria-current="page"':'')+'>'+x[1]+'</button>'}).join('')+'</div>'}
+function gseg(){return '<div class="gseg" role="tablist" aria-label="People views">'+[['work','Focus'],['people','My group'],['lists','Lists']].map(function(x){return '<button data-tab="'+x[0]+'"'+(tab===x[0]?' aria-current="page"':'')+'>'+x[1]+'</button>'}).join('')+'</div>'}
 function renderNav(){
  var late=lateTasks().length,n=$('#nav');
  if(wide()){
@@ -3697,11 +3772,12 @@ var RBP=0;
 function renderBg(){var a=document.activeElement;if(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)&&$('#app').contains(a)){RBP=1;return}render(true)}
 document.addEventListener('focusout',function(){if(!RBP)return;setTimeout(function(){if(!RBP)return;var a=document.activeElement;if(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)&&$('#app').contains(a))return;RBP=0;if(!document.querySelector('.sheet-bg'))render(true)},350)});
 function renderInner(keep){
+ if(tab==='gen'){tab='team';teamTab='Genealogy'}
  if(tab!=='people'){QORD=null;SENT={};SENTU={}}
  FR.classList.toggle('wide',wide());
  renderNav();
  var y=SC.scrollTop;
- $('#app').innerHTML={today:today,work:work_,people:people_,team:team,trips:tripsPage,health:healthPage,stock:stockPage,lists:listsPage,gen:genealogyPage,content:content,library:libraryPage,recordings:recordingsPage,more:more}[tab]();
+ $('#app').innerHTML={today:today,work:work_,people:people_,team:team,trips:tripsPage,health:healthPage,stock:stockPage,lists:listsPage,content:content,library:libraryPage,recordings:recordingsPage,more:more}[tab]();
  $('#rail').hidden=true;
  if(PGRP.indexOf(tab)>-1){var hr=document.querySelector('#app .hrow');if(hr){var h1=hr.querySelector('h1');if(h1)h1.textContent='People';hr.insertAdjacentHTML('afterend',gseg())}}
  if(tab==='people')renderPeopleBody();
@@ -4101,7 +4177,7 @@ document.addEventListener('click',function(e){var el=e.target.closest('[data-stk
   else stkForm(Object.assign(base,{kind:'in',closesOrd:y.id,location:y.place}))}});
 document.addEventListener('keydown',function(e){if(e.key==='Enter'&&e.target&&e.target.id==='qcap'){e.preventDefault();quickAdd()}});
 document.addEventListener('click',function(e){
- var el=e.target.closest('[data-genup],[data-jr],[data-brain],[data-gall],[data-gvol],[data-gpast],[data-gtog],[data-gwa],[data-gt],[data-tgset],[data-today],[data-tab],[data-done],[data-fold],[data-day],[data-add],[data-open],[data-act],[data-pv],[data-ptoggle],[data-msg],[data-igm],[data-log],[data-next],[data-pdet],[data-jump],[data-tt],[data-rm],[data-rmo],[data-rop],[data-copy],[data-wa],[data-addp],[data-goto],[data-ct],[data-cmove],[data-cv],[data-idea],[data-mode],[data-theme-set],[data-gotab],[data-sync],[data-impor],[data-hab],[data-trips],[data-hx],[data-tback],[data-ttick],[data-tcopy],[data-fudone],[data-evdone],[data-pprod],[data-promo],[data-newlist],[data-laddm],[data-lmenu],[data-lmst],[data-lmprod],[data-lmtick],[data-buy],[data-edit],[data-hs],[data-fwa],[data-lwa],[data-score],[data-rwa],[data-bdwa],[data-chkin],[data-chkwa],[data-bulk],[data-tmove],[data-nbwa],[data-pstage],[data-qopen],[data-qmsg],[data-reply],[data-unsent],[data-fix],[data-fresh],[data-gv],[data-qo],[data-qpath],[data-qn],[data-qmore],[data-qm],[data-qi],[data-qsave],[data-fx],[data-qcap]');if(!el)return;
+ var el=e.target.closest('[data-genup],[data-jr],[data-brain],[data-gall],[data-gvol],[data-gpast],[data-gtog],[data-gwa],[data-gt],[data-tgset],[data-today],[data-tab],[data-done],[data-fold],[data-day],[data-add],[data-open],[data-act],[data-pv],[data-ptoggle],[data-msg],[data-igm],[data-log],[data-next],[data-pdet],[data-jump],[data-tt],[data-fpick],[data-fp],[data-fretry],[data-rs],[data-rm],[data-rmo],[data-rop],[data-copy],[data-wa],[data-addp],[data-goto],[data-ct],[data-cmove],[data-cv],[data-idea],[data-mode],[data-theme-set],[data-gotab],[data-sync],[data-impor],[data-hab],[data-trips],[data-hx],[data-tback],[data-ttick],[data-tcopy],[data-fudone],[data-evdone],[data-pprod],[data-promo],[data-newlist],[data-laddm],[data-lmenu],[data-lmst],[data-lmprod],[data-lmtick],[data-buy],[data-edit],[data-hs],[data-fwa],[data-lwa],[data-score],[data-rwa],[data-bdwa],[data-chkin],[data-chkwa],[data-bulk],[data-tmove],[data-nbwa],[data-pstage],[data-qopen],[data-qmsg],[data-reply],[data-unsent],[data-fix],[data-fresh],[data-gv],[data-qo],[data-qpath],[data-qn],[data-qmore],[data-qm],[data-qi],[data-qsave],[data-fx],[data-qcap]');if(!el)return;
  var d=el.dataset;
  if(d.genup){genPick();return}
  if(d.jr){if(d.jr==='ok'){var jr0=jrCur();if(jr0)jrSave(jr0,jr0.draft)}else jrEdit();return}
@@ -4179,7 +4255,7 @@ document.addEventListener('click',function(e){
    if(BL){PR.ex.forEach(function(e){if(e.r.id)ids.push(e.r.id)});var ad=0;ids.forEach(function(id){if(!mOf(BL.id,id)){LM.push({lid:BL.id,pid:id,status:isEv(BL)?'Not yet':'',product:'',added:isoOf(TD),done:'',doneDate:'',tid:'',plc:'',pnd:''});ad++}});if(ad)saveX('listmembers')}
    var nw=PR.nw.length,ex=PR.ex.length;if(nw)savePeople();ab.remove();render(true);toast((nw?nw+' added to Namelist':'')+(nw&&ex?', ':'')+(ex?ex+' already in HQ':'')+(BL?' · list '+BL.name:''));haptic(true)};
   bt.focus();return}
- if(d.goto){var g=d.goto.split(':');tab=g[0];if(g[0]==='people'){legacyView(g[1]);pq=''}else teamTab=g[1];render();return}
+ if(d.goto){var g=d.goto.split(':');tab=g[0];if(g[0]==='people'){legacyView(g[1]);pq=''}else if(g[0]==='team')teamTab=MTABS.indexOf(g[1])>-1?g[1]:'Focus';render();return}
  if(d.open){var tk=tasks.filter(function(x){return x.id==d.open})[0];sheet('<h3>'+esc(tk.t)+'</h3><p class="meta" style="margin:0">'+(tk.ev?esc(tk.ev)+' · 2 hours on the AJ Jonathan calendar':((tk.at?esc(tk.at)+' · ':'')+esc(tk.dur||'')))+'</p>'+(tk.go==='team'?'<button class="btn" data-close="1" data-gotab="team" style="margin-top:0">Open Monitoring</button>':'')+'<div class="lbl">Move date</div><div class="chips" style="flex-wrap:wrap"><button class="chip" data-tmove="'+tk.id+'|1">Tomorrow</button><button class="chip" data-tmove="'+tk.id+'|2">In 2 days</button><button class="chip" data-tmove="'+tk.id+'|7">Next week</button></div>');return}
  if(d.tmove){var tm2=d.tmove.split('|'),tt=tasks.filter(function(x){return String(x.id)===tm2[0]})[0];if(!tt)return;tt.day=TD+Number(tm2[1]);saveTasks();document.querySelectorAll('.sheet-bg').forEach(function(x){x.remove()});render(true);toast('Moved to '+dueTxt(tt.day-TD));haptic();return}
  if(d.pv){pview=d.pv;QORD=null;SENT={};SENTU={};pq='';render();return}
@@ -4265,7 +4341,11 @@ document.addEventListener('click',function(e){
   var pick=null;nb.addEventListener('click',function(e){var c=e.target.closest('[data-nx]');if(c){pick=TD+Number(c.dataset.nx);nb.querySelector('#nd').value=isoOf(pick);nb.querySelectorAll('[data-nx]').forEach(function(x){x.setAttribute('aria-pressed',x===c)})}});
   nb.querySelector('#ns').onclick=function(){var v=nb.querySelector('#nd').value;if(!v){toast('Pick a date first');return}if(pp.raw){pp.raw.nextDate=v;pp.raw.nextAction=nb.querySelector('#nt2').value.trim();savePeople()}nb.remove();render(true);toast('Follow-up saved');haptic()};return}
  if(d.jump){var idx=PITEMS.findIndex(function(x){return x.k==='l'&&x.l===d.jump});while(PSHOWN<=idx&&PSHOWN<PITEMS.length)appendChunk();var t2=document.getElementById('L'+d.jump);if(t2)t2.scrollIntoView({block:'start'});return}
- if(d.tt){teamTab=d.tt;render();return}
+ if(d.tt){teamTab=MTABS.indexOf(d.tt)>-1?d.tt:'Focus';render();return}
+ if(d.fpick){focPick();return}
+ if(d.fp){var fmo=monMonth(),fs=(monSel(fmo)||[]).slice(),fi=fs.indexOf(d.fp);if(fi<0)fs.push(d.fp);else fs.splice(fi,1);focSet(fmo,fs);el.setAttribute('aria-pressed',fi<0);render(true);return}
+ if(d.fretry){focPush(monMonth());toast('Trying again');return}
+ if(d.rs){RIS.mo=d.rs;render(true);return}
  if(d.hs){histSel=d.hs;render(true);return}
  if(d.rm){RH.m=d.rm==='l'?'l':'g';rhSave();render(true);return}
  if(d.rmo){RH.mo=d.rmo;RH.open='';rhSave();render(true);return}

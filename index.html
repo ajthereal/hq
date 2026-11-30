@@ -2092,7 +2092,7 @@ function monNudges(){
  var M=null;try{M=teamModel()}catch(e){}
  var goal=(P.tree.orgGoal||0)*1000;
  if(M&&goal&&T.live&&dd>=5){var o=M.rows[0],pace=goal*T.frac;
-  if(o.c<pace*.9)add({k:'org',pri:4,t:'Org TOV is behind pace',d:'Pace '+Math.round(o.c/Math.max(1,pace)*100)+'%, '+num(o.c)+' of '+num(goal)+'. Needs '+num((goal-o.c)/Math.max(1,T.left))+' a day.',c:'peach',i:'chart'})}
+  if(o.c<pace*.9)add({k:'org',pri:4,t:'Org TOV is behind pace',d:'Pace '+Math.round(o.c/Math.max(1,pace)*100)+'%, '+num(o.c)+' of '+num(goal)+'. Needs '+num((goal-o.c)/Math.max(1,T.dim-T.dd))+' a day.',c:'peach',i:'chart'})}
  if(age>=2)add({k:'stale',pri:5,t:'Team data is '+age+' days old',d:'Upload the latest Genealogy PDF',c:'sand',i:'chart'});
  out.sort(function(a,b){return a.pri-b.pri});
  return out}
@@ -2100,7 +2100,7 @@ function monNeeds(){
  var rows=monNudges(),cv=convOpen(),M2=mtgData();
  if(cv&&cv.un.length&&cv.left<=60)rows.push({t:cv.un.length+' not paid for convention',d:cv.left+(cv.left===1?' day left. ':' days left. ')+cv.un.slice(0,4).map(function(p){return p.n}).join(', ')+(cv.un.length>4?'...':''),tt:'Rhythm'});
  if(M2){var rc=LEAD.filter(function(m){var r=mtgCount(M2,m,'rcp');return !m.pan&&m.n!=='AJ'&&LKEY[m.n]&&r[1]&&r[0]/r[1]<.5}).length;if(rc)rows.push({t:rc+' leader'+(rc>1?'s':'')+' at RCP under half',d:'Attendance is on the Rhythm page',tt:'Rhythm'})}
- var h='<div class="card"><h2>Needs you</h2>';
+ var h='<div class="card full"><h2>Needs you</h2>';
  if(!rows.length)return h+'<p>Nothing is flagged right now.</p></div>';
  rows.slice(0,8).forEach(function(r,i){h+='<div class="lrow'+(i?'':' first')+'"><div class="lt"><b>'+esc(r.t)+'</b>'+(r.n?'<button class="chip" style="min-height:44px" data-wa="'+esc(r.n)+'">'+ic('send',14)+'Chat</button>':r.tt?'<button class="chip" style="min-height:44px" data-tt="'+r.tt+'">Open</button>':'')+'</div><div class="meta">'+esc(r.d)+'</div></div>'});
  if(rows.length>8)h+='<p class="meta" style="margin-top:8px">and '+(rows.length-8)+' more</p>';

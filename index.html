@@ -1358,9 +1358,11 @@ function taskRow(t){
  var icon=t.ev?'<div class="ic ev"></div>':'<div class="ic '+esc(t.c)+'">'+ic(t.ic,17)+'</div>';
  var meta=t.ev?ic('link',12)+' '+esc(t.ev):((t.at?esc(t.at)+' · ':'')+esc(t.dur||''));
  return '<div class="task'+(t.done?' done':'')+'" data-tid="'+t.id+'">'+icon+'<button class="tb" data-open="'+t.id+'"><b>'+esc(t.t)+'</b><small>'+meta+'</small></button><button class="ck" data-done="'+t.id+'" aria-label="Done"><i>'+ic('check',14)+'</i></button></div>'}
-function gp(key,cls,icon,label,count,plus){
- var open=!collapsed[key];
- return '<div class="gp"><button class="gpb '+cls+'" data-fold="'+key+'" aria-expanded="'+open+'">'+ic(icon,16)+label+' <em>'+count+'</em><svg class="ch" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button>'+(plus?'<button class="rb" data-add="'+plus+'" aria-label="Add">'+ic('plus',16)+'</button>':'')+'</div>'}
+/* collapsed[key] undefined means "use the default", so a tap still toggles and remembers the choice */
+function isCol(key,def){return collapsed[key]===undefined?!!def:!!collapsed[key]}
+function gp(key,cls,icon,label,count,plus,def){
+ var open=!isCol(key,def);
+ return '<div class="gp"><button class="gpb '+cls+'" data-fold="'+key+'"'+(def?' data-def="1"':'')+' aria-expanded="'+open+'">'+ic(icon,16)+label+' <em>'+count+'</em><svg class="ch" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button>'+(plus?'<button class="rb" data-add="'+plus+'" aria-label="Add">'+ic('plus',16)+'</button>':'')+'</div>'}
 function nowHM(){var d=new Date(Date.now()+7*36e5);return ('0'+d.getUTCHours()).slice(-2)+'.'+('0'+d.getUTCMinutes()).slice(-2)}
 function nowPart(){var h=new Date(Date.now()+7*36e5).getUTCHours();return h<12?'morning':h<17?'afternoon':'evening'}
 function lateTasks(){return tasks.filter(function(t){return t.day!==null&&t.day<TD&&!t.done})}
@@ -1440,14 +1442,19 @@ function scoreSheet(){var a=dayAct(isoOf(TD)),T={names:tgt('target_names',5),fu:
  var wk='';for(var i=6;i>=0;i--){var dd=isoOf(TD-i),c=dayAct(dd).all;wk+='<span style="flex:1;text-align:center"><i style="display:block;margin:0 auto 4px;width:60%;border-radius:4px;background:var(--chart);height:'+(4+Math.min(c,20)*3)+'px"></i><small class="meta">'+WD[wdOf(TD-i)][0]+' '+c+'</small></span>'}
  sheet('<h3>Today\'s activity</h3><p class="meta" style="margin:0">Streak: '+streakN()+(streakN()===1?' day':' days in a row')+' with a logged contact</p>'+row('New names',a.names,T.names)+row('Follow-up',a.fu,T.fu)+row('Invite',a.inv,T.inv)+'<div class="lbl">Funnel now</div>'+funnel()+'<div class="lbl">Last 7 days</div><div style="display:flex;align-items:flex-end;gap:6px;height:90px">'+wk+'</div><p class="meta" style="margin:10px 0 0">You can change the targets in the Sheet, teamdata tab: rows with type cfg and scope target_names, target_follow, target_invite.</p><button class="btn alt" data-close="1">Close</button>')}
 function noNext(p){return p.next===null&&['Prospect','Closing','Warming Partner','TRME Active','Partner'].indexOf(p.st)>-1}
-function blindspots(){
- var nNo=grpP().filter(noNext).length,reoN=reorderList().length,out=[];
+/* Relationship Reconnect: people with no follow-up date who have gone quiet longer than their stage allows */
+var RECON_WIN={'Closing':3,'Prospect':7,'Warming Partner':7,'TRME Active':7,'Partner':14,'Customer':30,'Relationship':60};
+function reconWin(st){return RECON_WIN[st]||30}
+function reconnectList(){return grpP().filter(function(p){return p.st!=='Not Now'&&p.st!=='Namelist'&&p.next===null&&p.last>=reconWin(p.st)}).sort(function(a,b){return b.last/reconWin(b.st)-a.last/reconWin(a.st)})}
+function reconSub(p){return (p.st||'No stage')+' · '+(p.last>=9999?'never contacted':'quiet '+p.last+(p.last===1?' day':' days'))}
+function reconRow(p){return actRow(p,reconSub(p),'','Reconnect')}
+/* Need to know: things about the system and the team, not about one person */
+function needToKnow(){
+ var out=[];
  if(CFG.url){var PVb=null;try{PVb=pvData()}catch(e){}
   if(PVb){var ab=dn(PVb.hi),ag=ab==null?0:TD-ab;if(ag>=2)out.push({t:'Team data is '+ag+' days old',d:'Upload the latest Genealogy PDF in Monitoring',go:'team:Pulse',c:'sand',i:'chart'});
    var rk=leadRisk(PVb);if(rk.length)out.push({t:rk.length+' leader'+(rk.length>1?'s':'')+' behind pace',d:rk.slice(0,3).map(function(m){return m.n}).join(', ')+(rk.length>3?'…':''),go:'team:Pulse',c:'peach',i:'users'});
    var cvb=convOpen();if(cvb&&cvb.un.length&&cvb.left<=60)out.push({t:cvb.un.length+' not paid for convention',d:cvb.left+(cvb.left===1?' day left':' days left'),go:'team:Convention',c:'sky',i:'eye'})}}
- if(nNo)out.push({t:nNo+' people in the pipeline with no follow-up',d:'Not shown in Today because there is no date',go:'people:No next step',c:'lav',i:'users'});
- if(reoN)out.push({t:reoN+' customers due for reorder',d:'Based on the last order and the supply you logged',go:'people:Reorder due',c:'mint',i:'chat'});
  return out}
 function bsRow(b){return '<div class="task"><div class="ic '+b.c+'">'+ic(b.i,17)+'</div><button class="tb" data-goto="'+b.go+'"><b>'+esc(b.t)+'</b><small>'+esc(b.d)+'</small></button><span class="ck" style="color:var(--mute)">'+ic('right',16)+'</span></div>'}
 function durMin(s){if(!s)return 30;return /h/.test(s)?parseInt(s)*60:parseInt(s)}
@@ -1475,37 +1482,84 @@ function schedule(D){
   var hb=due.filter(function(x){return habPart(x)===hp[p[0]]}),items=day.filter(function(t){return t.part===p[0]}),pe=evs.filter(function(x){return x.a!=='1'&&evPart(x)===p[0]});
   if(!hb.length&&!items.length&&!pe.length&&D!==TD)return;
   var nw=D===TD&&nowPart()===p[0]?'<div class="nowln">Now '+nowHM()+'</div>':'';
-  rp.push('<section class="rp '+PCLS[p[0]]+'">'+gp(p[0],PCLS[p[0]],p[2],p[1],hb.length+items.length+pe.length,p[0])+nw+(collapsed[p[0]]?'':'<div class="list">'+hb.map(function(x){return habRow(x,D)}).join('')+pe.map(evRow).join('')+items.map(taskRow).join('')+'</div>')+'</section>')});
+  var fold=D===TD&&nowPart()!==p[0];
+  rp.push('<section class="rp '+PCLS[p[0]]+'">'+gp(p[0],PCLS[p[0]],p[2],p[1],hb.length+items.length+pe.length,p[0],fold)+nw+(isCol(p[0],fold)?'':'<div class="list">'+hb.map(function(x){return habRow(x,D)}).join('')+pe.map(evRow).join('')+items.map(taskRow).join('')+'</div>')+'</section>')});
  if(rp.length){rp[0]=rp[0].replace('class="rp ','class="rp first ');rp[rp.length-1]=rp[rp.length-1].replace('class="rp ','class="rp last ')}
  h+='<div class="rail-day">'+rp.join('')+'</div>';
  var oh=due.filter(function(x){return !hp.morning||['morning','noon','evening'].indexOf(habPart(x))<0});
  if(oh.length)h+=gp('habother','nod','flame','Other habits',oh.length)+(collapsed.habother?'':'<div class="list">'+oh.map(function(x){return habRow(x,D)}).join('')+'</div>');
  return h}
+/* Needs you: at most 3 things, picks first, then team and system items, then the quietest people */
+function needsCard(){if(!CFG.url)return '';
+ var rows=[],t=top3Today(),seen={};
+ t.forEach(function(x){seen[pid(x.p)]=1;if(!x.done&&rows.length<3)rows.push(t3Row(x))});
+ needToKnow().forEach(function(b){if(rows.length<3)rows.push(bsRow(b))});
+ var rc=reconnectList().filter(function(p){return !seen[pid(p)]});
+ rc.forEach(function(p){if(rows.length<3)rows.push(reconRow(p))});
+ if(!rows.length)return '';
+ var all=reconnectList().length;
+ return gp('needs','late','spark','Needs you',rows.length)+(collapsed.needs?'':'<div class="list">'+rows.join('')+'</div>'+(all?'<div class="chips" style="margin-top:8px"><button class="chip" data-act="rcn">All '+all+' in Relationship Reconnect</button></div>':''))}
+/* Quick capture: one line, parsed into a task */
+var QMON={jan:1,feb:2,mar:3,apr:4,may:5,mei:5,jun:6,jul:7,aug:8,agu:8,agt:8,sep:9,oct:10,okt:10,nov:11,dec:12,des:12};
+var QWD={sun:0,sunday:0,minggu:0,mon:1,monday:1,senin:1,tue:2,tues:2,tuesday:2,selasa:2,wed:3,wednesday:3,rabu:3,thu:4,thur:4,thurs:4,thursday:4,kamis:4,fri:5,friday:5,jumat:5,sat:6,saturday:6,sabtu:6};
+function quickParse(text){
+ var s=' '+String(text||'').trim()+' ',day=null,at='',m,ytd=+isoOf(TD).slice(0,4);
+ var cut=function(re){var r=re.exec(s);if(r)s=s.slice(0,r.index)+' '+s.slice(r.index+r[0].length);return r};
+ var dnum=function(y,mo,d){return Math.floor(Date.UTC(y,mo-1,d)/864e5)};
+ /* dates: 3/12, 3-12, 3 dec (day first) */
+ var dre=/\s(\d{1,2})[\/\-](\d{1,2})(?=\s)/,mre=/\s(\d{1,2})\s*(jan|feb|mar|apr|may|mei|jun|jul|aug|agu|agt|sep|oct|okt|nov|dec|des)[a-z]*(?=\s)/i,dd=0,mo=0;
+ var okd=function(d,mo){return d>=1&&mo>=1&&mo<=12&&new Date(Date.UTC(ytd,mo-1,d)).getUTCDate()===d};
+ if((m=dre.exec(s))&&okd(+m[1],+m[2])){dd=+m[1];mo=+m[2];cut(dre)}
+ else if((m=mre.exec(s))&&okd(+m[1],QMON[m[2].toLowerCase()])){dd=+m[1];mo=QMON[m[2].toLowerCase()];cut(mre)}
+ if(dd){day=dnum(ytd,mo,dd);if(day<TD)day=dnum(ytd+1,mo,dd)}
+ /* times */
+ var hh=null,mm=0;
+ if(m=cut(/\s(?:jam\s+|pukul\s+)?(\d{1,2})[.:](\d{2})\s*(am|pm)?(?=\s)/i)){hh=+m[1];mm=+m[2];if(m[3]){var pm=m[3].toLowerCase()==='pm';if(hh===12)hh=pm?12:0;else if(pm)hh+=12}}
+ else if(m=cut(/\s(\d{1,2})\s*(am|pm)(?=\s)/i)){hh=+m[1];var p2=m[2].toLowerCase()==='pm';if(hh===12)hh=p2?12:0;else if(p2)hh+=12}
+ else if(m=cut(/\s(?:jam|pukul)\s+(\d{1,2})(?:[.:](\d{2}))?(?=\s)/i)){hh=+m[1];mm=+(m[2]||0);if(hh>=1&&hh<=6)hh+=12}
+ if(hh!==null&&(hh>23||mm>59)){hh=null;mm=0}
+ if(hh!==null)at=('0'+hh).slice(-2)+'.'+('0'+mm).slice(-2);
+ /* date words */
+ if(cut(/\s(?:today|hari ini)(?=\s)/i)&&day===null)day=TD;
+ if(cut(/\s(?:tomorrow|tmrw|besok)(?=\s)/i)&&day===null)day=TD+1;
+ if(cut(/\slusa(?=\s)/i)&&day===null)day=TD+2;
+ var wr=/\s(this\s+)?(sunday|monday|tuesday|wednesday|thursday|friday|saturday|minggu|senin|selasa|rabu|kamis|jumat|sabtu|tues|thurs|thur|sun|mon|tue|wed|thu|fri|sat)(?=\s)/i;
+ if(m=cut(wr)){if(day===null){var n=(QWD[m[2].toLowerCase()]-wdOf(TD)+7)%7;if(n===0&&!m[1])n=7;day=TD+n}}
+ if(day===null&&at)day=TD;
+ var part=at?(+at.slice(0,2)<12?'morning':+at.slice(0,2)<17?'afternoon':'evening'):(day===TD?nowPart():'morning');
+ var t=s.replace(/\s+/g,' ').trim().replace(/^(?:at|on|by|pada|pukul|jam)\s+/i,'').replace(/\s+(?:at|on|by|pada|pukul|jam)$/i,'').replace(/^[\s,.\-]+|[\s,.\-]+$/g,'');
+ if(!t)t=String(text||'').trim();
+ return {t:t.charAt(0).toUpperCase()+t.slice(1),day:day,at:at,part:part}}
+function whenLabel(q){if(q.day===null)return 'No date';var d=q.day===TD?'Today':q.day===TD+1?'Tomorrow':WD[wdOf(q.day)].slice(0,3)+' '+dateOf(q.day).getUTCDate()+' '+MON[dateOf(q.day).getUTCMonth()];return d+(q.at?' '+q.at:'')}
+function addTask(v,day,part,du,at){var t={id:Date.now(),t:v,day:day,part:part,dur:du,ic:'spark',c:'sand',done:false};if(at)t.at=at;tasks.push(t);saveTasks();return t}
+function quickAdd(){var el=$('#qcap');if(!el)return;var v=el.value.trim();if(!v){toast('Write something first');return}
+ var q=quickParse(v);addTask(q.t,q.day,q.part,'15m',q.at);el.value='';render(true);haptic();toast('Added · '+whenLabel(q))}
+function quickBox(){return '<div class="search" style="position:static;padding:0 0 8px"><label><input id="qcap" type="text" placeholder="Add a task, like call Rina tomorrow 3pm" autocomplete="off" style="text-overflow:ellipsis" enterkeyhint="done"><button data-qcap="1" aria-label="Add task" style="color:var(--ink);width:44px;height:44px;display:grid;place-items:center;margin:-12px -12px -12px 0">'+ic('plus',20)+'</button></label></div>'}
 function dayBody(D){
  var late=lateTasks(),nod=tasks.filter(function(t){return t.day===null&&!t.done}),h='';
  if(D===TD){
-  h+=schedule(D)+chkCard()+jrCard();
+  h+=quickBox()+needsCard()+schedule(D)+chkCard()+jrCard();
   if(late.length)h+=gp('late','late','alert','Overdue',late.length)+(collapsed.late?'':'<div class="list">'+late.map(taskRow).join('')+'</div>');
   h+=bdCard();
   var tp=[];upTrips().forEach(function(t){(t.prep||[]).forEach(function(p){if(TK.indexOf(t.id+':'+p.id)>-1)return;var du=pDue(p);if(du.n<=3&&du.n>=-30&&!(p.opens&&dUntil(p.opens.slice(0,10))>0))tp.push({id:t.id+':'+p.id,t:p.label,w:t.name+' · '+du.t})})});
   if(tp.length)h+=gp('trp','nod','clock','Trip',tp.length)+(collapsed.trp?'':'<div class="list">'+tp.map(function(x){return '<div class="task"><div class="ic sky">'+ic('clock',17)+'</div><div class="tb"><b>'+esc(x.t)+'</b><small>'+esc(x.w)+'</small></div><button class="ck" data-ttick="'+esc(x.id)+'" aria-label="Done"><i>'+ic('check',14)+'</i></button></div>'}).join('')+'</div>');
   if(CFG.url&&!tasks.length&&!evOn(D).length)h+='<div class="missed"><b>Still empty</b><p class="meta" style="margin:6px 0 0">Tap + to add the first one. Anything without a date goes to No date, so nothing gets lost.</p></div>';
-  h+=gp('nod','nod','inbox','No date',nod.length,'nod')+(collapsed.nod?'':'<div class="nodate">'+(nod.length?nod.map(taskRow).join(''):'<div class="empty">Empty. Everything has a date.</div>')+'</div>');
+  h+=gp('nod','nod','inbox','No date',nod.length,'nod',1)+(isCol('nod',1)?'':'<div class="nodate">'+(nod.length?nod.map(taskRow).join(''):'<div class="empty">Empty. Everything has a date.</div>')+'</div>');
  }
  if(D!==TD)h+=schedule(D);
  if(D===TD){var tm=tasks.filter(function(t){return t.day===TD+1});
-  h+=gp('tom','nod','clock','Tomorrow',tm.length)+(collapsed.tom?'':'<div class="list">'+tm.map(taskRow).join('')+'</div>');
-  h+='<div class="missed"><b>Anything missed?</b><div class="chips" style="margin-top:10px"><button class="chip" data-act="m1">'+late.length+' overdue</button><button class="chip" data-act="m2">'+nod.length+' without a date</button><button class="chip" data-act="m3">'+tm.length+' for tomorrow</button></div><p class="meta" style="margin:8px 0 0">At 20:30 HQ sends a Telegram message if anything is still overdue or has no date.</p></div>';}
+  h+=gp('tom','nod','clock','Tomorrow',tm.length,'',1)+(isCol('tom',1)?'':'<div class="list">'+tm.map(taskRow).join('')+'</div>');}
 
  return h}
 function work_(){
- var h2='',late=lateTasks(),nod=tasks.filter(function(t){return t.day===null&&!t.done}),tm=tasks.filter(function(t){return t.day===TD+1}),bs=blindspots();
+ var h2='',late=lateTasks(),nod=tasks.filter(function(t){return t.day===null&&!t.done}),tm=tasks.filter(function(t){return t.day===TD+1}),rc=reconnectList(),ntk=needToKnow();
  var fu=people.filter(function(p){return p.next!==null&&p.next<=0&&p.st!=='Not Now'}).sort(function(a,b){return a.next-b.next});
   if(fu.length)h2+=gp('fu','late','alert','Follow up',fu.length)+(collapsed.fu?'':'<div class="list">'+fu.slice(0,30).map(function(p){return actRow(p,(p.next<0?'Overdue '+(-p.next)+'d':'Today')+(p.note?' · '+p.note.slice(0,60):''),'','Follow-up')}).join('')+(fu.length>30?'<p class="meta" style="margin:6px 4px">+'+(fu.length-30)+' more in People</p>':'')+'</div>');
  var h='<div class="top"><div class="stats"></div><div class="capsule"><button data-act="menu" aria-label="Menu">'+ic('dots',20)+'</button><button data-add="today" aria-label="Add">'+ic('plus',22)+'</button></div></div><div class="hrow"><h1>Work</h1></div>'+(CFG.url?'':'<span class="sample">Sample data</span>');
  var hd=h;h='';
  h+=numStrip()+topCard()+h2+reorderCard();
- if(bs.length)h+=gp('bs','eve','eye','Blind spots',bs.length)+(collapsed.bs?'':'<div class="list">'+bs.map(bsRow).join('')+'</div>');
+ if(rc.length)h+=gp('rcn','eve','chat','Relationship Reconnect',rc.length)+(collapsed.rcn?'':'<div class="list">'+rc.slice(0,15).map(reconRow).join('')+(rc.length>15?'<p class="meta" style="margin:6px 4px">+'+(rc.length-15)+' more in People</p>':'')+'</div>');
+ if(ntk.length)h+=gp('ntk','eve','eye','Need to know',ntk.length)+(collapsed.ntk?'':'<div class="list">'+ntk.map(bsRow).join('')+'</div>');
  if(!CFG.url)h+='<p class="note">Connect your Sheet to see numbers, people and follow-ups here.</p>';
  if(wide())return hd+'<div class="pwide" style="margin-top:16px"><div>'+h+'</div><div class="pdetail" id="pdetail" style="margin-top:0"><p class="note">Pick someone to see their details here.</p></div></div>';
  return hd+'<div style="margin-top:16px">'+h+'</div>'}
@@ -3665,7 +3719,7 @@ function addSheet(part){
   if(mt){if(!CFG.url){toast('Connect the Sheet first in Sync');return}if(when==='nod'){toast('Pick Today or Tomorrow for a meeting');return}
    var dd=when==='tom'?TD+1:TD,tm=s.querySelector('#mtm').value||'10:00';s.remove();toast('Adding to calendar…');
    fetch(CFG.url,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({token:CFG.token,action:'event',title:v,date:isoOf(dd),time:tm,minutes:120})}).then(function(r){return r.json()}).then(function(j){if(j.ok){toast('On the calendar, 2 hours');haptic(true);pullEvents()}else toast(j.error==='token'?'Could not add: the secret code does not match.':'Could not add to the calendar. The Apps Script may need the latest version.')}).catch(function(){toast('Could not add to the calendar. Check your connection and try again.')});return}
-  tasks.push({id:Date.now(),t:v,day:when==='nod'?null:when==='tom'?TD+1:TD,part:pt,dur:du,ic:'spark',c:'sand',done:false});saveTasks();s.remove();tab='today';sel=TD;render();haptic();toast(when==='nod'?'Added to No date':'Added to Today')}}
+  addTask(v,when==='nod'?null:when==='tom'?TD+1:TD,pt,du);s.remove();tab='today';sel=TD;render();haptic();toast(when==='nod'?'Added to No date':'Added to Today')}}
 
 /* ---------- Trips (data lives in the Sheet tab "trips", Claude keeps it fresh) ---------- */
 var TR={trips:[],cards:[],past:[],upd:''},TK=[],moreView='';
@@ -4045,8 +4099,9 @@ document.addEventListener('click',function(e){var el=e.target.closest('[data-stk
   if(y.mode==='client')stkForm(Object.assign(base,{kind:'client',closes:y.id}));
   else if(y.mode==='home')stkForm(Object.assign(base,{kind:'in',closesOrd:y.id,home:1,location:'Home'}));
   else stkForm(Object.assign(base,{kind:'in',closesOrd:y.id,location:y.place}))}});
+document.addEventListener('keydown',function(e){if(e.key==='Enter'&&e.target&&e.target.id==='qcap'){e.preventDefault();quickAdd()}});
 document.addEventListener('click',function(e){
- var el=e.target.closest('[data-genup],[data-jr],[data-brain],[data-gall],[data-gvol],[data-gpast],[data-gtog],[data-gwa],[data-gt],[data-tgset],[data-today],[data-tab],[data-done],[data-fold],[data-day],[data-add],[data-open],[data-act],[data-pv],[data-ptoggle],[data-msg],[data-igm],[data-log],[data-next],[data-pdet],[data-jump],[data-tt],[data-rm],[data-rmo],[data-rop],[data-copy],[data-wa],[data-addp],[data-goto],[data-ct],[data-cmove],[data-cv],[data-idea],[data-mode],[data-theme-set],[data-gotab],[data-sync],[data-impor],[data-hab],[data-trips],[data-hx],[data-tback],[data-ttick],[data-tcopy],[data-fudone],[data-evdone],[data-pprod],[data-promo],[data-newlist],[data-laddm],[data-lmenu],[data-lmst],[data-lmprod],[data-lmtick],[data-buy],[data-edit],[data-hs],[data-fwa],[data-lwa],[data-score],[data-rwa],[data-bdwa],[data-chkin],[data-chkwa],[data-bulk],[data-tmove],[data-nbwa],[data-pstage],[data-qopen],[data-qmsg],[data-reply],[data-unsent],[data-fix],[data-fresh],[data-gv],[data-qo],[data-qpath],[data-qn],[data-qmore],[data-qm],[data-qi],[data-qsave],[data-fx]');if(!el)return;
+ var el=e.target.closest('[data-genup],[data-jr],[data-brain],[data-gall],[data-gvol],[data-gpast],[data-gtog],[data-gwa],[data-gt],[data-tgset],[data-today],[data-tab],[data-done],[data-fold],[data-day],[data-add],[data-open],[data-act],[data-pv],[data-ptoggle],[data-msg],[data-igm],[data-log],[data-next],[data-pdet],[data-jump],[data-tt],[data-rm],[data-rmo],[data-rop],[data-copy],[data-wa],[data-addp],[data-goto],[data-ct],[data-cmove],[data-cv],[data-idea],[data-mode],[data-theme-set],[data-gotab],[data-sync],[data-impor],[data-hab],[data-trips],[data-hx],[data-tback],[data-ttick],[data-tcopy],[data-fudone],[data-evdone],[data-pprod],[data-promo],[data-newlist],[data-laddm],[data-lmenu],[data-lmst],[data-lmprod],[data-lmtick],[data-buy],[data-edit],[data-hs],[data-fwa],[data-lwa],[data-score],[data-rwa],[data-bdwa],[data-chkin],[data-chkwa],[data-bulk],[data-tmove],[data-nbwa],[data-pstage],[data-qopen],[data-qmsg],[data-reply],[data-unsent],[data-fix],[data-fresh],[data-gv],[data-qo],[data-qpath],[data-qn],[data-qmore],[data-qm],[data-qi],[data-qsave],[data-fx],[data-qcap]');if(!el)return;
  var d=el.dataset;
  if(d.genup){genPick();return}
  if(d.jr){if(d.jr==='ok'){var jr0=jrCur();if(jr0)jrSave(jr0,jr0.draft)}else jrEdit();return}
@@ -4097,7 +4152,8 @@ document.addEventListener('click',function(e){
  if(d.tcopy){try{navigator.clipboard.writeText(d.tcopy);toast('Copied')}catch(e){toast(d.tcopy)}return}
  if(d.hab){toggleHab(el);return}
  if(d.done){completeTask(el);return}
- if(d.fold){collapsed[d.fold]=!collapsed[d.fold];render(true);return}
+ if(d.qcap){quickAdd();return}
+ if(d.fold){collapsed[d.fold]=!isCol(d.fold,d.def==='1');render(true);return}
  if(d.day){goDay(+d.day);return}
  if(d.today){goDay(TD);return}
  if(d.add){addSheet(d.add);return}
@@ -4221,6 +4277,7 @@ document.addEventListener('click',function(e){
  if(d.cv){ctView=d.cv;render();return}
  if(d.idea){var v=$('#idea').value.trim();if(!v){toast('Write the idea first');return}if(CFG.url){CT.push({id:Date.now(),t:v,type:'Reel',pillar:'',st:'Idea'});saveCt();render(true);toast('Idea saved')}else{toast('Not connected to the Sheet, idea not saved');return}haptic();if($('#idea'))$('#idea').value='';return}
  if(d.gotab){tab=d.gotab;render();return}
+ if(d.act==='rcn'){tab='work';collapsed.rcn=false;render();setTimeout(function(){var l=document.querySelector('[data-fold="rcn"]');l&&l.scrollIntoView({behavior:'smooth',block:'start'})},150);return}
  if(d.act==='m1'||d.act==='m2'){var q=d.act==='m1'?'.gpb.late':'.nodate';var go=function(){var l=document.querySelector(q);l&&l.scrollIntoView({behavior:'smooth',block:'center'})};if(tab!=='today'){tab='today';render();setTimeout(go,150)}else go();return}
   if(d.act==='m3'){toast('Tomorrow has '+tasks.filter(function(x){return x.day===TD+1}).length+' items');return}
  if(d.act==='menu'){var sm=sheet('<h3>Settings</h3><div class="lbl">Appearance</div><div class="chips"><button class="chip" data-theme-set="auto">Auto</button><button class="chip" data-theme-set="light">Light</button><button class="chip" data-theme-set="dark">Dark</button></div><div class="lbl">Sync</div><p class="meta" style="margin:0">'+(CFG.url?'Connected to your Sheet.':'Not connected.')+'</p><button class="btn alt" data-close="1" data-sync="1" style="margin-top:10px">'+(CFG.url?'Set up sync':'Connect Google Sheet')+'</button>');sm.querySelectorAll('[data-theme-set]').forEach(function(b){b.setAttribute('aria-pressed',b.dataset.themeSet===theme)});return}

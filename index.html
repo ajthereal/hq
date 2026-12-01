@@ -422,7 +422,6 @@ body[data-slight=err] .capsule [data-act=menu]::after{background:var(--crit);ani
 .lb-ls .lb-ib{min-width:44px;height:44px}.lb-ls .lb-pp{background:var(--lb-fg);color:var(--lb-bg);border-radius:50%;width:48px;height:48px}
 .lb-ls .lb-ch{height:44px;padding:0 12px;white-space:nowrap}
 #lbls-btn[aria-pressed=true]{background:var(--lb-fg);color:var(--lb-bg)}
-.ls-v{display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:48px;padding:8px 14px;border-radius:14px;background:var(--card2);text-align:left;font-size:15px}.ls-v small{color:var(--mute);font-size:12px;flex:none}.ls-v[aria-pressed=true]{background:var(--btn);color:var(--btn-ink)}.ls-v[aria-pressed=true] small{color:inherit;opacity:.7}
 .lb-sl{width:100%;accent-color:var(--lb-fg)}
 .lb-sl-l{text-align:center;font-size:12px;opacity:.65;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .lb-panel{position:absolute;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 12px);z-index:5;max-width:520px;margin:0 auto;border-radius:22px;padding:14px;background:var(--lb-bg);color:var(--lb-fg);box-shadow:0 8px 40px rgba(0,0,0,.3);border:1px solid rgba(128,128,128,.3);display:flex;flex-direction:column;gap:12px}
@@ -2916,7 +2915,7 @@ function lbReader(b,buf){
   '<div class="lb-top"><button class="lb-ib" data-lb-close="1" aria-label="Back to library">'+ic('left',18)+'<span style="margin-left:2px">Library</span></button><span class="lb-grow"></span>'+
   '<button class="lb-ib" data-ls="listen" id="lbls-btn" aria-label="Listen" aria-pressed="false">'+ic('headphones',20)+'</button><button class="lb-ib" data-lb-search="1" aria-label="Search in book">'+ic('search',20)+'</button><button class="lb-ib" data-lb-aa="1" aria-label="Themes and settings"><b style="font-family:ui-serif,Georgia,serif">Aa</b></button><button class="lb-ib" data-lb-toc="1" aria-label="Contents">'+ic('list',20)+'</button><button class="lb-ib" data-lb-bm="1" id="lbbm" aria-label="Bookmark">'+lbIc('bm')+'</button></div>'+
   '<div class="lb-bot"><div class="lb-sl-l" id="lbsl"></div><input class="lb-sl" id="lbsr" type="range" min="0" max="1000" value="0" aria-label="Position in book"></div>'+
-  '<div class="lb-ls" id="lbls"><button class="lb-ib" data-ls="back" aria-label="Previous sentence"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h2v14H6zM20 5.5v13a.8.8 0 0 1-1.25.66L9.5 12.66a.8.8 0 0 1 0-1.32l9.25-6.5A.8.8 0 0 1 20 5.5z"/></svg></button><button class="lb-ib lb-pp" data-ls="play" aria-label="Pause"></button><button class="lb-ib" data-ls="fwd" aria-label="Next sentence"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M16 5h2v14h-2zM4 5.5v13a.8.8 0 0 0 1.25.66l9.25-6.5a.8.8 0 0 0 0-1.32L5.25 4.84A.8.8 0 0 0 4 5.5z"/></svg></button><span class="lb-grow"></span><button class="lb-ch" data-ls="spd" id="lsspd" aria-label="Reading speed">1x</button><button class="lb-ch" data-ls="voice" aria-label="Choose voice">Voice</button><button class="lb-ib" data-ls="stop" aria-label="Stop listening"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>'+
+  '<div class="lb-ls" id="lbls"><button class="lb-ib" data-ls="back" aria-label="Previous sentence"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h2v14H6zM20 5.5v13a.8.8 0 0 1-1.25.66L9.5 12.66a.8.8 0 0 1 0-1.32l9.25-6.5A.8.8 0 0 1 20 5.5z"/></svg></button><button class="lb-ib lb-pp" data-ls="play" aria-label="Pause"></button><button class="lb-ib" data-ls="fwd" aria-label="Next sentence"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M16 5h2v14h-2zM4 5.5v13a.8.8 0 0 0 1.25.66l9.25-6.5a.8.8 0 0 0 0-1.32L5.25 4.84A.8.8 0 0 0 4 5.5z"/></svg></button><span class="lb-grow"></span><button class="lb-ch" data-ls="spd" id="lsspd" aria-label="Reading speed">1x</button><button class="lb-ib" data-ls="stop" aria-label="Stop listening"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>'+
   '<div class="lb-sel" id="lbsel">'+['y','g','b','p','v'].map(function(c){return '<button class="lb-dot" data-lb-hl="'+c+'" style="background:'+LBHC[c]+'" aria-label="Highlight"></button>'}).join('')+'<button class="lb-dot u" data-lb-hl="u" aria-label="Underline">U</button><button class="nt" data-lb-hlnote="1">Note</button></div>'+
   '<div class="lb-rot">Turn your phone upright to read.</div>';
   var sz=bk.spine.map(function(s){var e=lbFind(bk,s.p);return Math.max(1,e?e.cs:1)}),cum=[0];
@@ -3062,21 +3061,12 @@ function lbOptions(id){
   (pc?'<button class="btn alt" data-lb-reset="'+esc(id)+'">Reset reading progress</button>':'')+
   '<a class="btn alt" style="display:grid;place-items:center" href="https://drive.google.com/file/d/'+encodeURIComponent(id)+'/view" target="_blank" rel="noopener">Open in Drive</a><button class="btn" data-close="1">Close</button>')}
 /* ---------- Listen (read aloud with iPhone's own voice) ---------- */
-var LSN={on:0,pl:0,gen:0,ch:[],k:0,own:0,wait:0,zero:0,wl:null,wlWarn:0,t:0,rt:0,lastRec:0,noVoice:0};
-var LST={v:{},s:1};try{var _t=JSON.parse(localStorage.getItem('hq-lb-tts')||'{}');if(_t.v)LST.v=_t.v;if(_t.s)LST.s=_t.s}catch(e){}
+var LSN={on:0,pl:0,gen:0,ch:[],k:0,own:0,wait:0,zero:0,wl:null,wlWarn:0,t:0,rt:0,lastRec:0};
+var LST={s:1};try{var _t=JSON.parse(localStorage.getItem('hq-lb-tts')||'{}');if(_t.s)LST.s=_t.s}catch(e){}
 var LSSP=[0.75,1,1.25,1.5,2];
 function lsSave(){try{localStorage.setItem('hq-lb-tts',JSON.stringify(LST))}catch(e){}}
 function lsOk(){return !!(window.speechSynthesis&&window.SpeechSynthesisUtterance)}
 function lsLang(){var R=LBR;return R&&R.bk.b.lang==='id'?'id':'en'}
-function lsVl(){try{return speechSynthesis.getVoices()||[]}catch(e){return []}}
-function lsVLang(v){return String(v.lang||'').toLowerCase().replace('_','-')}
-function lsScore(v,code){var s=0,n=v.name||'';if(/premium|enhanced/i.test(n))s+=4;if(v.localService)s+=2;if(lsVLang(v)===code)s+=1;return s}
-function lsPick(){
- var lg=lsLang(),vs=lsVl(),uri=LST.v[lg],i;
- if(uri){for(i=0;i<vs.length;i++)if(vs[i].voiceURI===uri)return vs[i]}
- var code=lg==='id'?'id-id':'en-us',m=vs.filter(function(v){return lsVLang(v).slice(0,2)===lg});
- if(!m.length){if(vs.length&&!LSN.noVoice){LSN.noVoice=1;toast('No '+(lg==='id'?'Indonesian':'English')+' voice found. Using the default voice.')}return null}
- m.sort(function(a,b){return lsScore(b,code)-lsScore(a,code)});return m[0]}
 /* sentence chunks with start and end offsets in the chapter text */
 function lsChunks(t,from,brk){
  brk=brk||[];var bi=0,out=[],n=t.length,st=from,j=from,AB=/\b(Mr|Mrs|Ms|Dr|Prof|St|Jr|Sr|vs|etc|No)$/;
@@ -3115,8 +3105,8 @@ function lsSpeak(){
  var sy=speechSynthesis,g=++LSN.gen;
  try{if(sy.speaking||sy.pending)sy.cancel()}catch(e){}
  lsMark(c);
- var u=new SpeechSynthesisUtterance(lbRaw().slice(c[0],c[1]).replace(/\s+/g,' ')),v=lsPick();
- if(v){u.voice=v;u.lang=v.lang}else u.lang=lsLang()==='id'?'id-ID':'en-US';
+ var u=new SpeechSynthesisUtterance(lbRaw().slice(c[0],c[1]).replace(/\s+/g,' '));
+ u.lang=lsLang()==='id'?'id-ID':'en-US';
  u.rate=LST.s;
  u.onend=function(){if(g!==LSN.gen)return;LSN.k++;lsSpeak()};
  u.onerror=function(e){
@@ -3184,7 +3174,7 @@ function lsStart(){
  var R=LBR;if(!R||!R.ok)return;
  if(!lsOk()){sheet('<h3>Listen</h3><p class="meta" style="margin:0">This browser can\'t read aloud. Update iOS and try again.</p><button class="btn" data-close>OK</button>');return}
  if(LSN.on){lsStop();return}
- LSN.on=1;LSN.pl=1;LSN.wait=0;LSN.zero=0;LSN.lastRec=0;LSN.noVoice=0;
+ LSN.on=1;LSN.pl=1;LSN.wait=0;LSN.zero=0;LSN.lastRec=0;
  R.node.classList.add('lsn');lbRelayout();
  lsWake(1);lsUi();lsBegin(R.off||0)}
 function lsStop(noui){
@@ -3209,37 +3199,15 @@ function lsGo(d){
 function lsSpeed(){
  var i=LSSP.indexOf(LST.s);LST.s=LSSP[(i+1)%LSSP.length];lsSave();lsUi();
  if(LSN.on&&LSN.pl&&!LSN.wait)lsSpeak()}
-function lsVoiceSheet(all){
- if(!lsOk()){toast('This browser can\'t read aloud. Update iOS and try again.');return}
- var lg=lsLang(),vs=lsVl(),cur=lsPick();
- if(!vs.length){
-  toast('Loading voices');
-  var done=0;function again(){if(done)return;done=1;speechSynthesis.removeEventListener('voiceschanged',again);if(lsVl().length)lsVoiceSheet(all);else toast('No voices found on this device')}
-  speechSynthesis.addEventListener('voiceschanged',again);setTimeout(again,1500);return}
- var mine=vs.filter(function(v){return lsVLang(v).slice(0,2)===lg}).sort(function(a,b){return lsScore(b,'')-lsScore(a,'')}),
-  rest=vs.filter(function(v){return mine.indexOf(v)<0}).sort(function(a,b){return String(a.lang).localeCompare(String(b.lang))||a.name.localeCompare(b.name)});
- function row(v){var tag=/premium/i.test(v.name)?'Premium':/enhanced/i.test(v.name)?'Enhanced':'';return '<button class="ls-v" data-ls-v="'+esc(v.voiceURI)+'" aria-pressed="'+(cur&&cur.voiceURI===v.voiceURI)+'"><span>'+esc(v.name)+'</span><small>'+esc(v.lang)+(tag?' · '+tag:'')+'</small></button>'}
- var h='<h3>Voice</h3><p class="meta" style="margin:0">'+(lg==='id'?'Indonesian':'English')+' voices for this book.</p>'+(mine.length?mine.map(row).join(''):'<p class="meta" style="margin:0">No '+(lg==='id'?'Indonesian':'English')+' voice on this device yet.</p>');
- if(all)h+='<p class="meta" style="margin:6px 0 0">All languages</p>'+rest.map(row).join('');
- else if(rest.length)h+='<button class="ls-v" data-ls-all="1"><span>All languages</span><small>'+rest.length+' more</small></button>';
- h+='<p class="meta" style="margin:0">Get better voices in iPhone Settings &gt; Accessibility &gt; Spoken Content &gt; Voices.</p><button class="btn" data-close>Done</button>';
- var old=document.querySelectorAll('.sheet-bg.ls-sh');Array.prototype.forEach.call(old,function(x){x.remove()});
- var s=sheet(h);s.classList.add('ls-sh')}
 document.addEventListener('click',function(e){
- var b=e.target.closest('[data-ls],[data-ls-v],[data-ls-all]');if(!b)return;
+ var b=e.target.closest('[data-ls]');if(!b)return;
  var d=b.dataset;
- if(d.lsV){
-  var lg=lsLang();LST.v[lg]=d.lsV;LSN.noVoice=0;lsSave();
-  var sb=b.closest('.sheet-bg');if(sb)sb.remove();
-  if(LSN.on&&LSN.pl&&!LSN.wait)lsSpeak();return}
- if(d.lsAll!==undefined){lsVoiceSheet(true);return}
  var a=d.ls;
  if(a==='listen')lsStart();
  else if(a==='play')lsPlay(LSN.pl?0:1);
  else if(a==='back')lsGo(-1);
  else if(a==='fwd')lsGo(1);
  else if(a==='spd')lsSpeed();
- else if(a==='voice')lsVoiceSheet(false);
  else if(a==='stop')lsStop()});
 document.addEventListener('visibilitychange',function(){
  if(document.hidden||!LSN.on||!LSN.pl||!LBR)return;

@@ -297,7 +297,8 @@ pre{margin:10px 0 0;font:12px/1.55 ui-monospace,Menlo,monospace;white-space:pre-
 .wide .tiles2{grid-template-columns:repeat(3,1fr)}
 .tile2{border-radius:18px;background:var(--card);border:0;padding:14px;text-align:left;min-height:104px;display:flex;flex-direction:column;justify-content:space-between;gap:12px}
 .capsule [data-act=menu]{position:relative}
-.capsule [data-act=menu]::after{content:"";position:absolute;top:6px;right:8px;width:10px;height:10px;border-radius:50%;background:var(--mute);box-shadow:0 0 0 2px var(--card);pointer-events:none}
+.capsule [data-act=menu]::after{content:"";position:absolute;top:50%;margin-top:-5px;right:-5px;width:10px;height:10px;border-radius:50%;background:var(--mute);box-shadow:0 0 0 2px var(--card);pointer-events:none}
+.capsule [data-act=menu]:last-child::after{right:auto;left:5px}
 body[data-sync=ok] .capsule [data-act=menu]::after{background:var(--ok)}
 body[data-sync=idle] .capsule [data-act=menu]::after{background:var(--warn)}
 body[data-sync=err] .capsule [data-act=menu]::after{background:var(--crit);animation:syncpulse 2.4s ease-in-out infinite}

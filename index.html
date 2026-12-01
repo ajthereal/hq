@@ -342,7 +342,7 @@ body[data-slight=err] .capsule [data-act=menu]::after{background:var(--crit);ani
 @keyframes up{from{opacity:0;transform:translate(-50%,10px)}}
 .note{color:var(--mute);font-size:12.5px;margin-top:12px}
 .board{display:flex;gap:10px;align-items:flex-start;overflow-x:auto;padding-bottom:14px;margin-top:12px}
-.col{flex:none;width:214px;background:var(--card);border:1px solid var(--line);border-radius:20px;padding:10px;min-height:220px}
+.col{flex:1 0 214px;max-width:280px;background:var(--card);border:1px solid var(--line);border-radius:20px;padding:10px;min-height:220px}
 .col h3{display:flex;justify-content:space-between;font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--mute);font-weight:600;margin:2px 4px 10px}
 .cc{display:block;width:100%;text-align:left;background:var(--card2);border:1px solid transparent;border-radius:15px;padding:10px 11px;margin-bottom:7px}
 .cc.sel{border-color:var(--ink)}
@@ -351,6 +351,7 @@ body[data-slight=err] .capsule [data-act=menu]::after{background:var(--crit);ani
 .tg{display:inline-block;font-size:11.5px;font-weight:700;letter-spacing:.04em;padding:2px 8px;border-radius:99px;margin-right:5px;background:var(--nod-bg);color:var(--nod-ink)}
 .tg.yt{background:var(--late-bg);color:var(--late-ink)}.tg.rl{background:var(--aft-bg);color:var(--aft-ink)}.tg.cr{background:var(--eve-bg);color:var(--eve-ink)}.tg.th{background:var(--morning-bg);color:var(--morning-ink)}
 .cwide{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:18px;align-items:start}
+.cwide.one{grid-template-columns:minmax(0,1fr)}
 .cdet{position:sticky;top:12px;margin-top:12px}
 .sch{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px;margin-top:12px}
 .sd{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:10px;min-height:260px}
@@ -2387,7 +2388,8 @@ function content(){
  if(CFG.url&&!wide()){var ideas=CT.filter(function(c){return c.st==='Idea'});return top+plPhone()+'<div class="gp"><span class="gpb nod">'+ic('spark',16)+'Capture ideas</span></div><div class="card" style="margin-top:0"><div class="search" style="position:static;padding:0"><label><input id="idea" type="text" placeholder="New idea, keep it short"><button data-idea="1" aria-label="Save idea" style="color:var(--ink);width:44px;height:44px;display:grid;place-items:center;margin:-12px -12px -12px 0">'+ic('plus',20)+'</button></label></div>'+(ideas.length?ideas.map(function(c){return '<div class="tline"><b>'+esc(c.t)+'</b></div>'}).join(''):'<p class="meta" style="margin:10px 0 0">Still empty. Write your first idea above.</p>')+'</div>'}
  if(wide()){
   var view='<div class="seg" style="margin-top:12px">'+['Board','Schedule'].map(function(v){return '<button class="chip" data-cv="'+v+'" aria-pressed="'+(ctView===v)+'">'+v+'</button>'}).join('')+'</div>';
-  return top+view+'<div class="cwide"><div style="min-width:0">'+(ctView==='Board'?ctBoard():ctSchedule())+'</div><div class="cdet">'+(CFG.url&&plById(plSel)?plDetail():ctDetail())+'</div></div>'}
+  var det=CFG.url&&plById(plSel)?plDetail():ctDetail();
+  return top+view+'<div class="cwide'+(det?'':' one')+'"><div style="min-width:0">'+(ctView==='Board'?ctBoard():ctSchedule())+'</div>'+(det?'<div class="cdet">'+det+'</div>':'')+'</div>'}
  var need=[['Record the nasi padang script','Today, 15.00','video','lav'],['Send brief to editor','Due Wednesday','chat','peach'],['Approve the breakfast Reels','Scheduled Monday 07:00','film','mint']];
  var h=top+'<div class="gp"><span class="gpb eve">'+ic('clock',16)+'Needs you ('+need.length+')</span></div><div class="list">'+need.map(function(n){return '<div class="task"><div class="ic '+n[3]+'">'+ic(n[2]==='film'?'video':n[2],17)+'</div><button class="tb" data-act="item"><b>'+n[0]+'</b><small>'+n[1]+'</small></button></div>'}).join('')+'</div>';
  h+='<div class="gp"><span class="gpb nod">'+ic('spark',16)+'Capture ideas</span></div><div class="card" style="margin-top:0"><div class="search" style="position:static;padding:0"><label><input id="idea" type="text" placeholder="New idea, keep it short"><button data-idea="1" aria-label="Save idea" style="color:var(--ink);width:44px;height:44px;display:grid;place-items:center;margin:-12px -12px -12px 0">'+ic('plus',20)+'</button></label></div><div class="tline"><b>Sugar in bottled drinks</b><small>Pillar Habits</small></div><div class="tline"><b>Why you get hungry at 4 pm</b><small>Pillar Habits</small></div></div>';

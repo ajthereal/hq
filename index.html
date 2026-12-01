@@ -1660,13 +1660,28 @@ function dayBody(D){
   h+=gp('tom','nod','clock','Tomorrow',tm.length,'',1)+(isCol('tom',1)?'':'<div class="list">'+tm.map(taskRow).join('')+'</div>');}
 
  return h}
+/* Leads speed: AJ's own quiz leads (tag Quiz lead), the same numbers coaches see on alvacy.com/leads */
+function leadSpeed(){
+ var L=people.filter(function(p){return /quiz lead/i.test(p.tags||'')});
+ if(!L.length)return '';
+ var td=isoOf(TD),cust=function(p){return p.st==='Customer'||p.st==='TRME Active'},off=function(p){return p.st==='Not Now'};
+ var nc=L.filter(function(p){return p.last>=9999&&!off(p)&&!cust(p)}),
+  late=nc.filter(function(p){var a=String(p.raw&&p.raw.added||'');return a&&a<td}),
+  due=L.filter(function(p){return p.next!==null&&p.next<=0&&!off(p)&&!cust(p)&&p.last<9999}),
+  prog=L.filter(function(p){return p.last<9999&&!off(p)&&!cust(p)}),
+  cu=L.filter(cust);
+ var st=function(n,l,c){return '<div style="min-width:64px"><div style="font-size:22px;font-weight:600;color:'+(n&&c?c:'var(--ink)')+'">'+n+'</div><div class="meta">'+l+'</div></div>'};
+ var h='<div class="card"><h2>Leads speed · AJ</h2><p>'+(nc.length?nc.length+' not contacted'+(late.length?', '+late.length+' waiting over a day':''):'Every quiz lead has been contacted')+'.</p>'
+  +'<div style="display:flex;gap:16px;flex-wrap:wrap;margin-top:10px">'+st(nc.length,'not contacted','#d9534f')+st(late.length,'over 24 h','#d9534f')+st(due.length,'due','#e08a2c')+st(prog.length,'in progress')+st(cu.length,'customers')+st(L.length,'total')+'</div>';
+ if(nc.length)h+='<div class="list" style="margin-top:10px">'+nc.slice(0,8).map(function(p){var a=String(p.raw&&p.raw.added||'');return actRow(p,'Quiz lead'+(a?' · came in '+a:''),'','Quiz lead')}).join('')+'</div>';
+ return h+'</div>'}
 function work_(){
  var h2='',late=lateTasks(),nod=tasks.filter(function(t){return t.day===null&&!t.done}),tm=tasks.filter(function(t){return t.day===TD+1}),rc=reconnectList(),ntk=needToKnow();
  var fu=people.filter(function(p){return p.next!==null&&p.next<=0&&p.st!=='Not Now'}).sort(function(a,b){return a.next-b.next});
   if(fu.length)h2+=gp('fu','late','alert','Follow up',fu.length)+(collapsed.fu?'':'<div class="list">'+fu.slice(0,30).map(function(p){return actRow(p,(p.next<0?'Overdue '+(-p.next)+'d':'Today')+(p.note?' · '+p.note.slice(0,60):''),'','Follow-up')}).join('')+(fu.length>30?'<p class="meta" style="margin:6px 4px">+'+(fu.length-30)+' more in People</p>':'')+'</div>');
  var h='<div class="top"><div class="stats"></div><div class="capsule"><button data-act="menu" aria-label="Menu">'+ic('dots',20)+'</button><button data-add="today" aria-label="Add">'+ic('plus',22)+'</button></div></div><div class="hrow"><h1>Work</h1></div>'+(CFG.url?'':'<span class="sample">Sample data</span>');
  var hd=h;h='';
- h+=numStrip()+topCard()+h2+reorderCard();
+ h+=numStrip()+topCard()+h2+leadSpeed()+reorderCard();
  if(rc.length)h+=gp('rcn','eve','chat','Relationship Reconnect',rc.length)+(collapsed.rcn?'':'<div class="list">'+rc.slice(0,15).map(reconRow).join('')+(rc.length>15?'<p class="meta" style="margin:6px 4px">+'+(rc.length-15)+' more in People</p>':'')+'</div>');
  if(ntk.length)h+=gp('ntk','eve','eye','Need to know',ntk.length)+(collapsed.ntk?'':'<div class="list">'+ntk.map(bsRow).join('')+'</div>');
  if(!CFG.url)h+='<p class="note">Connect your Sheet to see numbers, people and follow-ups here.</p>';

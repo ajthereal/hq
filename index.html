@@ -300,11 +300,11 @@ pre{margin:10px 0 0;font:12px/1.55 ui-monospace,Menlo,monospace;white-space:pre-
 .capsule [data-act=menu]::after{content:"";position:absolute;top:50%;margin-top:-5px;right:-5px;width:10px;height:10px;border-radius:50%;background:var(--mute);box-shadow:0 0 0 2px var(--card);pointer-events:none}
 .capsule [data-act=menu]:last-child{width:76px}
 .capsule [data-act=menu]:last-child::after{right:auto;left:14px}
-body[data-sync=ok] .capsule [data-act=menu]::after{background:var(--ok)}
-body[data-sync=idle] .capsule [data-act=menu]::after{background:var(--warn)}
-body[data-sync=err] .capsule [data-act=menu]::after{background:var(--crit);animation:syncpulse 2.4s ease-in-out infinite}
+body[data-slight=ok] .capsule [data-act=menu]::after{background:var(--ok)}
+body[data-slight=idle] .capsule [data-act=menu]::after{background:var(--warn)}
+body[data-slight=err] .capsule [data-act=menu]::after{background:var(--crit);animation:syncpulse 2.4s ease-in-out infinite}
 @keyframes syncpulse{0%,100%{box-shadow:0 0 0 2px var(--card),0 0 0 2px transparent}50%{box-shadow:0 0 0 2px var(--card),0 0 0 5px color-mix(in srgb,var(--crit) 30%,transparent)}}
-@media (prefers-reduced-motion:reduce){body[data-sync=err] .capsule [data-act=menu]::after{animation:none}}
+@media (prefers-reduced-motion:reduce){body[data-slight=err] .capsule [data-act=menu]::after{animation:none}}
 .syrow{display:flex;gap:10px;align-items:flex-start;margin:0 0 6px;font-size:14px;line-height:1.4}.syrow i{flex:none;width:10px;height:10px;border-radius:50%;margin-top:5px;background:var(--mute)}.syrow[data-s=ok] i{background:var(--ok)}.syrow[data-s=idle] i{background:var(--warn)}.syrow[data-s=err] i{background:var(--crit)}
 .sdot{width:9px;height:9px;border-radius:50%;background:var(--mute);display:inline-block}
 .sdot[data-s=ok]{background:var(--ok)}.sdot[data-s=err]{background:var(--crit)}.sdot[data-s=idle]{background:var(--warn)}
@@ -678,7 +678,7 @@ function inGrace(){return Date.now()-APPSTART<20000}
 function computeSync(){var s='ok';
  try{if(!CFG.url)s='off';else if(INFL>0)s='idle';else if(syncMsg()||Object.keys(PEND).some(function(k){return PEND[k]===true}))s=inGrace()?'idle':'err'}catch(e){s='err'}
  syncState=s;
- if(document.body)document.body.dataset.sync=s;
+ if(document.body)document.body.dataset.slight=s;
  var d=document.getElementById('sdot');if(d){d.dataset.s=s;d.title={ok:'Synced',err:'Not synced',idle:'Syncing',off:'Only on this device'}[s]}
  if(s==='err')WASERR=true;
  else if(s==='ok'&&WASERR){WASERR=false;if(typeof FR!=='undefined'&&FR)toast('Synced')}

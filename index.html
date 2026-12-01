@@ -798,7 +798,7 @@ function pullTg(){getTab('tglog').then(function(j){if(j.error||!j.rows)return;TG
 function tgSub(){var l=TGL[TGL.length-1];if(!l)return 'Not set up yet';if(l.status==='failed')return 'Last send failed, tap to see why';return 'Last: '+l.kind+' '+(l.status==='quiet'?'skipped, on track':'sent')+', '+String(l.time).slice(5).replace(' ',' at ')}
 function tgSheet(){var l=TGL[TGL.length-1],fail=l&&l.status==='failed';
  sheet('<h3>Telegram reminders</h3>'+(l?'<p class="meta" style="margin:0">'+(fail?'The last '+esc(l.kind)+' message did not go out ('+esc(l.time)+'). '+esc(l.note||'No reason given.')+' Open Apps Script and run telegramSetup again.':'Working. Last: '+esc(l.kind)+' '+(l.status==='quiet'?'skipped because you were on track':'sent')+' at '+esc(String(l.time).slice(11))+'.')+'</p>':'')+'<p class="meta" style="margin:0">Morning plan around 06:45. Midday check around 13:00, only if you are behind. Evening wrap around 20:30, only if something is left.</p>'+(l?'':'<p class="meta" style="margin:0">To turn it on: make a bot with @BotFather in Telegram, tap Start in your new bot, then add telegram.gs from the HQ repo to your Apps Script, paste the bot token on line 6 and run telegramSetup.</p>')+'<button class="btn alt" data-close="1">Close</button>')}
-function pullTasks(){if(!CFG.url)return;pullTg();pullPeople();pullTop3();pullX();pullEvents();pullHabits();pullContent();pullBooks();pullTrips();pullTeam();pullGen();pullJournal();fetch(CFG.url+'?token='+encodeURIComponent(CFG.token)+'&name=tasks').then(function(r){return r.json()}).then(function(j){if(j.error){setSync('err');return}tasks=j.rows.filter(function(r){return r.t}).map(normTask);try{localStorage.setItem('hq-tasks2',JSON.stringify(tasks))}catch(e){}setSync('ok');if(j.rows.some(function(r){return !r.id||r.date}))pushTasks();if(!document.querySelector('.sheet-bg'))renderBg()}).catch(function(){setSync('err')})}
+function pullTasks(){if(!CFG.url)return;pullTg();pullPeople();pullTop3();pullX();pullEvents();pullHabits();pullContent();pullPipeline();pullBooks();pullTrips();pullTeam();pullGen();pullJournal();fetch(CFG.url+'?token='+encodeURIComponent(CFG.token)+'&name=tasks').then(function(r){return r.json()}).then(function(j){if(j.error){setSync('err');return}tasks=j.rows.filter(function(r){return r.t}).map(normTask);try{localStorage.setItem('hq-tasks2',JSON.stringify(tasks))}catch(e){}setSync('ok');if(j.rows.some(function(r){return !r.id||r.date}))pushTasks();if(!document.querySelector('.sheet-bg'))renderBg()}).catch(function(){setSync('err')})}
 var EV=[];try{EV=JSON.parse(localStorage.getItem('hq-events')||'[]')}catch(e){}
 function pullEvents(){if(!CFG.url)return;fetch(CFG.url+'?token='+encodeURIComponent(CFG.token)+'&name=events&from='+isoOf(TD-14)+'&to='+isoOf(TD+60)).then(function(r){return r.json()}).then(function(j){if(j.error||!j.rows)return;EV=j.rows;try{localStorage.setItem('hq-events',JSON.stringify(EV))}catch(e){}if(!document.querySelector('.sheet-bg'))renderBg()}).catch(function(){});getTab('teamhist').then(function(j){if(j.error||!j.rows)return;THIST=j.rows.filter(function(r){return r.date&&r.name});try{localStorage.setItem('hq-thist',JSON.stringify(THIST))}catch(e){}if(!document.querySelector('.sheet-bg'))renderBg()}).catch(function(){})}
 function hm(s){return s.slice(11,13)+'.'+s.slice(14,16)}
@@ -1389,6 +1389,59 @@ if(CFG.url){CT=[];try{CT=JSON.parse(localStorage.getItem('hq-content')||'[]')}ca
 function saveCt(){PEND.content=true;try{localStorage.setItem('hq-content',JSON.stringify(CT))}catch(e){}if(!CFG.url)return;setSync('idle');postTab('content',CT).then(function(j){setSync(j.ok?'ok':'err')}).catch(function(){setSync('err')})}
 function pullContent(){if(!CFG.url)return;getTab('content').then(function(j){if(j.error)return;CT=j.rows.filter(function(r){return r.t}).map(normCt);try{localStorage.setItem('hq-content',JSON.stringify(CT))}catch(e){}if(!document.querySelector('.sheet-bg')&&tab==='content')renderBg()}).catch(function(){})}
 function ctById(id){return CT.filter(function(c){return c.id===id})[0]}
+
+/* ---------- Notion Pipeline ----------
+   Notion is the master (one way into HQ, copied by notion-sync.gs every minute into the tabs pipeline and pipelinestatus).
+   Only Status goes back: HQ writes the tab pipelinecmd and the script sends it to Notion. Nothing from Notion is stored in this repo. */
+var PLST=['Script Ready','Recorded','Editing','Scheduled','Posted'];
+var PL=[],PLSTAT=null,PLCMD=[],PLCMDDIRTY=false,plSeg='',plSegUser=false,plSel='';
+try{PL=JSON.parse(localStorage.getItem('hq-pipeline')||'[]');PLSTAT=JSON.parse(localStorage.getItem('hq-plstat')||'null');PLCMD=JSON.parse(localStorage.getItem('hq-plcmd')||'[]')}catch(e){}
+function plSave(){try{localStorage.setItem('hq-pipeline',JSON.stringify(PL));localStorage.setItem('hq-plstat',JSON.stringify(PLSTAT));localStorage.setItem('hq-plcmd',JSON.stringify(PLCMD))}catch(e){}}
+function plById(id){return PL.filter(function(c){return c.id===id})[0]}
+function plCmdRows(){return [{id:'-',st:'',at:''}].concat(PLCMD.map(function(c){return {id:c.id,st:c.st,at:String(c.at)}}))}
+function plPushCmd(){if(!CFG.url)return;PLCMDDIRTY=true;setSync('idle');postTab('pipelinecmd',plCmdRows()).then(function(j){if(j&&j.ok)PLCMDDIRTY=false;setSync()}).catch(function(){setSync()})}
+function plSetStatus(id,st){var c=plById(id);if(!c||c.st===st||PLST.indexOf(st)<0)return false;
+ c.st=st;PLCMD=PLCMD.filter(function(x){return x.id!==id});PLCMD.push({id:id,st:st,at:Date.now()});plSave();plPushCmd();return true}
+/* rows from the Sheet in, pending commands applied: a command ends when the Sheet shows its status, or after 3 minutes (the Sheet wins then) */
+function plMerge(rows,now){var keep=[],by={};rows.forEach(function(r){by[r.id]=r});
+ PLCMD.forEach(function(c){var r=by[c.id];if(!r||r.st===c.st)return;if(now-Number(c.at)<180000){r.st=c.st;keep.push(c)}});
+ var changed=keep.length!==PLCMD.length;PLCMD=keep;return changed}
+function pullPipeline(){if(!CFG.url)return;
+ Promise.all([getTab('pipeline'),getTab('pipelinestatus')]).then(function(a){var j=a[0],s=a[1],ch=false;
+  if(!j.error&&j.rows){var rows=j.rows.filter(function(r){return r.id&&r.t});ch=plMerge(rows,Date.now());PL=rows}
+  if(!s.error&&s.rows&&s.rows[0])PLSTAT=s.rows[0];
+  plSave();if(ch||PLCMDDIRTY)plPushCmd();
+  if(!document.querySelector('.sheet-bg')&&tab==='content')renderBg()}).catch(function(){})}
+function plDate(p){var n=dn(p);if(n==null)return '';var x=new Date(n*864e5);return ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][x.getUTCDay()]+' '+x.getUTCDate()+' '+MONID[x.getUTCMonth()]}
+function plList(st){return PL.filter(function(c){return c.st===st}).sort(function(a,b){var x=a.pub||'9999',y=b.pub||'9999';return x<y?-1:x>y?1:String(a.t).localeCompare(String(b.t))})}
+function plStatLine(){if(!CFG.url)return '';
+ var s=PLSTAT,st='font-size:12.5px;margin:6px 0 0;';
+ if(!s)return '<p class="meta" style="'+st+'color:var(--mute)">Notion not connected yet</p>';
+ if(s.ok!=='1')return '<p class="meta" style="'+st+'color:var(--crit)">Notion sync failed: '+esc(s.message||'no reason given')+'</p>';
+ var t=String(s.at||''),d=new Date(t.replace(' ','T')+':00+07:00');
+ if(!isNaN(d)&&Date.now()-d.getTime()>15*60000)return '<p class="meta" style="'+st+'color:var(--crit)">Notion sync stopped at '+esc(t.slice(11))+'. Run setupNotionSync in Apps Script again.</p>';
+ return '<p class="meta" style="'+st+'color:var(--mute)">Notion synced '+esc(t.slice(11))+'</p>'}
+function plCard(c,wideCard){
+ return '<button class="cc'+(wideCard&&plSel===c.id?' sel':'')+'" data-plcard="'+esc(c.id)+'">'+(c.fmt?'<span class="tg '+(TGC[c.fmt]||'')+'">'+esc(c.fmt)+'</span>':'')+(wideCard&&c.pillar?'<span class="tg">'+esc(c.pillar)+'</span>':'')+'<b style="margin-top:7px">'+esc(c.t)+'</b>'+(c.pub?'<small>'+esc(plDate(c.pub))+'</small>':'')+(c.hook?'<small style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(c.hook)+'</small>':'')+'</button>'}
+function plBody(c){
+ var f=[['Hook',c.hook],['CTA',c.cta],['Pillar',c.pillar],['Week',c.week]].filter(function(x){return x[1]});
+ return (c.fmt?'<span class="tg '+(TGC[c.fmt]||'')+'">'+esc(c.fmt)+'</span>':'')+(c.pub?'<span class="tg">'+esc(plDate(c.pub))+'</span>':'')
+  +f.map(function(x){return '<div class="lbl" style="margin-top:12px">'+x[0]+'</div><p style="margin:4px 0 0;color:var(--ink);font-size:14px;line-height:1.45">'+esc(x[1])+'</p>'}).join('')
+  +'<div class="lbl" style="margin-top:14px">Status</div><div class="chips" style="flex-wrap:wrap;margin-top:6px">'+PLST.map(function(s){return '<button class="chip" style="height:32px;padding:0 11px;font-size:12px" data-plset="'+s+'" data-plid="'+esc(c.id)+'" aria-pressed="'+(c.st===s)+'">'+s+'</button>'}).join('')+'</div>'}
+function plLink(c){return c.url?'<a class="btn alt" href="'+esc(c.url)+'" target="_blank" rel="noopener" style="display:flex;align-items:center;justify-content:center;text-decoration:none">Open in Notion</a>':''}
+function plDetail(){var c=plById(plSel);if(!c)return '';return '<div class="card" style="margin-top:0"><h2 style="margin:0 0 8px;font-size:19px">'+esc(c.t)+'</h2>'+plBody(c)+plLink(c)+'</div>'}
+function plPhone(){
+ var cnt={};PLST.forEach(function(s){cnt[s]=PL.filter(function(c){return c.st===s}).length});
+ if(!plSegUser){plSeg=PLST[0];for(var i=0;i<4;i++){if(cnt[PLST[i]]){plSeg=PLST[i];break}}}
+ var L=plList(plSeg);
+ return '<div class="seg">'+PLST.map(function(s){return '<button class="chip" data-plseg="'+s+'" aria-pressed="'+(plSeg===s)+'">'+s+' <em>'+cnt[s]+'</em></button>'}).join('')+'</div>'
+  +'<div style="margin-top:12px">'+(L.length?L.map(function(c){return plCard(c,false)}).join(''):'<p class="meta" style="margin:8px 0 0">'+(PL.length?'Nothing in '+esc(plSeg)+'.':'No cards from Notion yet.')+'</p>')+'</div>'}
+document.addEventListener('click',function(e){var el=e.target.closest('[data-plseg],[data-plcard],[data-plset]');if(!el)return;var d=el.dataset;
+ if(d.plseg){plSeg=d.plseg;plSegUser=true;render(true);return}
+ if(d.plcard){var c=plById(d.plcard);if(!c)return;
+  if(wide()){plSel=c.id;render(true);return}
+  sheet('<h3>'+esc(c.t)+'</h3>'+plBody(c)+plLink(c));return}
+ if(d.plset){var sb=el.closest('.sheet-bg'),ok=plSetStatus(d.plid,d.plset);if(sb)sb.remove();if(ok){plSeg=d.plset;plSegUser=true;haptic();toast('Moved to '+d.plset)}render(true)}});
 
 /* ---------- Today ---------- */
 var PARTS=[['morning','Morning','sun'],['afternoon','Noon','noon'],['evening','Evening','moon']];
@@ -2308,18 +2361,19 @@ function ctDetail(){
  if(c.due)h+='<div class="card"><h2>Deadline</h2><p>'+esc(c.due)+'</p></div>';
  return h}
 function ctBoard(){
+ if(CFG.url)return '<div class="board">'+(CT.length?'<div class="col"><h3><span>Local ideas</span><span>'+CT.length+'</span></h3>'+CT.map(ccard).join('')+'</div>':'')+PLST.map(function(s){var L=plList(s);return '<div class="col"><h3><span>'+s+'</span><span>'+L.length+'</span></h3>'+L.map(function(c){return plCard(c,true)}).join('')+'</div>'}).join('')+'</div>';
  var h='<div class="board">'+CSTS.map(function(s){var L=CT.filter(function(c){return c.st===s});return '<div class="col"><h3><span>'+s+'</span><span>'+L.length+'</span></h3>'+L.map(ccard).join('')+'</div>'}).join('')+'</div>';
  return h}
 function ctSchedule(){
  var mon=TD-((new Date(TD*864e5).getUTCDay()+6)%7),DW=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'],days=DW.map(function(w,i){var x=new Date((mon+i)*864e5);return w+' '+x.getUTCDate()+' '+MONID[x.getUTCMonth()]});
- return '<div class="sch">'+days.map(function(d,i){var L=CT.filter(function(c){return c.pub===i});
-  return '<div class="sd"><h3>'+d+'</h3>'+L.map(function(c){return '<button class="cc" data-ct="'+c.id+'"><span class="tg '+TGC[c.type]+'">'+esc(c.type)+'</span><b style="margin-top:6px">'+esc(c.t)+'</b><small>'+c.at+'</small></button>'}).join('')+'</div>'}).join('')+'</div>'}
+ return '<div class="sch">'+days.map(function(d,i){var L=CT.filter(function(c){return c.pub===i}),P=PL.filter(function(c){return dn(c.pub)===mon+i});
+  return '<div class="sd"><h3>'+d+'</h3>'+P.map(function(c){return '<button class="cc'+(plSel===c.id?' sel':'')+'" data-plcard="'+esc(c.id)+'"><span class="tg '+(TGC[c.fmt]||'')+'">'+esc(c.fmt||'')+'</span><b style="margin-top:6px">'+esc(c.t)+'</b><small>'+esc(c.st)+'</small></button>'}).join('')+L.map(function(c){return '<button class="cc" data-ct="'+c.id+'"><span class="tg '+TGC[c.type]+'">'+esc(c.type)+'</span><b style="margin-top:6px">'+esc(c.t)+'</b><small>'+c.at+'</small></button>'}).join('')+'</div>'}).join('')+'</div>'}
 function content(){
- var top='<div class="top"><div class="stats"><span style="color:var(--mute)">One video, all its spin-offs</span></div><div class="capsule"><button data-act="menu" aria-label="Menu">'+ic('dots',20)+'</button><button data-add="today" aria-label="Add">'+ic('plus',22)+'</button></div></div><div class="hrow"><h1>Content</h1></div>'+(CFG.url?'':'<span class="sample">Sample data</span>');
- if(CFG.url&&!wide()){var ideas=CT.filter(function(c){return c.st==='Idea'});return top+'<div class="gp"><span class="gpb nod">'+ic('spark',16)+'Capture ideas</span></div><div class="card" style="margin-top:0"><div class="search" style="position:static;padding:0"><label><input id="idea" type="text" placeholder="New idea, keep it short"><button data-idea="1" aria-label="Save idea" style="color:var(--ink);width:44px;height:44px;display:grid;place-items:center;margin:-12px -12px -12px 0">'+ic('plus',20)+'</button></label></div>'+(ideas.length?ideas.map(function(c){return '<div class="tline"><b>'+esc(c.t)+'</b></div>'}).join(''):'<p class="meta" style="margin:10px 0 0">Still empty. Write your first idea above.</p>')+'</div>'}
+ var top='<div class="top"><div class="stats"><span style="color:var(--mute)">One video, all its spin-offs</span></div><div class="capsule"><button data-act="menu" aria-label="Menu">'+ic('dots',20)+'</button><button data-add="today" aria-label="Add">'+ic('plus',22)+'</button></div></div><div class="hrow"><h1>Content</h1></div>'+(CFG.url?plStatLine():'<span class="sample">Sample data</span>');
+ if(CFG.url&&!wide()){var ideas=CT.filter(function(c){return c.st==='Idea'});return top+plPhone()+'<div class="gp"><span class="gpb nod">'+ic('spark',16)+'Capture ideas</span></div><div class="card" style="margin-top:0"><div class="search" style="position:static;padding:0"><label><input id="idea" type="text" placeholder="New idea, keep it short"><button data-idea="1" aria-label="Save idea" style="color:var(--ink);width:44px;height:44px;display:grid;place-items:center;margin:-12px -12px -12px 0">'+ic('plus',20)+'</button></label></div>'+(ideas.length?ideas.map(function(c){return '<div class="tline"><b>'+esc(c.t)+'</b></div>'}).join(''):'<p class="meta" style="margin:10px 0 0">Still empty. Write your first idea above.</p>')+'</div>'}
  if(wide()){
   var view='<div class="seg" style="margin-top:12px">'+['Board','Schedule'].map(function(v){return '<button class="chip" data-cv="'+v+'" aria-pressed="'+(ctView===v)+'">'+v+'</button>'}).join('')+'</div>';
-  return top+view+'<div class="cwide"><div style="min-width:0">'+(ctView==='Board'?ctBoard():ctSchedule())+'</div><div class="cdet">'+ctDetail()+'</div></div>'}
+  return top+view+'<div class="cwide"><div style="min-width:0">'+(ctView==='Board'?ctBoard():ctSchedule())+'</div><div class="cdet">'+(CFG.url&&plById(plSel)?plDetail():ctDetail())+'</div></div>'}
  var need=[['Record the nasi padang script','Today, 15.00','video','lav'],['Send brief to editor','Due Wednesday','chat','peach'],['Approve the breakfast Reels','Scheduled Monday 07:00','film','mint']];
  var h=top+'<div class="gp"><span class="gpb eve">'+ic('clock',16)+'Needs you ('+need.length+')</span></div><div class="list">'+need.map(function(n){return '<div class="task"><div class="ic '+n[3]+'">'+ic(n[2]==='film'?'video':n[2],17)+'</div><button class="tb" data-act="item"><b>'+n[0]+'</b><small>'+n[1]+'</small></button></div>'}).join('')+'</div>';
  h+='<div class="gp"><span class="gpb nod">'+ic('spark',16)+'Capture ideas</span></div><div class="card" style="margin-top:0"><div class="search" style="position:static;padding:0"><label><input id="idea" type="text" placeholder="New idea, keep it short"><button data-idea="1" aria-label="Save idea" style="color:var(--ink);width:44px;height:44px;display:grid;place-items:center;margin:-12px -12px -12px 0">'+ic('plus',20)+'</button></label></div><div class="tline"><b>Sugar in bottled drinks</b><small>Pillar Habits</small></div><div class="tline"><b>Why you get hungry at 4 pm</b><small>Pillar Habits</small></div></div>';
@@ -4321,7 +4375,7 @@ document.addEventListener('click',function(e){
   var sx=sb.querySelector('#sx');if(sx)sx.onclick=function(){CFG={url:'',token:''};try{localStorage.removeItem('hq-sync');localStorage.removeItem('hq-tasks2')}catch(e){}sb.remove();location.reload()};return}
  if(d.mode){setMode(d.mode);return}
  if(d.themeSet){setTheme(d.themeSet);return}
- if(d.tab){tab=d.tab;render();return}
+ if(d.tab){tab=d.tab;if(tab==='content')pullPipeline();render();return}
  if(d.hx){hxAct(d.hx);return}
  if(d.trips){tab='trips';pullTrips();render();return}
  if(d.tback){moreView='';render();return}
@@ -4453,11 +4507,11 @@ document.addEventListener('click',function(e){
  if(d.rop){RH.open=RH.open===d.rop?'':d.rop;render(true);return}
  if(d.copy){var rt=reportText();if(rt.indexOf('No data yet')===0){toast('No team volume yet, report not copied');return}copy(rt,'Copied. Open WhatsApp and paste.');return}
  if(d.wa){var wq=String(d.wa).toLowerCase(),wp=people.filter(function(x){return String(x.n||'').toLowerCase().indexOf(wq)>=0&&x.phone&&x.phone.length>=9})[0];if(wp){var wl=document.createElement('a');wl.href='https://wa.me/'+wp.phone+'?text='+encodeURIComponent(greetFor(wp));wl.target='_blank';wl.rel='noopener';document.body.appendChild(wl);wl.click();wl.remove()}else toast('WhatsApp number for '+d.wa+' is not in the People tab');return}
- if(d.ct){ctSel=+d.ct;render(true);return}
+ if(d.ct){ctSel=+d.ct;plSel='';render(true);return}
  if(d.cmove){var c=ctById(ctSel);c.st=d.cmove;saveCt();haptic();render(true);toast('Moved to '+d.cmove);return}
  if(d.cv){ctView=d.cv;render();return}
  if(d.idea){var v=$('#idea').value.trim();if(!v){toast('Write the idea first');return}if(CFG.url){CT.push({id:Date.now(),t:v,type:'Reel',pillar:'',st:'Idea'});saveCt();render(true);toast('Idea saved')}else{toast('Not connected to the Sheet, idea not saved');return}haptic();if($('#idea'))$('#idea').value='';return}
- if(d.gotab){tab=d.gotab;render();return}
+ if(d.gotab){tab=d.gotab;if(tab==='content')pullPipeline();render();return}
  if(d.act==='rcn'){tab='work';collapsed.rcn=false;render();setTimeout(function(){var l=document.querySelector('[data-fold="rcn"]');l&&l.scrollIntoView({behavior:'smooth',block:'start'})},150);return}
  if(d.act==='m1'||d.act==='m2'){var q=d.act==='m1'?'.gpb.late':'.nodate';var go=function(){var l=document.querySelector(q);l&&l.scrollIntoView({behavior:'smooth',block:'center'})};if(tab!=='today'){tab='today';render();setTimeout(go,150)}else go();return}
   if(d.act==='m3'){toast('Tomorrow has '+tasks.filter(function(x){return x.day===TD+1}).length+' items');return}

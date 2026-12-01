@@ -673,8 +673,8 @@ var SBSEEN='',SBT=null;
 /* one answer for the sync light: off (no Sheet), idle (amber, a request is running), err (red, an error or unsent changes), ok (green) */
 var INFL=0,LASTOK=0,WASERR=false;
 /* startup grace: for the first 20 s an error stays amber and silent (slow connection), it is retried at 6 s and 14 s, and only a real failure shows red and the banner after that */
-var APPSTART=Date.now();
-function inGrace(){return Date.now()-APPSTART<20000}
+var GRACEAT=Date.now();
+function inGrace(){return Date.now()-GRACEAT<20000}
 function computeSync(){var s='ok';
  try{if(!CFG.url)s='off';else if(INFL>0)s='idle';else if(syncMsg()||Object.keys(PEND).some(function(k){return PEND[k]===true}))s=inGrace()?'idle':'err'}catch(e){s='err'}
  syncState=s;
@@ -702,7 +702,22 @@ function syncBanner(){var m=syncMsg(),b=document.getElementById('syncbar');syncM
  clearTimeout(SBT);SBT=setTimeout(function(){var x=document.getElementById('syncbar');if(x)x.remove()},5000)}
 window.addEventListener('online',function(){if(CFG.url)pullTasks()});
 [6000,14000].forEach(function(ms){setTimeout(function(){if(CFG.url&&INFL===0&&inGrace()&&(syncMsg()||Object.keys(PEND).some(function(k){return PEND[k]===true})))pullTasks()},ms)});
-setTimeout(function(){syncBanner();computeSync()},Math.max(0,APPSTART+20000-Date.now())+100);
+setTimeout(function(){syncBanner();computeSync()},Math.max(0,GRACEAT+20000-Date.now())+100);
+/* coming back from another app: iOS resumes the page before the network is ready, so the grace window starts again (only if the page was hidden for more than 3 s) */
+var HIDAT=0,RESUMET=[];
+function pendingSync(){return !!(syncMsg()||Object.keys(PEND).some(function(k){return PEND[k]===true}))}
+function appResumed(){
+ RESUMET.forEach(clearTimeout);RESUMET=[];
+ GRACEAT=Date.now();
+ var b=document.getElementById('syncbar');if(b)b.remove();clearTimeout(SBT);SBSEEN='';
+ computeSync();
+ if(CFG.url)pullTasks();
+ [6000,14000].forEach(function(ms){RESUMET.push(setTimeout(function(){if(CFG.url&&INFL===0&&inGrace()&&pendingSync())pullTasks()},ms))});
+ RESUMET.push(setTimeout(function(){syncBanner();computeSync()},20100))}
+document.addEventListener('visibilitychange',function(){
+ if(document.visibilityState==='hidden'){HIDAT=Date.now();return}
+ if(document.visibilityState==='visible'&&HIDAT&&Date.now()-HIDAT>3000){HIDAT=0;appResumed()}});
+window.addEventListener('pageshow',function(e){if(e.persisted&&HIDAT&&Date.now()-HIDAT>3000){HIDAT=0;appResumed()}});
 function syncReason(j){if(!j||!j.error)return '';if(j.error==='token')return 'Secret code does not match, data is not synced.';if(j.error==='empty-refused')return 'The Sheet refused an empty save, your data in the Sheet is safe.';if(j.error==='bad-request')return 'Apps Script refused the data. Update the Apps Script from the HQ repo.';if(j.error==='not-loaded')return 'Data has not loaded from the Sheet, so saving is on hold.';return 'Sheet error'+(j.message?(': '+String(j.message).slice(0,60)):'')+'.'}
 var FLUSH={tasks:function(){pushTasks()},people:function(){savePeople()},habitlog:function(){saveHlog()},content:function(){saveCt()},top3:function(){saveTop3()},tripticks:function(){postTab('tripticks',TK.map(function(x){return {id:x}})).then(function(j){setSync(j.ok?'ok':'err')}).catch(function(){setSync('err')})}};
 var _fetch=window.fetch.bind(window);

@@ -671,8 +671,11 @@ var HASCACHE={};Object.keys(GUARDKEY).forEach(function(n){try{HASCACHE[n]=localS
 var SBSEEN='',SBT=null;
 /* one answer for the sync light: off (no Sheet), idle (amber, a request is running), err (red, an error or unsent changes), ok (green) */
 var INFL=0,LASTOK=0,WASERR=false;
+/* startup grace: for the first 20 s an error stays amber and silent (slow connection), it is retried at 6 s and 14 s, and only a real failure shows red and the banner after that */
+var APPSTART=Date.now();
+function inGrace(){return Date.now()-APPSTART<20000}
 function computeSync(){var s='ok';
- try{if(!CFG.url)s='off';else if(INFL>0)s='idle';else if(syncMsg()||Object.keys(PEND).some(function(k){return PEND[k]===true}))s='err'}catch(e){s='err'}
+ try{if(!CFG.url)s='off';else if(INFL>0)s='idle';else if(syncMsg()||Object.keys(PEND).some(function(k){return PEND[k]===true}))s=inGrace()?'idle':'err'}catch(e){s='err'}
  syncState=s;
  if(document.body)document.body.dataset.sync=s;
  var d=document.getElementById('sdot');if(d){d.dataset.s=s;d.title={ok:'Synced',err:'Not synced',idle:'Syncing',off:'Only on this device'}[s]}
@@ -690,12 +693,15 @@ function syncMsg(){var m='';Object.keys(SERR).forEach(function(k){if(!m&&SERR[k]
 function syncMark(){var m=syncMsg(),o=document.getElementById('lboff');if(o)o.textContent=m?(/^Offline/.test(m)?'Offline':'Not synced'):''}
 function syncBanner(){var m=syncMsg(),b=document.getElementById('syncbar');syncMark();computeSync();
  if(!m){if(b)b.remove();SBSEEN='';return}
+ if(inGrace())return;
  if(m===SBSEEN)return;
  SBSEEN=m;
  if(!b){b=document.createElement('button');b.id='syncbar';b.type='button';b.setAttribute('style','position:absolute;left:12px;right:12px;top:calc(env(safe-area-inset-top,0px) + 8px);z-index:45;padding:10px 14px;border:0;border-radius:14px;background:var(--btn);color:var(--btn-ink);font:600 13px/1.35 inherit;text-align:center');b.onclick=function(){clearTimeout(SBT);b.remove();pullTasks()};(typeof FR!=='undefined'&&FR?FR:document.body).appendChild(b)}
  b.textContent=m+' Tap to try again.';
  clearTimeout(SBT);SBT=setTimeout(function(){var x=document.getElementById('syncbar');if(x)x.remove()},5000)}
 window.addEventListener('online',function(){if(CFG.url)pullTasks()});
+[6000,14000].forEach(function(ms){setTimeout(function(){if(CFG.url&&INFL===0&&inGrace()&&(syncMsg()||Object.keys(PEND).some(function(k){return PEND[k]===true})))pullTasks()},ms)});
+setTimeout(function(){syncBanner();computeSync()},Math.max(0,APPSTART+20000-Date.now())+100);
 function syncReason(j){if(!j||!j.error)return '';if(j.error==='token')return 'Secret code does not match, data is not synced.';if(j.error==='empty-refused')return 'The Sheet refused an empty save, your data in the Sheet is safe.';if(j.error==='bad-request')return 'Apps Script refused the data. Update the Apps Script from the HQ repo.';if(j.error==='not-loaded')return 'Data has not loaded from the Sheet, so saving is on hold.';return 'Sheet error'+(j.message?(': '+String(j.message).slice(0,60)):'')+'.'}
 var FLUSH={tasks:function(){pushTasks()},people:function(){savePeople()},habitlog:function(){saveHlog()},content:function(){saveCt()},top3:function(){saveTop3()},tripticks:function(){postTab('tripticks',TK.map(function(x){return {id:x}})).then(function(j){setSync(j.ok?'ok':'err')}).catch(function(){setSync('err')})}};
 var _fetch=window.fetch.bind(window);

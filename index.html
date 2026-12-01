@@ -296,6 +296,14 @@ pre{margin:10px 0 0;font:12px/1.55 ui-monospace,Menlo,monospace;white-space:pre-
 .tiles2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px}
 .wide .tiles2{grid-template-columns:repeat(3,1fr)}
 .tile2{border-radius:18px;background:var(--card);border:0;padding:14px;text-align:left;min-height:104px;display:flex;flex-direction:column;justify-content:space-between;gap:12px}
+.capsule [data-act=menu]{position:relative}
+.capsule [data-act=menu]::after{content:"";position:absolute;top:6px;right:8px;width:10px;height:10px;border-radius:50%;background:var(--mute);box-shadow:0 0 0 2px var(--card);pointer-events:none}
+body[data-sync=ok] .capsule [data-act=menu]::after{background:var(--ok)}
+body[data-sync=idle] .capsule [data-act=menu]::after{background:var(--warn)}
+body[data-sync=err] .capsule [data-act=menu]::after{background:var(--crit);animation:syncpulse 2.4s ease-in-out infinite}
+@keyframes syncpulse{0%,100%{box-shadow:0 0 0 2px var(--card),0 0 0 2px transparent}50%{box-shadow:0 0 0 2px var(--card),0 0 0 5px color-mix(in srgb,var(--crit) 30%,transparent)}}
+@media (prefers-reduced-motion:reduce){body[data-sync=err] .capsule [data-act=menu]::after{animation:none}}
+.syrow{display:flex;gap:10px;align-items:flex-start;margin:0 0 6px;font-size:14px;line-height:1.4}.syrow i{flex:none;width:10px;height:10px;border-radius:50%;margin-top:5px;background:var(--mute)}.syrow[data-s=ok] i{background:var(--ok)}.syrow[data-s=idle] i{background:var(--warn)}.syrow[data-s=err] i{background:var(--crit)}
 .sdot{width:9px;height:9px;border-radius:50%;background:var(--mute);display:inline-block}
 .sdot[data-s=ok]{background:var(--ok)}.sdot[data-s=err]{background:var(--crit)}.sdot[data-s=idle]{background:var(--warn)}
 .tile2.soon{opacity:.45;filter:grayscale(1);cursor:default}.tile2 b{font-weight:600;font-size:14.5px;display:block}.tile2 small{color:var(--mute);font-size:12px}
@@ -660,9 +668,26 @@ var GUARDKEY={tasks:'hq-tasks2',people:'hq-people',habitlog:'hq-hlog',content:'h
 var HASCACHE={};Object.keys(GUARDKEY).forEach(function(n){try{HASCACHE[n]=localStorage.getItem(GUARDKEY[n])!==null}catch(e){HASCACHE[n]=false}});
 /* the sync message shows once (5 s, tap to retry), then steps aside; the small sync dot and the reader footer keep a quiet Offline mark */
 var SBSEEN='',SBT=null;
+/* one answer for the sync light: off (no Sheet), idle (amber, a request is running), err (red, an error or unsent changes), ok (green) */
+var INFL=0,LASTOK=0,WASERR=false;
+function computeSync(){var s='ok';
+ try{if(!CFG.url)s='off';else if(INFL>0)s='idle';else if(syncMsg()||Object.keys(PEND).some(function(k){return PEND[k]===true}))s='err'}catch(e){s='err'}
+ syncState=s;
+ if(document.body)document.body.dataset.sync=s;
+ var d=document.getElementById('sdot');if(d){d.dataset.s=s;d.title={ok:'Synced',err:'Not synced',idle:'Syncing',off:'Only on this device'}[s]}
+ if(s==='err')WASERR=true;
+ else if(s==='ok'&&WASERR){WASERR=false;if(typeof FR!=='undefined'&&FR)toast('Synced')}
+ else if(s==='off')WASERR=false;
+ return s}
+function syncInfo(){var s=computeSync(),m=syncMsg(),t;
+ if(s==='off')t='Not connected to a Sheet';
+ else if(s==='idle')t='Syncing...';
+ else if(s==='err')t='Not synced: '+(m||'some changes have not been sent yet.');
+ else{var d=LASTOK?new Date(LASTOK):null;t=d?'Synced, last at '+('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2):'Connected to your Sheet'}
+ return {s:s,t:t,code:/^Secret code does not match/.test(m)}}
 function syncMsg(){var m='';Object.keys(SERR).forEach(function(k){if(!m&&SERR[k])m=SERR[k]});return m}
 function syncMark(){var m=syncMsg(),o=document.getElementById('lboff');if(o)o.textContent=m?(/^Offline/.test(m)?'Offline':'Not synced'):''}
-function syncBanner(){var m=syncMsg(),b=document.getElementById('syncbar');syncMark();
+function syncBanner(){var m=syncMsg(),b=document.getElementById('syncbar');syncMark();computeSync();
  if(!m){if(b)b.remove();SBSEEN='';return}
  if(m===SBSEEN)return;
  SBSEEN=m;
@@ -740,18 +765,23 @@ window.fetch=function(u,init){var t=tabOf(u,init);if(!t)return _fetch(u,init);va
  if(t.k==='w'&&g&&!SYNCOK[n]){
   if(HASCACHE[n]){PEND[n]=true}else{SERR[n]='The '+n+' data has not loaded from the Sheet yet. Your last change was not sent, so the Sheet is not overwritten.';syncBanner()}
   return Promise.resolve(new Response(JSON.stringify({error:'not-loaded'}),{status:200}))}
- return (t.k==='w'&&mgCfg(n)?mgWrite(n,init):_fetch(u,init)).then(function(r){
+ INFL++;computeSync();
+ var fin=function(){INFL=Math.max(0,INFL-1);computeSync()},rq;
+ try{rq=(t.k==='w'&&mgCfg(n)?mgWrite(n,init):_fetch(u,init))}catch(e){fin();throw e}
+ var out=rq.then(function(r){
   return r.clone().json().then(function(j){
-   if(t.k==='w'){if(j&&j.ok){PEND[n]=false;SERR[n]=''}else{SERR[n]=syncReason(j);PEND[n]=(j&&j.error==='empty-refused')?false:true}syncBanner();return r}
+   if(t.k==='w'){if(j&&j.ok){PEND[n]=false;SERR[n]='';LASTOK=Date.now()}else{SERR[n]=syncReason(j);PEND[n]=(j&&j.error==='empty-refused')?false:true}syncBanner();return r}
    if(j&&j.error){SERR[n]=syncReason(j);syncBanner();return r}
-   SERR[n]='';syncBanner();
+   SERR[n]='';LASTOK=Date.now();syncBanner();
    if(Array.isArray(j.rows)&&mgCfg(n)&&!PEND[n]&&!DIRTY[n])mgSetBase(n,j.rows);
    if(g){SYNCOK[n]=true;if(PEND[n]&&FLUSH[n]){PEND[n]=false;setTimeout(FLUSH[n],0);return Promise.reject(new Error('local edits pending'))}}
    return r},function(){return r})
- },function(err){if(t.k==='w'&&g)PEND[n]=true;SERR[n]='Offline or the Sheet cannot be reached. Changes are saved on this device and sent when you are connected.';syncBanner();throw err})};
+ },function(err){if(t.k==='w'&&g)PEND[n]=true;SERR[n]='Offline or the Sheet cannot be reached. Changes are saved on this device and sent when you are connected.';syncBanner();throw err});
+ out.then(fin,fin);return out};
 if(CFG.url)tasks=[];
 try{var _t=JSON.parse(localStorage.getItem('hq-tasks2')||'null');if(_t&&(_t.length||CFG.url))tasks=_t}catch(e){}
-function setSync(s){syncState=s;var d=document.getElementById('sdot');if(d){d.dataset.s=s;d.title={ok:'Saved',err:'Not synced yet',idle:'Syncing',off:'Only on this device'}[s]}}
+function setSync(){computeSync()}
+computeSync();
 function normPart(p,dated){p=String(p||'').toLowerCase().trim();if(p==='morning'||p==='afternoon'||p==='evening')return p;return dated?'morning':undefined}
 var idSeq=0;function normTask(r){var dd=r.date?dn(r.date):null;if(dd==null&&typeof r.day==='string'&&/[-\s]/.test(r.day))dd=dn(r.day);return {id:Number(r.id)||(Date.now()+(idSeq++)),t:r.t,day:dd!=null?dd:(r.day===''||r.day==null||isNaN(Number(r.day)))?null:Number(r.day),part:normPart(r.part,dd!=null||(r.day!==''&&r.day!=null&&!isNaN(Number(r.day)))),dur:r.dur||undefined,at:r.at||undefined,ic:r.ic||'spark',c:r.c||'sand',ev:r.ev||undefined,go:r.go||undefined,done:r.done===true||/^(true|1|yes)$/i.test(String(r.done==null?'':r.done).trim())}}
 function pushTasks(){if(!CFG.url)return;setSync('idle');fetch(CFG.url,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({token:CFG.token,name:'tasks',rows:tasks})}).then(function(r){return r.json()}).then(function(j){setSync(j.ok?'ok':'err')}).catch(function(){setSync('err')})}
@@ -2287,7 +2317,7 @@ function content(){
  h+='<div class="gp"><span class="gpb nod">'+ic('spark',16)+'Capture ideas</span></div><div class="card" style="margin-top:0"><div class="search" style="position:static;padding:0"><label><input id="idea" type="text" placeholder="New idea, keep it short"><button data-idea="1" aria-label="Save idea" style="color:var(--ink);width:44px;height:44px;display:grid;place-items:center;margin:-12px -12px -12px 0">'+ic('plus',20)+'</button></label></div><div class="tline"><b>Sugar in bottled drinks</b><small>Pillar Habits</small></div><div class="tline"><b>Why you get hungry at 4 pm</b><small>Pillar Habits</small></div></div>';
  return h+'<div class="card"><h2>Full pipeline is on iPad and Mac</h2><p>The board, posting schedule and spin-off details need a wide screen. On iPhone you just capture ideas and clear what is waiting for you.</p></div>'}
 function more(){
- var t=[['Sync',CFG.url?'Connected to your Sheet':'Connect Google Sheet','link'],['Import contacts',RAW.length?RAW.length+' people from the old CRM':'Paste from the old CRM','users'],['Content','Ideas and posting schedule','video'],['Trips','Trip schedule and prep','plane','trips'],['Family Health','Growth, Omron scans, checkups','heart','health'],['Stock',stkSub(),'inbox','stock'],['Recordings',rcSub(),'headphones','recordings'],['Telegram reminders',tgSub(),'chat']];
+ var t=[['Sync',CFG.url?esc(syncInfo().t):'Connect Google Sheet','link'],['Import contacts',RAW.length?RAW.length+' people from the old CRM':'Paste from the old CRM','users'],['Content','Ideas and posting schedule','video'],['Trips','Trip schedule and prep','plane','trips'],['Family Health','Growth, Omron scans, checkups','heart','health'],['Stock',stkSub(),'inbox','stock'],['Recordings',rcSub(),'headphones','recordings'],['Telegram reminders',tgSub(),'chat']];
  return '<div class="top"><div class="stats"></div><div class="capsule"><button data-act="menu" aria-label="Menu">'+ic('dots',20)+'</button></div></div><div class="hrow"><h1>'+(wide()?'Settings &amp; sync':'More')+'</h1></div>'+(CFG.url?'':'<span class="sample">Sample data</span>')+'<div class="tiles2">'+t.filter(function(x){return !(wide()&&['content','trips','health','recordings','stock'].indexOf(x[3]||(x[0]==='Content'?'content':''))>-1)}).map(function(x,i){return '<button class="tile2" '+(x[0]==='Sync'?'data-sync="1"':x[0]==='Import contacts'?'data-impor="1"':x[0]==='Content'?'data-tab="content"':x[0]==='Telegram reminders'?'data-tgset="1"':x[3]?'data-tab="'+x[3]+'"':'data-act="item"')+'><span class="ic sky">'+ic(x[2],17)+'</span><span><b>'+x[0]+'</b><small>'+x[1]+'</small></span></button>'}).join('')+'</div>'}
 
 /* LB-CORE-START: EPUB reading without any outside library (zip + OPF + chapter prep) */
@@ -4423,7 +4453,7 @@ document.addEventListener('click',function(e){
  if(d.act==='rcn'){tab='work';collapsed.rcn=false;render();setTimeout(function(){var l=document.querySelector('[data-fold="rcn"]');l&&l.scrollIntoView({behavior:'smooth',block:'start'})},150);return}
  if(d.act==='m1'||d.act==='m2'){var q=d.act==='m1'?'.gpb.late':'.nodate';var go=function(){var l=document.querySelector(q);l&&l.scrollIntoView({behavior:'smooth',block:'center'})};if(tab!=='today'){tab='today';render();setTimeout(go,150)}else go();return}
   if(d.act==='m3'){toast('Tomorrow has '+tasks.filter(function(x){return x.day===TD+1}).length+' items');return}
- if(d.act==='menu'){var sm=sheet('<h3>Settings</h3><div class="lbl">Appearance</div><div class="chips"><button class="chip" data-theme-set="auto">Auto</button><button class="chip" data-theme-set="light">Light</button><button class="chip" data-theme-set="dark">Dark</button></div><div class="lbl">Sync</div><p class="meta" style="margin:0">'+(CFG.url?'Connected to your Sheet.':'Not connected.')+'</p><button class="btn alt" data-close="1" data-sync="1" style="margin-top:10px">'+(CFG.url?'Set up sync':'Connect Google Sheet')+'</button>');sm.querySelectorAll('[data-theme-set]').forEach(function(b){b.setAttribute('aria-pressed',b.dataset.themeSet===theme)});return}
+ if(d.act==='menu'){var si=syncInfo();var sm=sheet('<h3>Settings</h3><div class="syrow" data-s="'+si.s+'"><i></i><span>'+esc(si.t)+'</span></div>'+(si.s==='err'?'<button class="btn alt" id="syretry" style="margin-top:6px">Try again</button>':'')+(si.code?'<button class="btn alt" data-close="1" data-sync="1" style="margin-top:6px">Re-enter secret code</button>':'')+'<div class="lbl">Appearance</div><div class="chips"><button class="chip" data-theme-set="auto">Auto</button><button class="chip" data-theme-set="light">Light</button><button class="chip" data-theme-set="dark">Dark</button></div><div class="lbl">Sync</div><button class="btn alt" data-close="1" data-sync="1" style="margin-top:10px">'+(CFG.url?'Set up sync':'Connect Google Sheet')+'</button>');sm.querySelectorAll('[data-theme-set]').forEach(function(b){b.setAttribute('aria-pressed',b.dataset.themeSet===theme)});var sr=sm.querySelector('#syretry');if(sr)sr.onclick=function(){sm.remove();toast('Trying again...');pullTasks()};return}
 });
 if(window.ResizeObserver){new ResizeObserver(function(){fit()}).observe($('#stage'))}
 window.addEventListener('resize',fit);

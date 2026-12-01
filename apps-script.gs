@@ -83,6 +83,8 @@ function doPost(e) {
   let b;
   try { b = JSON.parse(e.postData.contents); } catch (err) { return json_({ error: 'bad-request' }); }
   if (b.token !== TOKEN) return json_({ error: 'token' });
+  // Library "Sync books" button: libSync_() lives in the file library-sync.gs
+  if (b.action === 'syncbooks') { try { return json_(libSync_()); } catch (err) { return json_({ error: 'server', message: String(err) }); } }
   if (b.action === 'event') {
     // Add a meeting: default 2 hours on your main calendar (AJ Jonathan).
     const st = new Date(b.date + 'T' + b.time + ':00+07:00');

@@ -2594,10 +2594,10 @@ function lbChips(){
  var c=[['All',LB.books.length],['Reading',rd],['On device',saved]].concat(lbShelves().map(function(s){return [s,LB.books.filter(function(b){return b.shelf===s}).length]}));
  return c.map(function(x){return '<button class="chip" data-lb-shelf="'+esc(x[0])+'" aria-pressed="'+(LB.shelf===x[0])+'">'+esc(x[0])+' <em>'+x[1]+'</em></button>'}).join('')}
 function libraryPage(){
- var top='<div class="top"><div class="stats"><span style="color:var(--mute)">'+(LB.books.length?LB.books.length+' books':'')+'</span></div><div class="capsule"><button data-act="menu" aria-label="Menu">'+ic('dots',20)+'</button></div></div><div class="hrow"><h1>Library</h1><span class="meta" style="align-self:end">Reader build 11</span></div>';
+ var top='<div class="top"><div class="stats"><span style="color:var(--mute)">'+(LB.books.length?LB.books.length+' books':'')+'</span></div><div class="capsule"><button data-lb-sync="1" aria-label="Sync books">'+ic('refresh',20)+'</button><button data-act="menu" aria-label="Menu">'+ic('dots',20)+'</button></div></div><div class="hrow"><h1>Library</h1><span class="meta" style="align-self:end">Reader build 11</span></div>';
  if(!LB.books.length){
   if(!CFG.url)return top+'<p class="note">Connect the Sheet first in Sync. The book list lives there.</p>';
-  return top+'<div class="missed"><b>No books yet</b><p class="meta" style="margin:6px 0 0">Tell Claude: "update my library". Claude reads your Drive eBooks folder and fills the books tab in the Sheet.</p></div>'}
+  return top+'<div class="missed"><b>No books yet</b><p class="meta" style="margin:6px 0 0">Tap the sync button at the top right. HQ reads your Drive eBooks folder and adds every book it finds.</p></div>'}
  return top+'<div class="search"><label>'+ic('search',18)+'<input id="lbq" type="search" placeholder="Search title or author" autocomplete="off" value="'+esc(LB.q)+'"></label></div><div class="chips" id="lbchips">'+lbChips()+'</div><div id="lblist">'+lbListHtml()+'</div>'}
 function lbDraw(){var l=document.getElementById('lblist'),c=document.getElementById('lbchips');if(l)l.innerHTML=lbListHtml();if(c)c.innerHTML=lbChips()}
 /* messages and plain reasons */
@@ -2607,12 +2607,38 @@ function lbWhy(e){
  if(m==='nosync')return 'HQ is not connected to your Google Sheet yet. Connect it first in Sync, because books come through it.';
  if(m==='token')return 'The secret code does not match, so Apps Script refused the download. Check it in Sync.';
  if(m==='old-script')return 'Your Apps Script does not have the book download yet. Paste the new apps-script.gs from the HQ repo and deploy a new version.';
+ if(m==='bad-request'||m.indexOf('libSync_')>=0)return 'Your Apps Script does not have Sync books yet. Add the library-sync file from the HQ repo, add the one line to doPost in apps-script.gs, then deploy a new version.';
  if(m==='not-in-folder')return 'That file is not in your eBooks folder, so Apps Script refused it.';
  if(m==='size')return 'The download came back incomplete. Check your connection and try again.';
  if(m.indexOf('server:')===0)return 'Apps Script could not read the file from Drive: '+m.slice(7,100);
  if(e&&e.name==='SyntaxError')return 'Apps Script sent back an answer HQ cannot read. It may need a new deployment.';
  if(e&&e.name==='TypeError')return 'Could not reach Apps Script. Check your internet connection and try again.';
  return m.slice(0,160)}
+/* Sync books: Apps Script scans the eBooks folder and adds new books to the Sheet tab "books", then HQ reads the list back */
+var LBSY=0;
+function lbSyncBtn(on){var b=document.querySelector('[data-lb-sync]');if(b){b.disabled=!on;b.style.opacity=on?'':'.45'}}
+function lbSync(){
+ if(LBSY)return;
+ if(!CFG.url){lbMsg('Sync books',lbWhy(new Error('nosync')));return}
+ LBSY=1;lbSyncBtn(0);toast('Looking for new books…');
+ var tot={added:0,dupes:0,missing:0,left:0},n=0;
+ function once(){return fetch(CFG.url,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({token:CFG.token,action:'syncbooks'})}).then(function(r){return r.json()}).then(function(j){
+  if(j.error)throw new Error(j.error==='server'?'server:'+(j.message||''):j.error);
+  tot.added+=(j.added||[]).length;tot.dupes+=j.dupes||0;tot.missing=j.missing||0;tot.left=j.left||0;n++;
+  /* more than 12 new books are read in several rounds */
+  if(tot.left>0&&n<8)return once()})}
+ once().then(function(){return getTab('books')}).then(function(j){
+  if(!j||j.error||!j.rows)throw new Error(j&&j.error?String(j.error):'The book list could not be read back from the Sheet.');
+  LB.books=j.rows.filter(function(r){return r.id&&r.title});lbSaveAll();
+  LBSY=0;lbSyncBtn(1);lbRefresh();
+  var m=tot.added?tot.added+(tot.added===1?' new book added':' new books added'):'Your library is up to date';
+  if(tot.dupes)m+=', '+tot.dupes+(tot.dupes===1?' duplicate':' duplicates')+' skipped';
+  if(tot.left>0)m+='. More are waiting, tap sync again';
+  toast(m);
+  if(tot.missing)setTimeout(function(){toast(tot.missing+(tot.missing===1?' book is':' books are')+' no longer in the folder. They stay in your library.')},2600)
+ }).catch(function(e){
+  LBSY=0;lbSyncBtn(1);
+  sheet('<h3>Sync books</h3><p class="meta" style="margin:0;font-size:13.5px;line-height:1.5;color:var(--ink)">'+esc(lbWhy(e))+'</p><button class="btn" data-lb-sync="1">Try again</button><button class="btn alt" data-close="1">Close</button>')})}
 /* download once, then keep on the device */
 function lbB64(s){var a=atob(s),u=new Uint8Array(a.length);for(var i=0;i<a.length;i++)u[i]=a.charCodeAt(i);return u}
 function lbFetch(b){
@@ -2638,7 +2664,7 @@ function lbLoad(b){
  return lbFetch(b).then(function(buf){return lbKeep(b,buf).then(function(){return buf})})}
 function lbOpen(id){
  var b=lbBook(id);if(!b)return;
- if(b.ext!=='epub'&&b.ext!=='pdf'){lbMsg(b.title,'This is a '+String(b.ext).toUpperCase()+' file, and HQ can only open EPUB and PDF. Add an EPUB copy of this book to the eBooks folder, then ask Claude to update the library.');return}
+ if(b.ext!=='epub'&&b.ext!=='pdf'){lbMsg(b.title,'This is a '+String(b.ext).toUpperCase()+' file, and HQ can only open EPUB and PDF. Add an EPUB copy of this book to the eBooks folder, then tap the sync button in the Library.');return}
  /* get the newest reading position from the Sheet first (2.5 s at most), so a book never opens at an older spot from this device */
  lbLoad(b).then(function(buf){if(b.ext==='pdf'||!CFG.url)return buf;return Promise.race([getTab('bookprog').then(function(j){if(j&&!j.error)lbMergeProg(j.rows)}),new Promise(function(r){setTimeout(r,2500)})]).catch(function(){}).then(function(){return buf})}).then(function(buf){return b.ext==='pdf'?lbPdf(b,buf):lbReader(b,buf)}).catch(function(e){if(e&&e.message==='cancel')return;lbMsg(b.title,lbWhy(e),b.id)})}
 function lbPdf(b,buf){
@@ -3216,7 +3242,7 @@ document.addEventListener('visibilitychange',function(){
  var sy=window.speechSynthesis;
  if(sy&&(!sy.speaking||sy.paused)){try{sy.cancel()}catch(e){}LSN.gen++;lsSpeak();toast('Picked up where it stopped')}});
 /* clicks */
-var LBSEL='[data-lb-open],[data-lb-opt],[data-lb-shelf],[data-lb-close],[data-lb-toc],[data-lb-aa],[data-lb-search],[data-lb-bm],[data-lb-tab],[data-lb-ch],[data-lb-bmgo],[data-lb-hlgo],[data-lb-hit],[data-lb-hl],[data-lb-hlnote],[data-lb-hlc],[data-lb-hlsave],[data-lb-hlrm],[data-lb-hlcopy],[data-lb-theme],[data-lb-font],[data-lb-ls],[data-lb-mg],[data-lb-just],[data-lb-rm],[data-lb-save],[data-lb-reset],[data-lb-retry]';
+var LBSEL='[data-lb-open],[data-lb-opt],[data-lb-shelf],[data-lb-close],[data-lb-toc],[data-lb-aa],[data-lb-search],[data-lb-bm],[data-lb-tab],[data-lb-ch],[data-lb-bmgo],[data-lb-hlgo],[data-lb-hit],[data-lb-hl],[data-lb-hlnote],[data-lb-hlc],[data-lb-hlsave],[data-lb-hlrm],[data-lb-hlcopy],[data-lb-theme],[data-lb-font],[data-lb-ls],[data-lb-mg],[data-lb-just],[data-lb-rm],[data-lb-save],[data-lb-reset],[data-lb-retry],[data-lb-sync]';
 function lbCloseSheet(el){var sb=el.closest('.sheet-bg');if(sb)sb.remove()}
 document.addEventListener('click',function(e){
  var el=e.target.closest(LBSEL);
@@ -3226,6 +3252,7 @@ document.addEventListener('click',function(e){
  if(d.lbOpt){lbOptions(d.lbOpt);return}
  if(d.lbShelf){LB.shelf=d.lbShelf;lbDraw();return}
  if(d.lbRetry){lbCloseSheet(el);lbOpen(d.lbRetry);return}
+ if(d.lbSync){lbCloseSheet(el);lbSync();return}
  if(d.lbClose){lbCloseR();return}
  if(d.lbToc){lbPanelClose();lbTocSheet('c');return}
  if(d.lbAa){lbPanel();return}

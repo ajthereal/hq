@@ -78,6 +78,12 @@ h1{font-family:var(--display);font-weight:700;font-size:36px;line-height:1.02;ma
 .wide h1{font-size:40px}
 .hrow{display:flex;justify-content:space-between;align-items:flex-end;gap:10px;margin-top:16px}
 .hrow small{color:var(--mute);font-size:14px;font-weight:500;padding-bottom:5px;white-space:nowrap}
+.wheel{position:relative;display:grid;grid-template-columns:1.4fr 1fr;gap:8px;margin:14px 0 8px}
+.wband{position:absolute;left:0;right:0;top:88px;height:44px;border-radius:12px;background:var(--card2);pointer-events:none}
+.wcol{position:relative;height:220px;overflow-y:auto;scroll-snap-type:y mandatory;padding:88px 0;-webkit-overflow-scrolling:touch;scrollbar-width:none;overscroll-behavior:contain;touch-action:pan-y}
+.wcol::-webkit-scrollbar{display:none}
+.wi{height:44px;line-height:44px;text-align:center;scroll-snap-align:center;font-size:19px;color:var(--mute);cursor:pointer}
+.wi.on{color:var(--ink);font-weight:600}
 .sub{color:var(--mute);font-size:12.5px;margin-top:4px}
 .sample{display:inline-block;font-size:11px;font-weight:600;color:var(--mute);border:1px dashed var(--line);border-radius:99px;padding:2px 9px;margin-top:8px}
 .week{touch-action:pan-y;display:grid;grid-template-columns:repeat(7,1fr);gap:3px;margin-top:14px}
@@ -2141,8 +2147,22 @@ var MONPICK='';
 function monMonth(){return MONPICK||isoOf(TD).slice(0,7)}
 /* months that have numbers in the Sheet, plus this month, newest last, for the month picker */
 function monMonths(){var s={};s[isoOf(TD).slice(0,7)]=1;TDATA.forEach(function(r){var p=String(r.period||'').slice(0,7);if((r.type==='pv'||(r.type==='tov'&&r.scope==='org'))&&/^\d{4}-\d\d$/.test(p))s[p]=1});return Object.keys(s).sort().slice(-6)}
-function monPicker(P,M){var cur=MONPICK||(P?P.p:M?M.cur:isoOf(TD).slice(0,7)),ms=monMonths();if(ms.indexOf(cur)<0)ms.push(cur);ms.sort();
- return '<div class="seg" style="margin:6px 0;flex-wrap:wrap" aria-label="Month">'+ms.map(function(x){return '<button class="chip" style="min-height:44px" data-mm="'+x+'" aria-pressed="'+(x===cur)+'">'+monMName(x).slice(0,3)+' '+x.slice(0,4)+'</button>'}).join('')+'</div>'}
+var WH=44;
+function monEff(P,M){return MONPICK||(P?P.p:M?M.cur:isoOf(TD).slice(0,7))}
+/* Month and year wheel: opens from the month label on Monitoring and sets the month for every tab */
+function monWheel(){
+ var eff=monEff(pvData(MONPICK),teamModel()),ey=+eff.slice(0,4),em=+eff.slice(5,7),cy=+isoOf(TD).slice(0,4),ys=monMonths().map(function(x){return +x.slice(0,4)}),y0=Math.min.apply(null,ys.concat([cy])),yrs=[],y;
+ if(y0===cy)y0=cy-1;for(y=y0;y<=cy;y++)yrs.push(y);if(yrs.indexOf(ey)<0)yrs.push(ey);yrs.sort();
+ var col=function(id,items){return '<div class="wcol" id="'+id+'">'+items.map(function(t,k){return '<div class="wi" data-i="'+k+'">'+t+'</div>'}).join('')+'</div>'};
+ var sb=sheet('<h3>Choose month</h3><p class="meta" style="margin:0">Every tab follows the month you pick.</p><div class="wheel"><div class="wband"></div>'+col('wm',RMN)+col('wy',yrs)+'</div><button class="btn" id="wgo">Show</button><button class="btn alt" id="wlatest" style="margin-top:0">Latest</button>');
+ var cm=sb.querySelector('#wm'),cyr=sb.querySelector('#wy'),at=function(c){return Math.max(0,Math.min(c.children.length-1,Math.round(c.scrollTop/WH)))};
+ var mark=function(c){var k=at(c);Array.prototype.forEach.call(c.children,function(el,i){el.classList.toggle('on',i===k)});return k};
+ var wire=function(c,start){var last=-1,t;c.scrollTop=start*WH;mark(c);
+  c.addEventListener('scroll',function(){clearTimeout(t);t=setTimeout(function(){var k=mark(c);if(k!==last){if(last>-1)haptic(false);last=k}},40)});
+  c.addEventListener('click',function(e){var it=e.target.closest('.wi');if(it)c.scrollTo({top:(+it.dataset.i)*WH,behavior:'smooth'})})};
+ wire(cm,em-1);wire(cyr,yrs.indexOf(ey));
+ sb.querySelector('#wgo').onclick=function(){var m=at(cm)+1,yy=yrs[at(cyr)];MONPICK=yy+'-'+('0'+m).slice(-2);RIS.mo=MONPICK;sb.remove();render()};
+ sb.querySelector('#wlatest').onclick=function(){MONPICK='';RIS.mo='';sb.remove();render()}}
 function monMName(mo){return RMN[+mo.slice(5,7)-1]}
 /* day-of-month facts for the month the numbers are about */
 function monT(P){var pp=pvPace(P),t=isoOf(TD),dim=new Date(+P.p.slice(0,4),+P.p.slice(5,7),0).getDate(),dd=pp.live?+t.slice(8,10):dim;
@@ -2357,12 +2377,12 @@ function risRows(){var o={};TDATA.forEach(function(r){if(r.type!=='rising')retur
 function genNorm(s){return String(s||'').replace(/\s*\(LT\)\s*/i,'').replace(/\s+/g,' ').trim().toLowerCase()}
 function monRising(){
  var R=risRows(),cur=monMonth(),months=Object.keys(R);if(months.indexOf(cur)<0)months.push(cur);months.sort().reverse();
- if(months.indexOf(RIS.mo)<0)RIS.mo=cur;
+ if(MONPICK)RIS.mo=MONPICK;else if(months.indexOf(RIS.mo)<0)RIS.mo=cur;
  var mo=RIS.mo,list=R[mo]||[],prev=R[pAdd(mo,-1)]||[],br={},have=false;
- GEN.forEach(function(n){if(n.tree==='team'){br[genNorm(n.name)]=1;have=true}});
+ genBase().forEach(function(n){if(n.tree==='team'){br[genNorm(n.name)]=1;have=true}});
  var made=prev.filter(function(x){return br[genNorm(x.n)]}).length;
  var out=['<div class="card full" style="margin-top:0"><h2>Rising</h2><p>Brand Affiliates you are spotting to become BR. Tell Claude who is next and they show up here.</p>'+
-  (months.length>1?'<div class="seg" style="margin-top:10px;flex-wrap:wrap">'+months.map(function(x){return '<button class="chip" style="min-height:44px" data-rs="'+x+'" aria-pressed="'+(x===mo)+'">'+monMName(x).slice(0,3)+' '+x.slice(0,4)+'</button>'}).join('')+'</div>':'')+
+  
   '<div class="tiles" style="grid-template-columns:1fr 1fr"><div class="tile"><small>Spotted in '+monMName(mo)+'</small><b>'+list.length+'</b></div>'+
   '<div class="tile"><small>Became BR</small><b>'+(have&&prev.length?made+' of '+prev.length:'–')+'</b><span>'+(!prev.length?'no one spotted in '+monMName(pAdd(mo,-1)):!have?'genealogy not loaded':'spotted in '+monMName(pAdd(mo,-1)))+'</span></div></div></div>'];
  if(!list.length)out.push('<div class="card full"><p>No one spotted for '+monMName(mo)+' yet. Tell Claude who is next and they show up here.</p></div>');
@@ -2377,11 +2397,10 @@ function team(){
  var M=teamModel(),P=pvData(MONPICK);
  if(MTABS.indexOf(teamTab)<0)teamTab='Focus';
  var h='<div class="top"><div class="stats"><span style="color:var(--mute)">'+(M?pLab(M.cur)+(M.note?' · '+esc(M.note):''):'Team')+'</span></div><div class="capsule"><button data-act="menu" aria-label="Menu">'+ic('dots',20)+'</button><button data-add="today" aria-label="Add">'+ic('plus',22)+'</button></div></div>';
- h+='<div class="hrow"><h1>Monitoring</h1><small>'+(M?pLab(M.cur):'')+'</small></div><p class="sub">PT. Alvacy Hana Utama</p>';
- h+=tErr()+'<div style="margin:6px 0">'+(P?fresh(P):'<span class="meta">No genealogy data yet</span>')+genUpBtn()+'</div>';
+ h+='<div class="hrow"><h1>Monitoring</h1><button class="chip" data-mpick="1" aria-label="Choose month" style="min-height:44px;padding:0 14px;font-size:14px">'+pLab(monEff(P,M))+' ▾</button></div><p class="sub">PT. Alvacy Hana Utama</p>';
+ h+=tErr()+'<div style="margin:6px 0">'+(P?(MONPICK&&MONPICK<isoOf(TD).slice(0,7)?'<span class="cs pan">Past month</span> <span class="meta">as of '+dLab(P.hi)+'</span>':fresh(P)):'<span class="meta">'+(MONPICK?'No numbers for '+pLab(MONPICK)+' in the Sheet':'No genealogy data yet')+'</span>')+genUpBtn()+'</div>';
  h+='<div class="seg mtabs">'+MTABS.map(function(t){return '<button class="chip" data-tt="'+t+'" aria-pressed="'+(teamTab===t)+'">'+t+'</button>'}).join('')+'</div>';
  if(teamTab==='Genealogy')return h+genealogyPage();
- if(teamTab!=='Rising')h+=monPicker(P,M);
  var c=teamTab==='Focus'?monFocus(P):teamTab==='Team'?monTeam(P):teamTab==='Rising'?monRising():monRhythm();
  return h+(wide()?'<div class="tgrid">'+c.join('')+'</div>':c.join(''))}
 
@@ -3902,10 +3921,17 @@ document.addEventListener('keydown',function(e){
 var NAV=[['today','tasks','Today'],['work','users','People'],['team','chart','Monitoring'],['library','book','Library'],['more','dots','More']];
 var SIDE=[['Every day',[['today','tasks','Today'],['work','users','People'],['team','chart','Monitoring'],['stock','inbox','Stock']]],['Make',[['content','video','Content']]],['Personal',[['library','book','Library'],['recordings','headphones','Recordings'],['trips','plane','Trips'],['health','heart','Health']]]];
 /* ---------- genealogy: read-only view of the Genealogy page (Sheet tab treenodes, newest snapshot). Laid out like Nu Skin's Group and Team reports ---------- */
-var GEN=[],GTAB='team',GOPEN={},GQ='',GVOL=false,GPAST=false;
+var GENALL=[],GEN=[],GTAB='team',GOPEN={},GQ='',GVOL=false,GPAST=false;
 try{GEN=JSON.parse(localStorage.getItem('hq-gen')||'[]')}catch(e){}
-function pullGen(){if(!CFG.url)return;getTab('treenodes').then(function(j){if(j.error||!j.rows||!j.rows.length)return;var rows=j.rows.filter(function(r){return r.snap&&r.id});if(!rows.length)return;var lastBy={};rows.forEach(function(r){lastBy[r.tree]=r.snap});GEN=rows.filter(function(r){return r.snap===lastBy[r.tree]});try{localStorage.setItem('hq-gen',JSON.stringify(GEN))}catch(e){}if(!document.querySelector('.sheet-bg')&&tab==='team'&&teamTab==='Genealogy'&&!GQ)renderBg()}).catch(function(){})}
+function pullGen(){if(!CFG.url)return;getTab('treenodes').then(function(j){if(j.error||!j.rows||!j.rows.length)return;var rows=j.rows.filter(function(r){return r.snap&&r.id});if(!rows.length)return;GENALL=rows;var lastBy={};rows.forEach(function(r){lastBy[r.tree]=r.snap});GEN=rows.filter(function(r){return r.snap===lastBy[r.tree]});try{localStorage.setItem('hq-gen',JSON.stringify(GEN))}catch(e){}if(!document.querySelector('.sheet-bg')&&tab==='team'&&teamTab==='Genealogy'&&!GQ)renderBg()}).catch(function(){})}
+/* GEN is the newest snapshot. When a month is picked, use each tree's last snapshot up to the end of that month (snap ids are s+yyyymmddhhmm). */
+function genBase(){
+ if(!MONPICK||!GENALL.length)return GEN;
+ var end='s'+MONPICK.replace('-','')+'32',best={};
+ GENALL.forEach(function(r){if(!/^s\d{8}/.test(r.snap)||r.snap>end)return;if(!best[r.tree]||r.snap>best[r.tree])best[r.tree]=r.snap});
+ return GENALL.filter(function(r){return best[r.tree]===r.snap})}
 function genX(){
+ var GEN=genBase();
  try{
   var rows=TDATA.filter(function(r){return r.type==='gnode'&&String(r.scope||'').trim()&&String(r.value||'').trim()});
   if(!rows.length)return GEN;
@@ -3953,11 +3979,11 @@ function gList(){
  if(!r.length)return '<p class="meta" style="padding:14px 4px">'+(GQ?'No one matches "'+esc(GQ)+'".':GVOL?'No one has volume yet this period.':'Nothing in this tree yet.')+'</p>';
  var hd=GTAB==='team'?'<th>Title</th><th class="n">BBLK</th><th class="n">GSV</th><th class="n">LTSV</th><th class="n">Flex Bloc</th>':'<th>Status</th><th class="n">PSV</th><th class="n">GSV</th><th class="n">Last order</th>';
  return '<div class="gtw"><table class="gtab"><thead><tr><th class="lv">Level</th><th class="gname">Name</th>'+hd+'</tr></thead><tbody>'+r.map(function(n){return gRow(n,0)}).join('')+'</tbody></table></div>'}
-function gStamp(){var g0=GEN.filter(function(n){return n.tree===GTAB})[0],s=g0&&g0.snap,m=/s(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})/.exec(s||'');return m?(+m[3])+' '+MON[+m[2]-1]+' '+m[1]+' '+m[4]+':'+m[5]:''}
+function gStamp(){var g0=genBase().filter(function(n){return n.tree===GTAB})[0],s=g0&&g0.snap,m=/s(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})/.exec(s||'');return m?(+m[3])+' '+MON[+m[2]-1]+' '+m[1]+' '+m[4]+':'+m[5]:''}
 function gAll(open){genX().forEach(function(n){if(n.tree===GTAB)GOPEN[n.id]=open});render(true)}
 function genealogyPage(){
  if(!CFG.url)return '<span class="sample">Connect the Sheet first in Sync</span>';
- if(!GEN.length)return '<div class="missed"><b>No genealogy yet</b><p class="meta" style="margin:6px 0 0">Use the Upload Genealogy PDF button above. It shows up here after you save.</p></div>';
+ if(!genBase().length)return '<div class="missed"><b>'+(MONPICK&&GEN.length?'No genealogy for '+pLab(MONPICK):'No genealogy yet')+'</b><p class="meta" style="margin:6px 0 0">Use the Upload Genealogy PDF button above. It shows up here after you save.</p></div>';
  var bar='<div class="gbar"><div class="gseg2" role="tablist" aria-label="Tree"><button data-gt="group" aria-pressed="'+(GTAB==='group')+'">Group</button><button data-gt="team" aria-pressed="'+(GTAB==='team')+'">Team</button></div>'
   +'<button class="gck" data-gvol="1" aria-pressed="'+GVOL+'"><span class="bx">'+(GVOL?'✓':'')+'</span>Has volume</button>'
   +(GTAB==='group'?'<button class="gck" data-gpast="1" aria-pressed="'+GPAST+'"><span class="bx">'+(GPAST?'✓':'')+'</span>Hide past</button>':'')
@@ -4403,7 +4429,7 @@ document.addEventListener('click',function(e){var el=e.target.closest('[data-stk
   else stkForm(Object.assign(base,{kind:'in',closesOrd:y.id,location:y.place}))}});
 document.addEventListener('keydown',function(e){if(e.key==='Enter'&&e.target&&e.target.id==='qcap'){e.preventDefault();quickAdd()}});
 document.addEventListener('click',function(e){
- var el=e.target.closest('[data-genup],[data-jr],[data-brain],[data-gall],[data-gvol],[data-gpast],[data-gtog],[data-gwa],[data-gt],[data-tgset],[data-today],[data-tab],[data-done],[data-fold],[data-day],[data-add],[data-open],[data-act],[data-pv],[data-ptoggle],[data-msg],[data-igm],[data-log],[data-next],[data-pdet],[data-jump],[data-tt],[data-fpick],[data-fp],[data-fretry],[data-rs],[data-rm],[data-rmo],[data-rop],[data-copy],[data-wa],[data-addp],[data-goto],[data-ct],[data-cmove],[data-cv],[data-idea],[data-mode],[data-theme-set],[data-gotab],[data-sync],[data-impor],[data-hab],[data-trips],[data-hx],[data-tback],[data-ttick],[data-tcopy],[data-fudone],[data-evdone],[data-pprod],[data-promo],[data-newlist],[data-laddm],[data-lmenu],[data-lmst],[data-lmprod],[data-lmtick],[data-buy],[data-edit],[data-hs],[data-fwa],[data-lwa],[data-score],[data-rwa],[data-bdwa],[data-chkin],[data-chkwa],[data-bulk],[data-tmove],[data-nbwa],[data-pstage],[data-qopen],[data-qmsg],[data-reply],[data-unsent],[data-fix],[data-fresh],[data-gv],[data-qo],[data-qpath],[data-qn],[data-qmore],[data-qm],[data-qi],[data-qsave],[data-fx],[data-qcap]');if(!el)return;
+ var el=e.target.closest('[data-genup],[data-jr],[data-brain],[data-gall],[data-gvol],[data-gpast],[data-gtog],[data-gwa],[data-gt],[data-tgset],[data-today],[data-tab],[data-done],[data-fold],[data-day],[data-add],[data-open],[data-act],[data-pv],[data-ptoggle],[data-msg],[data-igm],[data-log],[data-next],[data-pdet],[data-jump],[data-tt],[data-mpick],[data-fpick],[data-fp],[data-fretry],[data-rs],[data-rm],[data-rmo],[data-rop],[data-copy],[data-wa],[data-addp],[data-goto],[data-ct],[data-cmove],[data-cv],[data-idea],[data-mode],[data-theme-set],[data-gotab],[data-sync],[data-impor],[data-hab],[data-trips],[data-hx],[data-tback],[data-ttick],[data-tcopy],[data-fudone],[data-evdone],[data-pprod],[data-promo],[data-newlist],[data-laddm],[data-lmenu],[data-lmst],[data-lmprod],[data-lmtick],[data-buy],[data-edit],[data-hs],[data-fwa],[data-lwa],[data-score],[data-rwa],[data-bdwa],[data-chkin],[data-chkwa],[data-bulk],[data-tmove],[data-nbwa],[data-pstage],[data-qopen],[data-qmsg],[data-reply],[data-unsent],[data-fix],[data-fresh],[data-gv],[data-qo],[data-qpath],[data-qn],[data-qmore],[data-qm],[data-qi],[data-qsave],[data-fx],[data-qcap]');if(!el)return;
  var d=el.dataset;
  if(d.genup){genPick();return}
  if(d.jr){if(d.jr==='ok'){var jr0=jrCur();if(jr0)jrSave(jr0,jr0.draft)}else jrEdit();return}
@@ -4568,7 +4594,7 @@ document.addEventListener('click',function(e){
   nb.querySelector('#ns').onclick=function(){var v=nb.querySelector('#nd').value;if(!v){toast('Pick a date first');return}if(pp.raw){pp.raw.nextDate=v;pp.raw.nextAction=nb.querySelector('#nt2').value.trim();savePeople()}nb.remove();render(true);toast('Follow-up saved');haptic()};return}
  if(d.jump){var idx=PITEMS.findIndex(function(x){return x.k==='l'&&x.l===d.jump});while(PSHOWN<=idx&&PSHOWN<PITEMS.length)appendChunk();var t2=document.getElementById('L'+d.jump);if(t2)t2.scrollIntoView({block:'start'});return}
  if(d.tt){teamTab=MTABS.indexOf(d.tt)>-1?d.tt:'Focus';render();return}
- if(d.mm){MONPICK=/^\d{4}-\d\d$/.test(d.mm)?d.mm:'';render();return}
+ if(d.mpick){monWheel();return}
  if(d.fpick){focPick();return}
  if(d.fp){var fmo=monMonth(),fs=(monSel(fmo)||[]).slice(),fi=fs.indexOf(d.fp);if(fi<0)fs.push(d.fp);else fs.splice(fi,1);focSet(fmo,fs);el.setAttribute('aria-pressed',fi<0);render(true);return}
  if(d.fretry){focPush(monMonth());toast('Trying again');return}

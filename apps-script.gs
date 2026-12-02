@@ -82,6 +82,8 @@ function doGet(e) {
 function doPost(e) {
   let b;
   try { b = JSON.parse(e.postData.contents); } catch (err) { return json_({ error: 'bad-request' }); }
+  // Bao food diary (Cynthia's phone): has its own token, checked inside bao_() in food-diary.gs, so it never sees the HQ token.
+  if (b.app === 'bao') { try { return json_(bao_(b)); } catch (err) { return json_({ error: 'server', message: 'Something went wrong on the sheet. Bao will try again.' }); } }
   if (b.token !== TOKEN) return json_({ error: 'token' });
   // Library "Sync books" button: libSync_() lives in the file library-sync.gs
   if (b.action === 'syncbooks') { try { return json_(libSync_()); } catch (err) { return json_({ error: 'server', message: String(err) }); } }
@@ -113,6 +115,13 @@ function doPost(e) {
       const cur = ss_().getSheetByName(b.name);
       const had = cur ? Math.max(cur.getLastRow() - 1, 0) : 0;
       if (!b.rows.length && had >= 2 && !b.force) return json_({ error: 'empty-refused', had: had });
+      // Bao appends weigh-ins ("via Bao") straight into healthlog. If HQ saves from an older copy of the tab,
+      // keep those rows instead of overwriting them.
+      if (b.name === 'healthlog') {
+        const have = {}; b.rows.forEach(r => { have[r.id] = 1; });
+        const keep = read_('healthlog').filter(r => r.note === 'via Bao' && !have[r.id]);
+        if (keep.length) b.rows = b.rows.concat(keep);
+      }
       write_(b.name, b.rows);
     } finally { lock.releaseLock(); }
     return json_({ ok: true });

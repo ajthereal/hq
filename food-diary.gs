@@ -4,7 +4,7 @@
 // 1. In script.google.com, add a new file called food-diary, paste this whole file in. Then paste the new apps-script.gs too
 //    (it has one new line at the top of doPost that hands Bao's requests to this file).
 // 2. Get a free Gemini key at https://aistudio.google.com/apikey . In Project Settings > Script properties, add
-//    GEMINI_KEY with that key. (Optional: GEMINI_MODEL, default is gemini-flash-latest.)
+//    GEMINI_KEY with that key. (Optional: GEMINI_MODEL, or GEMINI_MODELS as a comma-separated fallback list.)
 // 3. Pick baoSetup in the function list and press Run. Say yes to the permission questions. Open View > Logs and copy the
 //    one-time link that starts with https://ajthereal.github.io/hq/bao/#setup= . Send it to Cynthia, she opens it once on her iPhone.
 // 4. Deploy > Manage deployments > pencil > Version: New version > Deploy. Without this the app keeps running the old code.
@@ -336,7 +336,6 @@ function baoEstimate_(b) {
     const ex = fid ? folder.getFilesByName(fname) : null;
     photo = ex && ex.hasNext() ? ex.next().getId() : folder.createFile(Utilities.newBlob(Utilities.base64Decode(img), 'image/jpeg', fname)).getId();
   } catch (err) { photo = ''; } // the estimate still works if Drive is unhappy
-  const model = p.getProperty('GEMINI_MODEL') || 'gemini-flash-latest';
   const prompt = 'You are an expert in Indonesian and Asian home cooking, street food and restaurant food. Look at the photo and estimate what was eaten. ' +
     'Estimate realistic portions as served (a typical Indonesian plate, not a diet portion). Include cooking oil, santan (coconut milk), sauces and sugar in drinks. ' +
     'Give a range because photos are uncertain. If the photo is not food or drink, set isFood to false and say so in message. ' +
@@ -344,21 +343,35 @@ function baoEstimate_(b) {
     'Reply with JSON only: {"isFood":true,"message":"","name":"short dish name in plain English, Indonesian name in brackets if useful",' +
     '"items":[{"name":"","grams":0,"kcal":0,"protein":0}],"kcal":0,"kcalLo":0,"kcalHi":0,"protein":0,"confidence":"low|medium|high"}. ' +
     'kcal is the best guess for everything on the plate, protein is total grams.';
-  let res, code, txt;
-  try {
-    res = UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent', {
-      method: 'post', contentType: 'application/json', muteHttpExceptions: true, headers: { 'x-goog-api-key': key },
-      payload: JSON.stringify({
-        contents: [{ parts: [{ text: prompt }, { inline_data: { mime_type: 'image/jpeg', data: img } }] }],
-        generationConfig: { responseMimeType: 'application/json', temperature: 0.2 }
-      })
-    });
-    code = res.getResponseCode(); txt = res.getContentText();
-  } catch (err) { return { error: 'server', message: 'The photo service could not be reached. Try again in a moment, or type the calories.', photo: photo }; }
-  if (code === 429) return { error: 'quota', message: 'Too many photos were looked at for now. Try again in a minute, or type the calories.', photo: photo };
+  const list = String(p.getProperty('GEMINI_MODELS') || '').split(',').map(x => x.trim()).filter(Boolean);
+  const models = list.length ? list : [p.getProperty('GEMINI_MODEL') || 'gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-flash-latest'];
+  const payload = JSON.stringify({
+    contents: [{ parts: [{ text: prompt }, { inline_data: { mime_type: 'image/jpeg', data: img } }] }],
+    generationConfig: { responseMimeType: 'application/json', temperature: 0.2 }
+  });
+  const t0 = Date.now();
+  let code = 0, txt = '', used = '';
+  for (let i = 0; i < models.length; i++) {
+    if (i > 0 && Date.now() - t0 > 35000) { Logger.log('Gemini: out of time, skipping ' + models[i]); break; }
+    const tries = i === 0 ? 2 : 1; // one short retry on the first model only
+    for (let k = 0; k < tries; k++) {
+      try {
+        const res = UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(models[i]) + ':generateContent', {
+          method: 'post', contentType: 'application/json', muteHttpExceptions: true, headers: { 'x-goog-api-key': key }, payload: payload
+        });
+        code = res.getResponseCode(); txt = res.getContentText();
+      } catch (err) { code = -1; txt = ''; }
+      if (code === 200) { used = models[i]; break; }
+      Logger.log('Gemini ' + models[i] + ' failed with status ' + code);
+      const retryable = code === -1 || code === 429 || code >= 500;
+      if (k + 1 < tries && retryable && Date.now() - t0 < 25000) { Utilities.sleep(2000); continue; }
+      break;
+    }
+    if (code === 200 || code === 401 || code === 403 || code === 400) break;
+  }
   if (code === 401 || code === 403) return { error: 'gemini', message: 'The photo service refused the key. AJ needs to check the Gemini key.', photo: photo };
   if (code === 400) return { error: 'badphoto', message: 'That photo could not be used. Try another one, or type the calories.', photo: photo };
-  if (code !== 200) return { error: 'server', message: 'The photo service had a problem (' + code + '). Try again, or type the calories.', photo: photo };
+  if (code !== 200) return { error: 'busy', message: 'The photo service is busy right now. It will try again.', photo: photo };
   let o;
   try {
     const t = JSON.parse(txt).candidates[0].content.parts.map(x => x.text || '').join('');
@@ -372,7 +385,7 @@ function baoEstimate_(b) {
   const lo = num(o.kcalLo) || Math.round(kcal * 0.8), hi = num(o.kcalHi) || Math.round(kcal * 1.2);
   const out = {
     ok: true, photo: photo, name: String(o.name || 'Meal').slice(0, 80), items: items, kcal: kcal, kcalLo: Math.min(lo, kcal), kcalHi: Math.max(hi, kcal),
-    protein: num(o.protein) || items.reduce((s, i) => s + i.protein, 0), confidence: String(o.confidence || 'medium')
+    protein: num(o.protein) || items.reduce((s, i) => s + i.protein, 0), confidence: String(o.confidence || 'medium'), model: used
   };
   if (ck) { try { cache.put(ck, JSON.stringify(out), 21600); } catch (err) { /* caching is optional */ } }
   return out;

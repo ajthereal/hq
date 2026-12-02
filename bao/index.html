@@ -159,6 +159,7 @@ h1,h2,h3,p{margin:0}
 .dayspill{display:flex;gap:6px;justify-content:center;margin-top:10px}
 .dayspill i{width:14px;height:14px;border-radius:50%;background:#f1e3cc}
 .dayspill i.on{background:var(--pink-d)}
+.dayspill i.part{background:transparent;box-shadow:inset 0 0 0 3px var(--pink-d)}
 .chart text{font-family:inherit;font-weight:800;fill:var(--ink2);font-size:11px}
 
 /* journey */
@@ -798,8 +799,8 @@ function header(title){
 }
 function weekStats(v,T){
   var days=[],logged=0,tot=0,pt=0;
-  for(var i=7;i>=1;i--){var d=addDays(NOW.date,-i),t=dayTotals(v,d);days.push({d:d,k:t.k,p:t.p,n:t.n});if(t.n){logged++;tot+=t.k;pt+=t.p}}
-  return {days:days,logged:logged,avg:logged?tot/logged:0,pavg:logged?pt/logged:0};
+  for(var i=6;i>=1;i--){var d=addDays(NOW.date,-i),t=dayTotals(v,d);days.push({d:d,k:t.k,p:t.p,n:t.n});if(t.n){logged++;tot+=t.k;pt+=t.p}}
+  return {today:dayTotals(v,NOW.date),days:days,logged:logged,avg:logged?tot/logged:0,pavg:logged?pt/logged:0};
 }
 function nm(v){return v.profile&&v.profile.name?', '+v.profile.name:''}
 function greeting(v){
@@ -841,7 +842,7 @@ function renderToday(root,v){
     var w2=el('button','link','Not today');w2.onclick=function(){qState('lastWeighPrompt',NOW.date)};wr.appendChild(w1);wr.appendChild(w2);wc.appendChild(wr);root.appendChild(wc);
   }
   /* weekly average first, then the daily ring */
-  var wl=el('div','weekline');wl.appendChild(el('span',null,ws.logged?'Last 7 days: '+fmt(ws.avg)+' kcal a day':'Last 7 days: nothing logged yet'));wl.appendChild(el('span','muted small',ws.logged+' of 7 days logged'));root.appendChild(wl);
+  var wl=el('div','weekline');wl.appendChild(el('span',null,ws.logged?'Last 7 days: '+fmt(ws.avg)+' kcal a day':ws.today.n?'Today so far: '+fmt(ws.today.k)+' kcal. Your week average starts tomorrow.':'Last 7 days: nothing logged yet'));if(ws.logged)wl.appendChild(el('span','muted small',ws.logged+' of 6 days logged'));root.appendChild(wl);
   var rc=el('div','card');var top=el('div','ringcard');
   var left=T.kcal-tt.k,frac=Math.min(1,tt.k/T.kcal),R=54,C=2*Math.PI*R;
   var ring=el('div','ring'),svg=sv('svg',{viewBox:'0 0 132 132','aria-hidden':'true'});
@@ -857,7 +858,7 @@ function renderToday(root,v){
   rc.appendChild(el('p','msg',left>0?(tt.n?'':(yest?'Nothing logged for yesterday.':'A fresh day. Nothing to log yet.')):over<10?'Target reached. Anything else you eat still goes in the log.':'Over by '+fmt(over)+', it’s fine, the week counts.'));
   if(rc.lastChild.textContent==='')rc.lastChild.remove();
   var pb=el('div','pbar'),pt=el('div','t');pt.appendChild(el('span',null,'Protein'));pt.appendChild(el('span',null,T.protein?fmt(tt.p)+' of '+T.protein+' g':fmt(tt.p)+' g'));pb.appendChild(pt);
-  var bar=el('div','bar'),fi=el('i');fi.style.width=(T.protein?Math.min(100,tt.p/T.protein*100):0)+'%';bar.appendChild(fi);pb.appendChild(bar);rc.appendChild(pb);root.appendChild(rc);
+  if(T.protein){var bar=el('div','bar'),fi=el('i');fi.style.width=Math.min(100,tt.p/T.protein*100)+'%';bar.appendChild(fi);pb.appendChild(bar)}else{pt.lastChild.textContent='';pb.appendChild(el('p','muted small',fmt(tt.p)+' g so far. Add a weigh-in to get your protein goal.'))}rc.appendChild(pb);root.appendChild(rc);
 
   var us=el('div','usuals');
   v.usual.forEach(function(u){var b=el('button','chip');b.appendChild(icon(u.icon));b.appendChild(el('span',null,dn(u.name)+(u.need==='1'?'':(num(u.kcal)?'  '+fmt(num(u.kcal)):''))));b.onclick=function(){logUsual(u)};us.appendChild(b)});
@@ -903,27 +904,28 @@ function renderToday(root,v){
 }
 function renderWeek(root,v){
   var T=targets(v),ws=weekStats(v,T);root.appendChild(header('Week'));
-  var c=el('div','card'),b=el('div','bigavg');b.appendChild(el('div','n',ws.logged?fmt(ws.avg):'–'));b.appendChild(el('div','l','kcal a day, last 7 days'));
-  var dp=el('div','dayspill');ws.days.forEach(function(d){dp.appendChild(el('i',d.n?'on':''))});b.appendChild(dp);
-  b.appendChild(el('p','muted',ws.logged+' of 7 days logged. Today is not counted until it is over. Target '+fmt(T.kcal)+' a day.'));c.appendChild(b);root.appendChild(c);
+  var c=el('div','card'),b=el('div','bigavg');var soon=!ws.logged&&ws.today.n;b.appendChild(el('div','n',ws.logged?fmt(ws.avg):soon?fmt(ws.today.k):'–'));b.appendChild(el('div','l',soon?'so far today':'kcal a day, last 7 days'));
+  var dp=el('div','dayspill');ws.days.forEach(function(d){dp.appendChild(el('i',d.n?'on':''))});dp.appendChild(el('i',ws.today.n?'part':''));b.appendChild(dp);
+  b.appendChild(el('p','muted',soon?'Your week average starts tomorrow.':ws.logged+' of 6 days logged. Today is not counted until it is over. Target '+fmt(T.kcal)+' a day.'));c.appendChild(b);root.appendChild(c);
   var cc=el('div','card');cc.appendChild(el('h2',null,'Last 7 days'));
-  var W=340,H=190,pl=6,pb=26,pt=22,mx=Math.max(T.kcal*1.35,Math.max.apply(null,ws.days.map(function(d){return d.k}))*1.12),bw=30,step=(W-pl*2)/7;
-  var svg=sv('svg',{viewBox:'0 0 '+W+' '+H,class:'chart',role:'img','aria-label':'Calories per day for the last 7 days against your target'});svg.style.cssText='width:100%;height:auto;display:block';
+  var W=340,H=190,pl=6,pb=26,pt=22,cd=ws.days.concat([{d:NOW.date,k:ws.today.k,p:ws.today.p,n:ws.today.n,now:1}]),mx=Math.max(T.kcal*1.35,Math.max.apply(null,cd.map(function(d){return d.k}))*1.12),bw=30,step=(W-pl*2)/7,cdx=0;
+  var svg=sv('svg',{viewBox:'0 0 '+W+' '+H,class:'chart',role:'img','aria-label':'Calories per day for the last 7 days, including today so far, against your target'});svg.style.cssText='width:100%;height:auto;display:block';
+  var df=sv('defs',{}),pat=sv('pattern',{id:'todayHatch',width:7,height:7,patternUnits:'userSpaceOnUse',patternTransform:'rotate(45)'});pat.appendChild(sv('rect',{width:7,height:7,style:'fill:var(--bar);opacity:.35'}));pat.appendChild(sv('rect',{width:3,height:7,style:'fill:var(--bar)'}));df.appendChild(pat);svg.appendChild(df);
   function y(k){return pt+(H-pt-pb)*(1-k/mx)}
-  ws.days.forEach(function(d,i){
-    var x=pl+step*i+(step-bw)/2,top=y(d.k),isT=false;
-    if(d.n){var r=sv('rect',{x:x,y:top,width:bw,height:H-pb-top,rx:10,style:'fill:'+(d.k>T.kcal?'#f7c58b':'var(--bar)')});svg.appendChild(r);
+  cd.forEach(function(d,i){
+    var x=pl+step*i+(step-bw)/2,top=y(d.k),isT=!!d.now;
+    if(d.n){var r=sv('rect',{x:x,y:top,width:bw,height:H-pb-top,rx:10,style:'fill:'+(d.now?'url(#todayHatch)':d.k>T.kcal?'#f7c58b':'var(--bar)')});if(d.now){r.setAttribute('stroke','var(--bar)');r.setAttribute('stroke-width',2)}svg.appendChild(r);
       var tx=sv('text',{x:x+bw/2,y:top-5,'text-anchor':'middle'});tx.textContent=fmt(d.k);svg.appendChild(tx)}
     else svg.appendChild(sv('rect',{x:x+bw/2-8,y:H-pb-6,width:16,height:6,rx:3,fill:'#f1e3cc'}));
-    var lb=sv('text',{x:x+bw/2,y:H-8,'text-anchor':'middle',style:isT?'fill:#c13f62':''});lb.textContent='SMTWTFS'.charAt(dow(d.d));svg.appendChild(lb);
+    var lb=sv('text',{x:x+bw/2,y:H-8,'text-anchor':'middle',style:isT?'fill:#c13f62':''});lb.textContent=d.now?'so far':'SMTWTFS'.charAt(dow(d.d));svg.appendChild(lb);
   });
   svg.appendChild(sv('line',{x1:pl,x2:W-pl,y1:y(T.kcal),y2:y(T.kcal),style:'stroke:var(--ink2)','stroke-width':2,'stroke-dasharray':'6 5'}));
   var tl=sv('text',{x:W-pl,y:y(T.kcal)-5,'text-anchor':'end'});tl.textContent='target '+fmt(T.kcal);svg.appendChild(tl);
   svg.appendChild(sv('line',{x1:pl,x2:W-pl,y1:H-pb,y2:H-pb,style:'stroke:var(--tan)','stroke-width':2}));
   cc.appendChild(svg);root.appendChild(cc);
-  var pc=el('div','card');pc.appendChild(el('h2',null,'Protein'));pc.appendChild(el('p',null,ws.logged?'About '+fmt(ws.pavg)+' g a day over the last 7 days.'+(T.protein?' Your goal is '+T.protein+' g.':' Add a weigh-in and '+PN+' will set your goal.'):'Nothing logged in the last 7 days.'));
+  var pc=el('div','card');pc.appendChild(el('h2',null,'Protein'));pc.appendChild(el('p',null,ws.logged?'About '+fmt(ws.pavg)+' g a day over the last 7 days.'+(T.protein?' Your goal is '+T.protein+' g.':' Add a weigh-in and '+PN+' will set your goal.'):ws.today.n?fmt(ws.today.p)+' g so far today.'+(T.protein?' Your goal is '+T.protein+' g.':' Add a weigh-in and '+PN+' will set your goal.'):'Nothing logged in the last 7 days.'));
   var pr=el('div','bar'),pf=el('i');pf.style.width=(T.protein?Math.min(100,ws.pavg/T.protein*100):0)+'%';pr.appendChild(pf);pc.appendChild(pr);
-  var nt=el('p','muted small','Days you skip never count against you. The week average only uses the days you logged.');nt.style.marginTop='10px';pc.appendChild(nt);root.appendChild(pc);
+  var nt=el('p','muted small','Days you skip never count against you. The week average only uses finished days you logged.');nt.style.marginTop='10px';pc.appendChild(nt);root.appendChild(pc);
   $('#fabs').hidden=true;
 }
 function openWeigh(){
@@ -1018,8 +1020,8 @@ function renderBao(root,v){
     b.onclick=function(){if(!un){toast(it.n+' unlocks at '+it.xp+' XP. You have '+xp+'.');return}var w=on?worn.filter(function(k){return k!==it.k}):worn.concat([it.k]);qState('worn',JSON.stringify(w))};g.appendChild(b);
   });ic.appendChild(g);root.appendChild(ic);
   var ws=weekStats(v,targets(v)),wc=el('div','card');wc.appendChild(el('h2',null,'Days logged, last 7 days'));
-  var dp=el('div','dayspill');dp.style.justifyContent='flex-start';ws.days.forEach(function(d){dp.appendChild(el('i',d.n?'on':''))});wc.appendChild(dp);
-  var wt=el('p',null,ws.logged+' of 7 days');wt.style.marginTop='8px';wc.appendChild(wt);root.appendChild(wc);
+  var dp=el('div','dayspill');dp.style.justifyContent='flex-start';ws.days.forEach(function(d){dp.appendChild(el('i',d.n?'on':''))});dp.appendChild(el('i',ws.today.n?'part':''));wc.appendChild(dp);
+  var wt=el('p',null,ws.logged+' of 6 finished days');wt.style.marginTop='8px';wc.appendChild(wt);root.appendChild(wc);
   var uc=el('div','card');uc.appendChild(el('h2',null,'Your usuals'));
   v.usual.forEach(function(u){var b=el('button','urow');b.appendChild(icon(u.icon));var t=el('div');t.style.flex='1';t.appendChild(el('div',null,dn(u.name)));t.appendChild(el('div','muted small',u.need==='1'?'Needs calories from the label':fmt(num(u.kcal))+' kcal, '+fmt(num(u.protein))+' g protein'));b.appendChild(t);b.appendChild(el('span','link','Edit'));b.onclick=function(){u.need==='1'?fillUsual(u):openUsual(u)};uc.appendChild(b)});
   var an=el('button','btn alt');an.style.marginTop='10px';an.textContent='Add a usual';an.onclick=function(){openUsual(null)};uc.appendChild(an);root.appendChild(uc);
@@ -1118,6 +1120,7 @@ function demoInit(){
   if(qs.get('who')==='aj'){DM.profile={who:'aj',name:'Ivan',sex:'m',dob:'1985-11-24',height:null};DM.health=[]}
   if(qs.get('char'))DM.state.character=qs.get('char');if(qs.get('theme'))DM.state.theme=qs.get('theme');
   if(qs.get('day'))DM.state.start=addDays(t,-(+qs.get('day')-1));if(qs.get('xp'))DM.state.xp=qs.get('xp');
+  if(qs.get('fresh')==='1'){var td=addDays(t,0);DM.logs=DM.logs.filter(function(l){return l.date===td});DM.health=[];DM.state.start=td}
   if(qs.get('fill')==='1')DM.usual[0]=Object.assign(DM.usual[0],{kcal:'210',protein:'24',need:''});
 }
 function demoApi(action,b){

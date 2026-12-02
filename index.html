@@ -4201,10 +4201,10 @@ function gpStart(file){
 function gpPreview(){
  var S=GPST,P=S.P,sm=gpSummary(P),R=P.rows,prev=S.prev,h='<h3>Genealogy PDF</h3><p class="meta" style="margin:0">'+pLab(P.period)+' · as of '+dLab(S.asof)+' · '+R.length+' people</p>';
  if(S.redo)h+='<p class="meta" style="margin:0">The Sheet already has a snapshot for this day with other numbers. Saving replaces it.</p>';
- if(P.fixed&&P.fixed.length)h+='<p class="meta" style="margin:0">Nu Skin showed LTSV 0.00 for '+P.fixed.map(function(x){return esc(x.name)}).join(', ')+' while people below them already had volume. HQ worked their LTSV out from the GSV in the PDF.</p>';
+ if(P.fixed&&P.fixed.length)h+='<p class="meta" style="margin:0">The PDF shows LTSV 0.00 for '+P.fixed.map(function(x){return esc(x.name)}).join(', ')+', but volume sits at or below them. HQ adds it up from the GSV column, so TOV is own GSV plus everything under them. Your own LTSV is not printed in the PDF, HQ works it out.</p>';
  var row=function(a,b){return '<div class="lt"><b>'+esc(a)+'</b><span class="meta">'+esc(b)+'</span></div>'};
- h+=row('Org TOV',gpFmt(sm.org))+row('Personal (root GSV)',gpFmt(sm.personal));
- h+='<div class="lbl">Legs</div>'+sm.legs.map(function(l){return row(l.name,gpFmt(l.ltsv))}).join('');
+ h+=row('Org TOV (GSV + LTSV)',gpFmt(sm.org))+row('Your GSV',gpFmt(sm.personal))+row('Your LTSV (everyone under you)',gpFmt(sm.org-sm.personal));
+ h+='<div class="lbl">Legs (TOV = own GSV + LTSV)</div>'+sm.legs.map(function(l){return row(l.name,gpFmt(l.ltsv)+' = '+gpFmt(l.gsv)+' + '+gpFmt(l.ltsv-l.gsv))}).join('');
  var low=R.filter(function(r){return r.gsv<3000});
  h+='<div class="lbl">Below 3,000 GSV ('+low.length+')</div>'+(low.length?low.map(function(r){return row(r.name,gpFmt(r.gsv))}).join(''):'<p class="meta" style="margin:0">Everyone is at 3,000 or more.</p>');
  if(prev){var ch=[],nw=[];R.forEach(function(r){var o=prev.m[r.name];if(!o){nw.push(r);return}var d=r.gsv-o.g,dl=r.ltsv!=null&&o.l!=null?r.ltsv-o.l:0;if(Math.abs(d)>=0.005||Math.abs(dl)>=0.005)ch.push({n:r.name,d:d,dl:dl})});

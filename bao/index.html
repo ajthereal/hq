@@ -11,8 +11,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="robots" content="noindex">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/bowl-180.png?v=2">
+<link rel="icon" href="icons/bowl-192.png?v=2">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;600;700;800;900&display=swap" rel="stylesheet">
@@ -447,10 +447,10 @@ function idbGet(store,id){return idbOp(store,'readonly',function(o){return o.get
 function idbDel(store,id){return idbOp(store,'readwrite',function(o){return o.delete(id)})}
 function idbAll(store){return idbOp(store,'readonly',function(o){return o.getAll()}).then(function(r){return Array.isArray(r)?r:[]})}
 function storeWarn(msg){if(warnedStore)return;warnedStore=true;toast(msg)}
-function putThumb(id,url){if(!url)return;THUMBS[id]=url;idbPut('th',{id:id,url:url,at:Date.now()}).then(function(ok){if(!ok)storeWarn('Bao could not keep the photo preview on this phone. Your entry is still saved.')})}
+function putThumb(id,url){if(!url)return;THUMBS[id]=url;idbPut('th',{id:id,url:url,at:Date.now()}).then(function(ok){if(!ok)storeWarn(PN+' could not keep the photo preview on this phone. Your entry is still saved.')})}
 function moveThumb(a,b){if(THUMBS[a]){THUMBS[b]=THUMBS[a];idbPut('th',{id:b,url:THUMBS[a],at:Date.now()});delete THUMBS[a];idbDel('th',a)}}
 function loadThumbs(){idbAll('th').then(function(rs){rs.sort(function(x,y){return y.at-x.at});rs.forEach(function(r,i){if(i<150)THUMBS[r.id]=r.url;else idbDel('th',r.id)});requestRender()})}
-function putImg(id,b64){IMGMEM[id]=b64;idbPut('img',{id:id,b64:b64}).then(function(ok){if(!ok)storeWarn('Bao could not store the photo for later. Keep Bao open until it has been looked at.')})}
+function putImg(id,b64){IMGMEM[id]=b64;idbPut('img',{id:id,b64:b64}).then(function(ok){if(!ok)storeWarn(PN+' could not store the photo for later. Keep the app open until it has been looked at.')})}
 function imgOf(id){return IMGMEM[id]?Promise.resolve(IMGMEM[id]):idbGet('img',id).then(function(r){return r?r.b64:null})}
 function delImg(id){delete IMGMEM[id];idbDel('img',id)}
 
@@ -530,7 +530,7 @@ function api(action,body,ms){
   .then(function(r){clearTimeout(tm);if(!r.ok)throw new Error('http '+r.status);return r.json()})
   .catch(function(e){clearTimeout(tm);throw {net:true,e:e}});
 }
-var NETMSG='No internet, or the sheet did not answer. Your entries are safe on this phone and go up once Bao is back online.';
+var NETMSG='No internet, or the sheet did not answer. Your entries are safe on this phone and go up once you are back online.';
 function setSync(s,m){syncState=s;syncMsg=m||'';var d=$('#dotbtn');if(d){d.className='dot '+(s==='ok'?'':s);d.setAttribute('aria-label',s==='ok'?'Synced':'Not synced. Tap to see why.')}}
 var retryN=0,retryT=null;
 var RETRYABLE={busy:1,server:1},DROPPABLE={'bad-request':1,'not-found':1};
@@ -560,7 +560,7 @@ function flush(){
     if(Q[0])delete Q[0].fl;
     if(e&&e.net){setSync('bad',NETMSG);scheduleRetry()}
     else if(e&&e.server){setSync('bad',e.server.message||'The sheet refused the request.');if(!e.stop)scheduleRetry()}
-    else{setSync('bad','Bao hit a problem and will try again.');scheduleRetry()}
+    else{setSync('bad',PN+' hit a problem and will try again.');scheduleRetry()}
   }).then(function(){flushing=false;requestRender();processPend()});
 }
 function queue(op,key){
@@ -621,7 +621,7 @@ function logUsual(u){
 }
 function fillUsual(u){
   var s=openSheet('Fill in from the label');
-  s.body.appendChild(el('p','muted',dn(u.name)+': look at the label on the pack, per serving. Bao only asks once.'));
+  s.body.appendChild(el('p','muted',dn(u.name)+': look at the label on the pack, per serving. '+PN+' only asks once.'));
   var k=field('Calories',{mode:'decimal',ph:'kcal per serving',hint:'kcal'}),p=field('Protein',{mode:'decimal',ph:'grams per serving',hint:'g'}),er=el('p','err');er.setAttribute('role','alert');
   [k.wrap,p.wrap].forEach(function(x){x.style.marginTop='12px';s.body.appendChild(x)});s.body.appendChild(er);
   var b=el('button','btn','Save');b.onclick=function(){
@@ -710,7 +710,7 @@ function addPhotos(files,fromLib){
   Array.prototype.slice.call(files).forEach(function(f){
     photoChain=photoChain.then(function(){return new Promise(function(done){
       shrink(f,function(b64,th){
-        if(!b64){toast('Bao could not open that photo. Try another one.');return done()}
+        if(!b64){toast(PN+' could not open that photo. Try another one.');return done()}
         var id=uid('p'),w=curWhen(),taken=null;
         if(fromLib&&f.lastModified){var tk=jk(new Date(f.lastModified));
           if(tk.date!==NOW.date||Math.abs((tk.h*60+tk.m)-(NOW.h*60+NOW.m))>60)taken={date:tk.date,ts:tk.ts,h:tk.h,m:tk.m}}
@@ -725,7 +725,7 @@ var pendRetry=0;
 function processPend(){
   if(!CFG||Object.keys(inflight).length)return;
   var p=PEND.filter(function(x){return x.status==='looking'})[0];if(!p)return;
-  if(navigator.onLine===false){p.msg='Waiting for internet. Bao will look as soon as you are back online.';savePend();requestRender();return}
+  if(navigator.onLine===false){p.msg='Waiting for internet. '+PN+' will look as soon as you are back online.';savePend();requestRender();return}
   inflight[p.id]=1;p.msg='';
   function later(m,ms){delete inflight[p.id];p.msg=m;savePend();requestRender();pendRetry++;setTimeout(processPend,ms||20000)}
   imgOf(p.id).then(function(img){
@@ -733,11 +733,11 @@ function processPend(){
     return api('estimate',{image:img,photoId:p.id,time:p.ts.slice(11)},90000).then(function(r){
       if(r.error&&(r.error==='server'||r.error==='busy')&&pendRetry<4)return later((r.message||'The photo service is busy.')+' Trying again.',15000*(pendRetry+1));
       delete inflight[p.id];pendRetry=0;
-      if(r.error){p.status='error';p.msg=r.message||'Bao could not look at that photo.';p.notfood=r.error==='notfood';if(r.photo)p.photo=r.photo}
+      if(r.error){p.status='error';p.msg=r.message||PN+' could not look at that photo.';p.notfood=r.error==='notfood';if(r.photo)p.photo=r.photo}
       else{p.status='ready';p.est=r;p.photo=r.photo;p.ed={por:'normal',oil:false,name:r.name,kcal:r10(r.kcal),note:'',useTaken:false};delImg(p.id);cheer('That looks tasty. Check my guess.')}
       savePend();requestRender();processPend();
     });
-  }).catch(function(){later('No internet, or the photo service did not answer. Bao will try again in a moment.',20000)});
+  }).catch(function(){later('No internet, or the photo service did not answer. '+PN+' will try again in a moment.',20000)});
 }
 function pendCalc(p){
   var e=p.est,m=mult(p.ed.por),add=p.ed.oil?80:0;
@@ -873,9 +873,9 @@ function renderToday(root,v){
     var a2=el('button','btn alt sm','Keep '+fmt(T.kcal));a2.onclick=function(){qState('learnSkip',NOW.date)};lr.appendChild(a1);lr.appendChild(a2);lc.appendChild(lr);root.appendChild(lc);
   }
   if(!yest&&T.needHeight){
-    var hc2=el('div','card');hc2.appendChild(el('h2',null,'Your height'));hc2.appendChild(el('p','muted','Bao uses it once to work out your daily target. You can skip the scale for now.'));
+    var hc2=el('div','card');hc2.appendChild(el('h2',null,'Your height'));hc2.appendChild(el('p','muted',PN+' uses it once to work out your daily target. You can skip the scale for now.'));
     var hf=field('Height',{mode:'decimal',ph:'cm',hint:'cm'}),he=el('p','err');he.setAttribute('role','alert');hf.wrap.style.marginTop='10px';
-    var hb2=el('button','btn sm','Save height');hb2.onclick=function(){var n=parseNum(hf.input.value);if(isNaN(n)||n<100||n>230){he.textContent='Height should be between 100 and 230 cm.';return}qState('height',String(n));toast('Saved. Bao updated your target.')};
+    var hb2=el('button','btn sm','Save height');hb2.onclick=function(){var n=parseNum(hf.input.value);if(isNaN(n)||n<100||n>230){he.textContent='Height should be between 100 and 230 cm.';return}qState('height',String(n));toast('Saved. '+PN+' updated your target.')};
     hc2.appendChild(hf.wrap);hc2.appendChild(he);hc2.appendChild(hb2);root.appendChild(hc2);
   }
   var need=v.usual.filter(function(u){return u.need==='1'})[0];
@@ -921,7 +921,7 @@ function renderWeek(root,v){
   var tl=sv('text',{x:W-pl,y:y(T.kcal)-5,'text-anchor':'end'});tl.textContent='target '+fmt(T.kcal);svg.appendChild(tl);
   svg.appendChild(sv('line',{x1:pl,x2:W-pl,y1:H-pb,y2:H-pb,style:'stroke:var(--tan)','stroke-width':2}));
   cc.appendChild(svg);root.appendChild(cc);
-  var pc=el('div','card');pc.appendChild(el('h2',null,'Protein'));pc.appendChild(el('p',null,ws.logged?'About '+fmt(ws.pavg)+' g a day over the last 7 days.'+(T.protein?' Your goal is '+T.protein+' g.':' Add a weigh-in and Bao will set your goal.'):'Nothing logged in the last 7 days.'));
+  var pc=el('div','card');pc.appendChild(el('h2',null,'Protein'));pc.appendChild(el('p',null,ws.logged?'About '+fmt(ws.pavg)+' g a day over the last 7 days.'+(T.protein?' Your goal is '+T.protein+' g.':' Add a weigh-in and '+PN+' will set your goal.'):'Nothing logged in the last 7 days.'));
   var pr=el('div','bar'),pf=el('i');pf.style.width=(T.protein?Math.min(100,ws.pavg/T.protein*100):0)+'%';pr.appendChild(pf);pc.appendChild(pr);
   var nt=el('p','muted small','Days you skip never count against you. The week average only uses the days you logged.');nt.style.marginTop='10px';pc.appendChild(nt);root.appendChild(pc);
   $('#fabs').hidden=true;
@@ -944,7 +944,7 @@ function openWeigh(){
       if(n<f[3]||n>f[4]){er.textContent=f[1]+' should be between '+f[3]+' and '+f[4]+' '+f[2]+'.';ins[f[0]].focus();return}
       vals[f[0]]=n;
     }
-    queue({action:'weighsave',date:d,values:vals,grp:uid('g')});s.close();cheer('Thanks for weighing in. I am proud of you.');toast('Weigh-in saved. +15 for Bao.');
+    queue({action:'weighsave',date:d,values:vals,grp:uid('g')});s.close();cheer('Thanks for weighing in. I am proud of you.');toast('Weigh-in saved. +15 for '+PN+'.');
   };s.body.appendChild(b);setTimeout(function(){ins.weight.focus()},60);
 }
 function renderJourney(root,v){
@@ -988,7 +988,7 @@ function renderJourney(root,v){
   });root.appendChild(mc);$('#fabs').hidden=true;
 }
 function renderBao(root,v){
-  root.appendChild(header('Bao'));
+  root.appendChild(header(PN));
   var day=dayNum(v),stage=stageOf(day),xp=xpOf(v),worn=wornList(v,xp),c=el('div','card stage');
   var bw=baoEl(210,stage,worn);bw.style.margin='0 auto';c.appendChild(bw);
   var nm=el('h2',null,PN);c.appendChild(nm);c.appendChild(el('p','muted',stageName(stage)));
@@ -999,7 +999,7 @@ function renderBao(root,v){
   var next=ITEMS.filter(function(i){return xp<i.xp})[0],prev=0;ITEMS.forEach(function(i){if(xp>=i.xp)prev=i.xp});
   var xb=el('div','xpbar'),xf=el('i');xf.style.width=(next?Math.max(4,(xp-prev)/(next.xp-prev)*100):100)+'%';xb.appendChild(xf);c.appendChild(xb);
   c.appendChild(el('p','muted small',next?xp+' XP. '+(next.xp-xp)+' more for the '+next.n.toLowerCase()+'.':xp+' XP. Everything is unlocked.'));
-  c.appendChild(el('p','muted small','Bao grows when you log, not when you eat less. Every log counts the same.'));
+  c.appendChild(el('p','muted small',PN+' grows when you log, not when you eat less. Every log counts the same.'));
   root.appendChild(c);
   var lk=lookOf(v),cc=el('div','card');cc.appendChild(el('h2',null,'Character'));var pr=el('div','pickrow');
   CHAR_KEYS.forEach(function(k){var b=el('button','pickbtn');b.type='button';b.setAttribute('aria-pressed',String(lk.c===k));var m=baoEl(64,3,[],k);m.dataset.fixed='1';m.dataset.mood='idle';b.appendChild(m);b.appendChild(el('span',null,CH[k].name));
@@ -1031,7 +1031,7 @@ function renderBao(root,v){
 function renderTabs(){
   var t=$('#tabs'),inn=$('.in',t);inn.textContent='';
   [['today','Today'],['week','Week'],['journey','Journey'],['bao','Bao']].forEach(function(x){
-    var b=el('button','tab');b.appendChild(icon(x[0]));b.appendChild(el('span',null,x[1]));if(tab===x[0])b.setAttribute('aria-current','page');
+    var b=el('button','tab');b.appendChild(icon(x[0]));b.appendChild(el('span',null,x[0]==='bao'?PN.slice(0,9):x[1]));if(tab===x[0])b.setAttribute('aria-current','page');
     b.onclick=function(){tab=x[0];lsSet('tab',tab);window.scrollTo(0,0);render()};inn.appendChild(b);
   });t.hidden=false;
 }
@@ -1063,10 +1063,10 @@ function render(){
       var s=el('div','setup');var b=baoEl(150,1,[]);b.dataset.mood='idle';s.appendChild(b);s.appendChild(el('h1',null,'Ask AJ for your Bao link'));
       s.appendChild(el('p',null,'Open the link he sends you once on this phone and Bao will be ready.'));
       var pf=el('div','paste'),pl=field('Or paste your Bao link here',{ph:'https://ajthereal.github.io/hq/bao/#setup=...'}),pe=el('p','err'),pb=el('button','btn','Connect Bao');pe.setAttribute('role','alert');
-      pb.onclick=function(){var c=parseLink(pl.input.value);if(!c){pe.textContent='That does not look like a Bao link. Copy the whole link AJ sent and paste it here.';return}
+      pb.onclick=function(){var c=parseLink(pl.input.value);if(c&&c.err){pe.textContent=c.err;return}if(!c){pe.textContent='That does not look like a Bao link. Copy the whole link AJ sent and paste it here.';return}
         try{localStorage.setItem('bao-cfg',JSON.stringify(c))}catch(e){pe.textContent='This browser would not save the link. Turn off Private Browsing and try again.';return}
         CFG=c;render();flush()};
-      pf.appendChild(pl.wrap);pf.appendChild(pe);pf.appendChild(pb);s.appendChild(pf);root.appendChild(s);$('#tabs').hidden=true;$('#fabs').hidden=true;return;
+      if(SETUP_ERR)pe.textContent=SETUP_ERR;pf.appendChild(pl.wrap);pf.appendChild(pe);pf.appendChild(pb);s.appendChild(pf);root.appendChild(s);$('#tabs').hidden=true;$('#fabs').hidden=true;return;
     }
     if(!lsGet('onb',false)){
       if(!(loadedOnce||DEMO||(D.profile&&D.profile.who)||Date.now()-BOOT>3000)){$('#tabs').hidden=true;$('#fabs').hidden=true;return}
@@ -1087,7 +1087,7 @@ function showOnboarding(){
     o.textContent='';
     if(i<3){var b=baoEl(190,i===2?2:1,[],pick);b.dataset.mood=cards[i].m;b.dataset.fixed='1';o.appendChild(b);o.appendChild(el('h1',null,cards[i].t));o.appendChild(el('p',null,cards[i].p))}
     else{
-      var b2=baoEl(150,2,[],pick);b2.dataset.mood='happy';b2.dataset.fixed='1';o.appendChild(b2);o.appendChild(el('h1',null,'Pick your buddy'));o.appendChild(el('p',null,'You can change this any time on the Bao tab.'));
+      var b2=baoEl(150,2,[],pick);b2.dataset.mood='happy';b2.dataset.fixed='1';o.appendChild(b2);o.appendChild(el('h1',null,'Pick your buddy'));o.appendChild(el('p',null,'You can change this any time on the last tab.'));
       var pr=el('div','pickrow');CHAR_KEYS.forEach(function(k){var bt=el('button','pickbtn');bt.type='button';bt.setAttribute('aria-pressed',String(pick===k));var m=baoEl(64,3,[],k);m.dataset.fixed='1';m.dataset.mood='idle';bt.appendChild(m);bt.appendChild(el('span',null,CH[k].name));bt.onclick=function(){pick=k;draw()};pr.appendChild(bt)});o.appendChild(pr);
     }
     var pg=el('div','pg');for(var j=0;j<4;j++)pg.appendChild(el('i',j===i?'on':''));o.appendChild(pg);
@@ -1125,7 +1125,7 @@ function demoApi(action,b){
     setTimeout(function(){
       var o=JSON.parse(JSON.stringify(b));
       if(action==='load')return res(JSON.parse(JSON.stringify(DM)));
-      if(action==='estimate'){if(qs.get('fail')==='1')return res({error:'quota',message:'Bao has looked at too many photos for now. Try again in a minute, or type the calories.'});
+      if(action==='estimate'){if(qs.get('fail')==='1')return res({error:'quota',message:'Too many photos were looked at for now. Try again in a minute, or type the calories.'});
         return res({ok:true,photo:'demo',name:'Nasi goreng with fried egg',items:[{name:'Nasi goreng',grams:260,kcal:520,protein:14},{name:'Fried egg',grams:50,kcal:90,protein:6}],kcal:640,kcalLo:520,kcalHi:780,protein:22,confidence:'medium'})}
       if(action==='log'){DM.logs.push(o.entry);return res({ok:true})}
       if(action==='void'){DM.logs=DM.logs.filter(function(l){return l.id!==o.id});return res({ok:true})}
@@ -1145,14 +1145,15 @@ function parseLink(text){
   var m=/setup=([A-Za-z0-9_\-]+)/.exec(String(text))||/^\s*([A-Za-z0-9_\-]{20,})\s*$/.exec(String(text));if(!m)return null;
   try{
     var b=m[1].replace(/-/g,'+').replace(/_/g,'/');while(b.length%4)b+='=';
-    var o=JSON.parse(atob(b));if(o&&/^https:\/\//.test(o.u||'')&&o.t)return {u:o.u,t:o.t}
+    var o=JSON.parse(atob(b));if(o&&/^https:\/\//.test(o.u||'')&&o.t){if(/\/dev\/?$/.test(o.u))return {err:'This link points to a test address. Ask AJ for a new link.'};return {u:o.u,t:o.t}}
   }catch(e){}
   return null;
 }
 // In Safari the #setup part stays in the address bar, so Add to Home Screen captures it (a Home Screen app has its own storage).
 // Inside the Home Screen app it is saved and then removed from the address.
+var SETUP_ERR='';
 function readSetup(){
-  var c=parseLink(location.hash);if(!c)return;
+  var c=parseLink(location.hash);if(!c)return;if(c.err){SETUP_ERR=c.err;return}
   try{localStorage.setItem('bao-cfg',JSON.stringify(c))}catch(e){}
   if(isStandalone()){try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}}
 }
@@ -1168,6 +1169,7 @@ function boot(){
   setInterval(function(){if(!document.hidden&&(Q.length||PEND.some(function(p){return p.status==='looking'})))flush()},45000);
   setTimeout(function(){if(!lsGet('onb',false))render()},3300);
   render();
+  if(SETUP_ERR&&CFG)toast(SETUP_ERR);
   if(CFG){flush();if(qs.get('weigh')==='1')setTimeout(openWeigh,400);if(qs.get('manual')==='1')setTimeout(function(){openManual()},400);if(qs.get('edit')==='1')setTimeout(function(){var l=view().logs.filter(function(x){return x.date===NOW.date}).pop();if(l)openEntry(l)},500)}
   if(DEMO)window.__bao={addDemoPhoto:function(dataUrl,takenMs){var b64=dataUrl.split(',')[1],id=uid('p'),w=curWhen(),taken=null;if(takenMs){var tk=jk(new Date(takenMs));taken={date:tk.date,ts:tk.ts,h:tk.h,m:tk.m}}putImg(id,b64);putThumb(id,dataUrl);PEND.unshift({id:id,status:'looking',ts:w.ts,date:w.date,meal:mealOf(w.h+w.m/60),msg:'',taken:taken});setMood('eat',1600);requestRender();processPend()}};
 }

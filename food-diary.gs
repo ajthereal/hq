@@ -47,9 +47,17 @@ function baoPrepare_() {
     else baoEnsureWho_(n);
   });
 }
+// The link must carry the public web app address (ends in /exec). A test address (/dev) would not work on her phone.
+function baoUrl_() {
+  const set = PropertiesService.getScriptProperties().getProperty('BAO_URL'), url = set || ScriptApp.getService().getUrl();
+  if (set ? !(/^https:\/\/script\.google\.com\/macros\/s\/.+\/exec$/.test(set)) : /\/dev$/.test(url) || !url) return '';
+  return url;
+}
+const BAO_URL_STEPS = 'No setup link was made, because the web app address is not final. Copy the Web app URL ending in /exec from Deploy > Manage deployments, add it in Project Settings > Script properties as BAO_URL (it must start with https://script.google.com/macros/s/ and end with /exec), then run this again.';
 function baoLink_(token) {
-  const json = JSON.stringify({ u: ScriptApp.getService().getUrl(), t: token });
-  return 'https://ajthereal.github.io/hq/bao/#setup=' + Utilities.base64EncodeWebSafe(Utilities.newBlob(json).getBytes()).replace(/=+$/, '');
+  const url = baoUrl_();
+  if (!url) return null;
+  return 'https://ajthereal.github.io/hq/bao/#setup=' + Utilities.base64EncodeWebSafe(Utilities.newBlob(JSON.stringify({ u: url, t: token })).getBytes()).replace(/=+$/, '');
 }
 function baoRandom_() {
   const chars = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -66,10 +74,9 @@ function baoSetup() {
   baoPrepare_();
   BAO_WHO = 'cynthia';
   if (!baoRead_('foodusual').length) BAO_SEED.forEach(r => baoAppend_('foodusual', { id: r[0], name: r[1], kcal: r[2], protein: r[3], icon: r[4], order: r[5], void: r[6], need: r[7], who: 'cynthia' }));
-  const url = ScriptApp.getService().getUrl();
-  Logger.log('Bao setup link (send to Cynthia, one time):\n' + baoLink_(p.getProperty('BAO_TOKEN')));
+  const link = baoLink_(p.getProperty('BAO_TOKEN'));
+  Logger.log(link ? 'Bao setup link (send to Cynthia, one time):\n' + link : BAO_URL_STEPS);
   if (!p.getProperty('GEMINI_KEY')) Logger.log('Still to do: add GEMINI_KEY in Project Settings > Script properties.');
-  if (/\/dev$/.test(url)) Logger.log('Note: this web app URL ends in /dev. Deploy it first (step 4), then run baoSetup again for the final link.');
 }
 
 // Adds another person. who = short code (letters and numbers), nameMatch = part of their name in Family Health.
@@ -83,7 +90,8 @@ function baoAddUser(who, nameMatch) {
   let tok = Object.keys(users).filter(t => users[t].who === who)[0];
   if (!tok) { tok = baoRandom_(); users[tok] = { who: who, pid: hits[0].id, match: m }; p.setProperty('BAO_USERS', JSON.stringify(users)); }
   baoPrepare_();
-  Logger.log('Bao setup link for ' + hits[0].name + ' (' + who + '). Open it once on their iPhone:\n' + baoLink_(tok));
+  const link = baoLink_(tok);
+  Logger.log(link ? 'Bao setup link for ' + hits[0].name + ' (' + who + '). Open it once on their iPhone:\n' + link : BAO_URL_STEPS);
 }
 function baoAddAJ() { baoAddUser('aj', 'Ivan'); }
 
@@ -99,9 +107,9 @@ function bao_(b) {
   if (a === 'load') return baoLoad_();
   if (a === 'estimate') return baoEstimate_(b);
   const writes = { log: baoLog_, void: baoVoid_, edit: baoEdit_, weighsave: baoWeighSave_, state: baoState_, usual: baoUsual_ };
-  if (!writes[a]) return { error: 'bad-request', message: 'Bao asked for something this server does not know.' };
+  if (!writes[a]) return { error: 'bad-request', message: 'The app asked for something this server does not know.' };
   const lock = LockService.getScriptLock();
-  try { lock.waitLock(30000); } catch (e) { return { error: 'busy', message: 'The sheet is busy. Bao will try again in a moment.' }; }
+  try { lock.waitLock(30000); } catch (e) { return { error: 'busy', message: 'The sheet is busy. It will try again in a moment.' }; }
   try { return writes[a](b); } finally { lock.releaseLock(); }
 }
 
@@ -201,7 +209,7 @@ function baoLoad_() {
   let usual = baoRead_('foodusual').filter(r => baoRowWho_(r) === BAO_WHO);
   if (!usual.length) { // first time for this person: give them the starting usuals
     const lock = LockService.getScriptLock();
-    try { lock.waitLock(20000); } catch (e) { return { error: 'busy', message: 'The sheet is busy. Bao will try again in a moment.' }; }
+    try { lock.waitLock(20000); } catch (e) { return { error: 'busy', message: 'The sheet is busy. It will try again in a moment.' }; }
     try {
       if (!baoRead_('foodusual').some(r => baoRowWho_(r) === BAO_WHO)) {
         BAO_SEED.forEach(r => baoAppend_('foodusual', { id: (BAO_WHO === 'cynthia' ? '' : BAO_WHO + '-') + r[0], name: r[1], kcal: r[2], protein: r[3], icon: r[4], order: r[5], void: r[6], need: r[7], who: BAO_WHO }));
@@ -316,7 +324,7 @@ function baoWeighSave_(b) {
 function baoEstimate_(b) {
   const p = PropertiesService.getScriptProperties();
   const key = p.getProperty('GEMINI_KEY');
-  if (!key) return { error: 'nokey', message: 'Bao cannot look at photos yet. AJ needs to add the Gemini key.' };
+  if (!key) return { error: 'nokey', message: 'Photos cannot be looked at yet. AJ needs to add the Gemini key.' };
   const img = String(b.image || ''), pid = String(b.photoId || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 40), fid = pid ? BAO_WHO + '-' + pid : '';
   if (img.length < 500) return { error: 'bad-request', message: 'The photo did not arrive. Please try again.' };
   if (img.length > 6000000) return { error: 'bad-request', message: 'The photo is too big. Please try again.' };
@@ -346,21 +354,21 @@ function baoEstimate_(b) {
       })
     });
     code = res.getResponseCode(); txt = res.getContentText();
-  } catch (err) { return { error: 'server', message: 'Bao could not reach the photo service. Try again in a moment, or type the calories.', photo: photo }; }
-  if (code === 429) return { error: 'quota', message: 'Bao has looked at too many photos for now. Try again in a minute, or type the calories.', photo: photo };
+  } catch (err) { return { error: 'server', message: 'The photo service could not be reached. Try again in a moment, or type the calories.', photo: photo }; }
+  if (code === 429) return { error: 'quota', message: 'Too many photos were looked at for now. Try again in a minute, or type the calories.', photo: photo };
   if (code === 401 || code === 403) return { error: 'gemini', message: 'The photo service refused the key. AJ needs to check the Gemini key.', photo: photo };
-  if (code === 400) return { error: 'badphoto', message: 'Bao could not use that photo. Try another one, or type the calories.', photo: photo };
+  if (code === 400) return { error: 'badphoto', message: 'That photo could not be used. Try another one, or type the calories.', photo: photo };
   if (code !== 200) return { error: 'server', message: 'The photo service had a problem (' + code + '). Try again, or type the calories.', photo: photo };
   let o;
   try {
     const t = JSON.parse(txt).candidates[0].content.parts.map(x => x.text || '').join('');
     o = JSON.parse(t.replace(/^```(?:json)?/i, '').replace(/```$/, '').trim());
-  } catch (err) { return { error: 'bad-answer', message: 'Bao could not read the answer for that photo. Try again, or type the calories.', photo: photo }; }
+  } catch (err) { return { error: 'bad-answer', message: 'The answer for that photo could not be read. Try again, or type the calories.', photo: photo }; }
   if (o.isFood === false) return { error: 'notfood', message: o.message ? String(o.message).slice(0, 160) : 'That does not look like food.', photo: photo };
   const num = (x) => { const n = Math.round(Number(x)); return isFinite(n) && n >= 0 ? n : 0; };
   const items = (Array.isArray(o.items) ? o.items : []).slice(0, 12).map(i => ({ name: String(i.name || '').slice(0, 60), grams: num(i.grams), kcal: num(i.kcal), protein: num(i.protein) }));
   const kcal = num(o.kcal) || items.reduce((s, i) => s + i.kcal, 0);
-  if (!kcal) return { error: 'bad-answer', message: 'Bao could not work out calories for that photo. Type them instead.', photo: photo };
+  if (!kcal) return { error: 'bad-answer', message: 'Calories could not be worked out for that photo. Type them instead.', photo: photo };
   const lo = num(o.kcalLo) || Math.round(kcal * 0.8), hi = num(o.kcalHi) || Math.round(kcal * 1.2);
   const out = {
     ok: true, photo: photo, name: String(o.name || 'Meal').slice(0, 80), items: items, kcal: kcal, kcalLo: Math.min(lo, kcal), kcalHi: Math.max(hi, kcal),

@@ -4118,6 +4118,9 @@ function actErr(j,what){if(!j)return 'No answer from the Sheet. '+what+' was not
 var GP_TITLE=/\s(Blue Diamond|Brand Representative|Diamond|Emerald|Ruby|Lapis|Gold|Silver|Platinum|Pearl|Sapphire|Bronze)$/;
 var GP_MON=['january','february','march','april','may','june','july','august','september','october','november','december'];
 function gpNum(s){s=String(s).trim();if(s==='-'||s==='')return null;if(!/^\d{1,3}(,\d{3})*(\.\d+)?$|^\d+(\.\d+)?$/.test(s))return NaN;return parseFloat(s.replace(/,/g,''))}
+/* File named yyyymmddhhmm (e.g. 202612020828.pdf) sets the as-of date, so it wins over the PDF's creation date */
+function gpNameDate(n){var m=/(?:^|\D)(20\d{2})(\d{2})(\d{2})(\d{2})(\d{2})(?!\d)/.exec(String(n||''));if(!m)return '';
+ var mo=+m[2],d=+m[3],h=+m[4],mi=+m[5];if(mo<1||mo>12||d<1||h>23||mi>59||d>new Date(+m[1],mo,0).getDate())return '';return m[1]+'-'+m[2]+'-'+m[3]}
 function gpDate(cd){var m=/^D:(\d{4})(\d{2})(\d{2})(\d{2})?(\d{2})?(\d{2})?(Z|[+-]\d{2}'?\d{2}'?)?/.exec(String(cd||''));if(!m)return '';
  var ms=Date.UTC(+m[1],+m[2]-1,+m[3],+(m[4]||0),+(m[5]||0),+(m[6]||0)),z=m[7];
  if(z&&z!=='Z'){var o=/([+-])(\d{2})'?(\d{2})/.exec(z);ms-=(o[1]==='-'?-1:1)*((+o[2])*60+(+o[3]))*60000}
@@ -4186,8 +4189,8 @@ function gpStart(file){
   var pgs=[],i;var chain=Promise.resolve();
   for(i=1;i<=doc.numPages;i++)(function(n){chain=chain.then(function(){return doc.getPage(n)}).then(function(p){return p.getTextContent()}).then(function(tc){pgs.push(tc.items.map(function(it){return {s:it.str,x:it.transform[4],y:it.transform[5]}}))})})(i);
   return chain.then(function(){return doc.getMetadata()}).then(function(md){return {pages:pgs,cd:md&&md.info&&md.info.CreationDate}})}).then(function(r){
-  var P=gpParse(r.pages),asof=gpDate(r.cd);gpFix(P);var errs=gpCheck(P);
-  if(!asof)errs.push('The PDF has no creation date, so the as-of date is unknown');
+  var P=gpParse(r.pages),asof=gpNameDate(file.name)||gpDate(r.cd);gpFix(P);var errs=gpCheck(P);
+  if(!asof)errs.push('The PDF has no creation date and the file name is not yyyymmddhhmm, so the as-of date is unknown');
   if(errs.length){fail('The PDF did not pass the check','Nothing was saved. '+(P.rows.length?P.rows.length+' rows were read.':''),errs);return}
   return getTab('teamdata').then(function(j){
    if(j.error||!j.rows){fail('Could not read the Sheet','Nothing was saved. Check your connection and try again.');return}

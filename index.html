@@ -1917,7 +1917,7 @@ function teamModel(){
  TDATA.forEach(function(r){
   if(r.type==='cfg')cfg[r.scope]={v:nf(r.value),p:r.period||'',n:r.note||''};
   else if(r.type==='tov'&&r.period){(tov[r.period]=tov[r.period]||{})[r.scope]=nf(r.value);if(r.scope==='org'&&r.note)tov[r.period]._n=r.note}});
- var ps=Object.keys(tov).filter(function(p){return tov[p].org!=null}).sort();
+ var ps=Object.keys(tov).filter(function(p){return tov[p].org!=null&&(!MONPICK||p<=MONPICK)}).sort();
  if(ps.length<2)return null;
  var cur=ps[ps.length-1],prev=ps[ps.length-2],C=tov[cur],P=tov[prev];
  var gm=cfg.growth_min?cfg.growth_min.v:.1,gs=cfg.growth_stretch?cfg.growth_stretch.v:.2,cr=cfg.comm_rate?cfg.comm_rate.v:.05;
@@ -1936,19 +1936,20 @@ function teamModel(){
 function usd(n){return 'USD '+num(n)}
 function bigM(v){return v===0?'0':(v/1e6).toLocaleString('en-US',{maximumFractionDigits:1})+'M'}
 function gStat(r){if(r.g===null)return r.c>0?['pan','New']:['pan','Empty'];if(r.early)return ['pan','Early month'];var v=r.pj;if(v>=r.str)return ['reached','Stretch pace'];if(v>=r.min)return ['track','On pace'];return r.gp<0?['urgent','Falling']:['behind','Below pace']}
-function pvData(){
- var o={m:{},a:{},tree:null,p:'',lo:'',hi:''};
- TDATA.forEach(function(r){if(r.type==='pv'){var p=String(r.period||'').slice(0,7);if(p>o.p)o.p=p}});
+function pvData(mo){
+ var o={m:{},a:{},tree:null,p:'',lo:'',hi:''},tp='';
+ /* mo is only given by Monitoring when a past month is picked: that exact month, its own goals tree (or the nearest earlier one) */
+ TDATA.forEach(function(r){if(r.type==='pv'){var p=String(r.period||'').slice(0,7);if(mo?p===mo:p>o.p)o.p=p}});
  TDATA.forEach(function(r){
   if(r.type==='pv'){if(String(r.period||'').slice(0,7)!==o.p)return;var l=(r.note||'').match(/ltsv:([\d.,]+)/),a=(r.note||'').match(/asof:(\d{4}-\d{2}-\d{2})/),k=String(r.scope).toUpperCase(),d=a?a[1]:'';
    if(o.m[k]&&d<o.a[k])return;
    o.m[k]={g:nf(r.value),l:l?nf(l[1]):nf(r.value)};o.a[k]=d;
    if(d>o.hi)o.hi=d}
-  else if(r.type==='mon'&&r.scope==='tree'){try{o.tree=JSON.parse(r.note)}catch(e){}}});
+  else if(r.type==='mon'&&r.scope==='tree'){var rp=String(r.period||'').slice(0,7);if(mo&&(rp>mo||rp<tp))return;try{o.tree=JSON.parse(r.note);tp=rp}catch(e){}}});
  if(!o.hi||!o.tree)return null;
  /* a person whose own latest as-of is more than 4 days behind the newest file is no longer in the genealogy */
  Object.keys(o.m).forEach(function(k){var d=o.a[k];if(!d||dn(o.hi)-dn(d)>4)delete o.m[k];else if(!o.lo||d<o.lo)o.lo=d});
- LEAD.forEach(function(m){var x=o.m[LKEY[m.n]];if(x)m.v=x.g});
+ if(!mo)LEAD.forEach(function(m){var x=o.m[LKEY[m.n]];if(x)m.v=x.g});
  return o}
 function pvSrc(P){return 'Genealogy data as of '+dLab(P.lo)+(P.hi>P.lo?', AJ per '+dLab(P.hi):'')}
 function pvPace(P){var y=+P.p.slice(0,4),mo=+P.p.slice(5,7),dim=new Date(y,mo,0).getDate(),t=isoOf(TD);
@@ -2136,7 +2137,12 @@ function teamRep(){return '<div class="card"><h2>Daily report to upline</h2><p>B
 /* ---------- Monitoring: Focus, Team, Rising, Genealogy, Rhythm. All people and numbers come from the Sheet (teamdata, treenodes). ---------- */
 var MTABS=['Focus','Team','Rising','Genealogy','Rhythm'];
 var MRK={urgent:0,behind:1,track:2,pan:3,reached:4};
-function monMonth(){return isoOf(TD).slice(0,7)}
+var MONPICK='';
+function monMonth(){return MONPICK||isoOf(TD).slice(0,7)}
+/* months that have numbers in the Sheet, plus this month, newest last, for the month picker */
+function monMonths(){var s={};s[isoOf(TD).slice(0,7)]=1;TDATA.forEach(function(r){var p=String(r.period||'').slice(0,7);if((r.type==='pv'||(r.type==='tov'&&r.scope==='org'))&&/^\d{4}-\d\d$/.test(p))s[p]=1});return Object.keys(s).sort().slice(-6)}
+function monPicker(P,M){var cur=MONPICK||(P?P.p:M?M.cur:isoOf(TD).slice(0,7)),ms=monMonths();if(ms.indexOf(cur)<0)ms.push(cur);ms.sort();
+ return '<div class="seg" style="margin:6px 0;flex-wrap:wrap" aria-label="Month">'+ms.map(function(x){return '<button class="chip" style="min-height:44px" data-mm="'+x+'" aria-pressed="'+(x===cur)+'">'+monMName(x).slice(0,3)+' '+x.slice(0,4)+'</button>'}).join('')+'</div>'}
 function monMName(mo){return RMN[+mo.slice(5,7)-1]}
 /* day-of-month facts for the month the numbers are about */
 function monT(P){var pp=pvPace(P),t=isoOf(TD),dim=new Date(+P.p.slice(0,4),+P.p.slice(5,7),0).getDate(),dd=pp.live?+t.slice(8,10):dim;
@@ -2217,7 +2223,7 @@ function focPush(mo){
   else focFail(actErr(j,'Your choice')+' It is kept on this device.')
  }).catch(function(){focFail('Could not reach the Sheet. Your choice was not saved there, it is kept on this device.')})}
 function focPick(){
- var mo=monMonth(),sel=monSel(mo)||[],P0=pvData();
+ var mo=monMonth(),sel=monSel(mo)||[],P0=pvData(MONPICK);
  if(!P0){toast('No team numbers in the Sheet yet, so there is nobody to choose from');return}
  var BR=monBR(P0);
  sheet('<h3>Who to watch in '+monMName(mo)+'</h3><p class="meta" style="margin:0">Tap a name to add or remove it. Each change is saved to your Sheet.</p><div class="chips" style="flex-wrap:wrap;margin-top:10px">'+
@@ -2368,13 +2374,14 @@ function monRising(){
 /* ---- Rhythm: rhythm, meeting attendance and convention on one page, the daily report at the bottom ---- */
 function monRhythm(){return teamRhythm().concat(teamMeet(),teamConv(),[teamRep()]).filter(Boolean)}
 function team(){
- var M=teamModel(),P=pvData();
+ var M=teamModel(),P=pvData(MONPICK);
  if(MTABS.indexOf(teamTab)<0)teamTab='Focus';
  var h='<div class="top"><div class="stats"><span style="color:var(--mute)">'+(M?pLab(M.cur)+(M.note?' · '+esc(M.note):''):'Team')+'</span></div><div class="capsule"><button data-act="menu" aria-label="Menu">'+ic('dots',20)+'</button><button data-add="today" aria-label="Add">'+ic('plus',22)+'</button></div></div>';
  h+='<div class="hrow"><h1>Monitoring</h1><small>'+(M?pLab(M.cur):'')+'</small></div><p class="sub">PT. Alvacy Hana Utama</p>';
  h+=tErr()+'<div style="margin:6px 0">'+(P?fresh(P):'<span class="meta">No genealogy data yet</span>')+genUpBtn()+'</div>';
  h+='<div class="seg mtabs">'+MTABS.map(function(t){return '<button class="chip" data-tt="'+t+'" aria-pressed="'+(teamTab===t)+'">'+t+'</button>'}).join('')+'</div>';
  if(teamTab==='Genealogy')return h+genealogyPage();
+ if(teamTab!=='Rising')h+=monPicker(P,M);
  var c=teamTab==='Focus'?monFocus(P):teamTab==='Team'?monTeam(P):teamTab==='Rising'?monRising():monRhythm();
  return h+(wide()?'<div class="tgrid">'+c.join('')+'</div>':c.join(''))}
 
@@ -3965,6 +3972,7 @@ function renderNav(){
   n.innerHTML='<div class="side"><div class="brand">HQ</div>'+SIDE.map(function(g){return '<div class="grp">'+g[0]+'</div>'+g[1].map(function(x){return '<button class="it" data-tab="'+x[0]+'"'+(navOn(x[0])?' aria-current="page"':'')+'>'+ic(x[1],20)+x[2]+(x[0]==='today'&&late?'<span class="bd">'+late+'</span>':'')+'</button>'}).join('')}).join('')+'<div class="foot" style="padding:12px 0 0"><button class="it" data-tab="more"'+(tab==='more'?' aria-current="page"':'')+'>'+ic('gear',20)+'Settings &amp; sync</button></div></div>';return}
  n.innerHTML='<div class="in"><div class="pillnav">'+NAV.map(function(x){return '<button data-tab="'+x[0]+'"'+(navOn(x[0])?' aria-current="page"':'')+'>'+ic(x[1],22)+x[2]+(x[0]==='today'&&late?'<span class="bd" aria-label="'+late+' overdue">'+late+'</span>':'')+'</button>'}).join('')+'</div></div>'}
 function render(keep){
+ if(tab!=='team')MONPICK='';
  try{renderInner(keep)}catch(e){
   try{console.error(e)}catch(_){}
   $('#app').innerHTML='<div class="missed"><b>This screen did not load</b><p class="meta" style="margin:6px 0 0">Something in the data did not look right ('+esc(String(e&&e.message||e).slice(0,90))+'). Nothing was lost. Try another tab, or reopen HQ.</p><button class="btn" data-tab="today">Back to Today</button></div>';
@@ -4126,12 +4134,14 @@ function gpParse(pages){
  lines.forEach(function(L){
   var t=L.t;if(t.length<6||!/^\d{1,2}$/.test(t[0]))return;
   var n=t.length,fx=t[n-1],lt=t[n-2],gs=t[n-3],bb=t[n-4],mid=t.slice(1,n-4);
-  if(!/^\d+$/.test(bb)||!/^\d+$|^-$/.test(fx)||!/^[\d,]+\.\d+$|^-$/.test(lt)||!/^[\d,]+\.\d+$/.test(gs))return;
+  /* a new month starts with every figure shown as "-" (zero), so a dash is accepted in all four number columns */
+  if(!/^\d+$|^-$/.test(bb)||!/^\d+$|^-$/.test(fx)||!/^[\d,]+\.\d+$|^-$/.test(lt)||!/^[\d,]+\.\d+$|^-$/.test(gs))return;
   var name,title,m=GP_TITLE.exec(' '+mid.join(' ').replace(/\s+/g,' '));
   if(m){title=m[1];name=(' '+mid.join(' ').replace(/\s+/g,' ')).slice(0,m.index).trim()}
   else if(mid.length>=2){title=mid[mid.length-1];name=mid.slice(0,-1).join(' ')}
   else{errors.push('Could not tell the title from the name on level '+t[0]+': '+mid.join(' '));return}
-  rows.push({lvl:+t[0],name:name,title:title,bblk:+bb,gsv:gpNum(gs),ltsv:gpNum(lt),flex:gpNum(fx)})});
+  var gv=gpNum(gs),lv=gpNum(lt);
+  rows.push({lvl:+t[0],name:name,title:title,bblk:bb==='-'?0:+bb,gsv:gv===null?0:gv,ltsv:lv===null&&+t[0]>0?0:lv,flex:gpNum(fx)})});
  return {period:period,rows:rows,errors:errors}}
 function gpCheck(P){
  var e=P.errors.slice(),R=P.rows;
@@ -4150,6 +4160,16 @@ function gpCheck(P){
  R.forEach(function(r){if(r._p>=0&&r.ltsv!==null&&!isNaN(r.ltsv))sum[r._p]+=r.ltsv});
  R.forEach(function(r,k){if(r.lvl===0)return;var want=r.gsv+sum[k];if(Math.abs(want-r.ltsv)>0.01)e.push('LTSV does not add up for "'+r.name+'": the PDF says '+gpFmt(r.ltsv)+', own GSV plus the legs below gives '+gpFmt(want))});
  return e}
+/* Nu Skin's LTSV can lag on the first days of a month: a person shows LTSV 0.00 while people below them already have GSV.
+   Only that exact case is repaired (PDF LTSV is 0 but own GSV plus the legs below is more). The LTSV is rebuilt bottom-up from GSV and listed in P.fixed.
+   Any other mismatch is still refused by gpCheck. */
+function gpFix(P){var R=P.rows,st=[],par=[],i;P.fixed=[];
+ R.forEach(function(r,k){st.length=r.lvl;par[k]=r.lvl>0&&st[r.lvl-1]!=null?st[r.lvl-1]:-1;st[r.lvl]=k});
+ var sum=R.map(function(){return 0});
+ for(i=R.length-1;i>0;i--){var r=R[i];if(isNaN(r.gsv)||r.gsv===null)return;
+  var want=r.gsv+sum[i];
+  if(r.ltsv===0&&want>0.005){P.fixed.push({name:r.name,was:0,now:want});r.ltsv=Math.round(want*100)/100}
+  if(par[i]>=0&&r.ltsv!==null&&!isNaN(r.ltsv))sum[par[i]]+=r.ltsv}}
 function gpFmt(n){return n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})}
 function gpSummary(P){var R=P.rows,root=R[0],legs=R.filter(function(r){return r.lvl===1}),org=root.gsv;legs.forEach(function(l){org+=l.ltsv});return {org:org,personal:root.gsv,legs:legs}}
 /*GP-PARSER-END*/
@@ -4166,7 +4186,7 @@ function gpStart(file){
   var pgs=[],i;var chain=Promise.resolve();
   for(i=1;i<=doc.numPages;i++)(function(n){chain=chain.then(function(){return doc.getPage(n)}).then(function(p){return p.getTextContent()}).then(function(tc){pgs.push(tc.items.map(function(it){return {s:it.str,x:it.transform[4],y:it.transform[5]}}))})})(i);
   return chain.then(function(){return doc.getMetadata()}).then(function(md){return {pages:pgs,cd:md&&md.info&&md.info.CreationDate}})}).then(function(r){
-  var P=gpParse(r.pages),asof=gpDate(r.cd),errs=gpCheck(P);
+  var P=gpParse(r.pages),asof=gpDate(r.cd);gpFix(P);var errs=gpCheck(P);
   if(!asof)errs.push('The PDF has no creation date, so the as-of date is unknown');
   if(errs.length){fail('The PDF did not pass the check','Nothing was saved. '+(P.rows.length?P.rows.length+' rows were read.':''),errs);return}
   return getTab('teamdata').then(function(j){
@@ -4181,6 +4201,7 @@ function gpStart(file){
 function gpPreview(){
  var S=GPST,P=S.P,sm=gpSummary(P),R=P.rows,prev=S.prev,h='<h3>Genealogy PDF</h3><p class="meta" style="margin:0">'+pLab(P.period)+' · as of '+dLab(S.asof)+' · '+R.length+' people</p>';
  if(S.redo)h+='<p class="meta" style="margin:0">The Sheet already has a snapshot for this day with other numbers. Saving replaces it.</p>';
+ if(P.fixed&&P.fixed.length)h+='<p class="meta" style="margin:0">Nu Skin showed LTSV 0.00 for '+P.fixed.map(function(x){return esc(x.name)}).join(', ')+' while people below them already had volume. HQ worked their LTSV out from the GSV in the PDF.</p>';
  var row=function(a,b){return '<div class="lt"><b>'+esc(a)+'</b><span class="meta">'+esc(b)+'</span></div>'};
  h+=row('Org TOV',gpFmt(sm.org))+row('Personal (root GSV)',gpFmt(sm.personal));
  h+='<div class="lbl">Legs</div>'+sm.legs.map(function(l){return row(l.name,gpFmt(l.ltsv))}).join('');
@@ -4544,6 +4565,7 @@ document.addEventListener('click',function(e){
   nb.querySelector('#ns').onclick=function(){var v=nb.querySelector('#nd').value;if(!v){toast('Pick a date first');return}if(pp.raw){pp.raw.nextDate=v;pp.raw.nextAction=nb.querySelector('#nt2').value.trim();savePeople()}nb.remove();render(true);toast('Follow-up saved');haptic()};return}
  if(d.jump){var idx=PITEMS.findIndex(function(x){return x.k==='l'&&x.l===d.jump});while(PSHOWN<=idx&&PSHOWN<PITEMS.length)appendChunk();var t2=document.getElementById('L'+d.jump);if(t2)t2.scrollIntoView({block:'start'});return}
  if(d.tt){teamTab=MTABS.indexOf(d.tt)>-1?d.tt:'Focus';render();return}
+ if(d.mm){MONPICK=/^\d{4}-\d\d$/.test(d.mm)?d.mm:'';render();return}
  if(d.fpick){focPick();return}
  if(d.fp){var fmo=monMonth(),fs=(monSel(fmo)||[]).slice(),fi=fs.indexOf(d.fp);if(fi<0)fs.push(d.fp);else fs.splice(fi,1);focSet(fmo,fs);el.setAttribute('aria-pressed',fi<0);render(true);return}
  if(d.fretry){focPush(monMonth());toast('Trying again');return}

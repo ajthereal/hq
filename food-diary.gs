@@ -106,6 +106,7 @@ function bao_(b) {
   const a = b.action;
   if (a === 'load') return baoLoad_();
   if (a === 'estimate') return baoEstimate_(b);
+  if (a === 'estimatetext') return baoEstimateText_(b);
   const writes = { log: baoLog_, void: baoVoid_, edit: baoEdit_, weighsave: baoWeighSave_, state: baoState_, usual: baoUsual_ };
   if (!writes[a]) return { error: 'bad-request', message: 'The app asked for something this server does not know.' };
   const lock = LockService.getScriptLock();
@@ -343,10 +344,40 @@ function baoEstimate_(b) {
     'Reply with JSON only: {"isFood":true,"message":"","name":"short dish name in plain English, Indonesian name in brackets if useful",' +
     '"items":[{"name":"","grams":0,"kcal":0,"protein":0}],"kcal":0,"kcalLo":0,"kcalHi":0,"protein":0,"confidence":"low|medium|high"}. ' +
     'kcal is the best guess for everything on the plate, protein is total grams.';
+  const r = baoCall_(key, p, [{ text: prompt }, { inline_data: { mime_type: 'image/jpeg', data: img } }]);
+  const out = baoShape_(r, photo);
+  if (ck && out.ok) { try { cache.put(ck, JSON.stringify(out), 21600); } catch (err) { /* caching is optional */ } }
+  return out;
+}
+
+// Guess calories from a typed description. Text only: no photo, no Drive file. Cached 6 hours per person and text.
+function baoEstimateText_(b) {
+  const p = PropertiesService.getScriptProperties();
+  const key = p.getProperty('GEMINI_KEY');
+  if (!key) return { error: 'nokey', message: 'Guessing cannot be done yet. AJ needs to add the Gemini key.' };
+  const text = String(b.text || '').replace(/\s+/g, ' ').trim();
+  if (text.length < 2) return { error: 'bad-request', message: 'Write what you had first, at least a few letters.' };
+  if (text.length > 300) return { error: 'bad-request', message: 'That is a bit long. Keep it under 300 characters.' };
+  const cache = CacheService.getScriptCache();
+  const ck = 'bao-txt-' + Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, BAO_WHO + '|' + text.toLowerCase())).slice(0, 40);
+  const hit = cache.get(ck);
+  if (hit) { try { return JSON.parse(hit); } catch (e) { /* ask again */ } }
+  const prompt = 'You are an expert in Indonesian and Asian home cooking, street food and restaurant food. Estimate what was eaten from this description: "' + text.replace(/"/g, "'") + '". ' +
+    'Estimate realistic portions as served (a typical Indonesian plate, not a diet portion) unless the description gives amounts. Include cooking oil, santan (coconut milk), sauces and sugar in drinks. ' +
+    'Give a range because descriptions are uncertain. If the text is not food or drink, set isFood to false and say so in message. ' + (b.time ? 'Time: ' + String(b.time).slice(0, 20) + '. ' : '') +
+    'Reply with JSON only: {"isFood":true,"message":"","name":"short dish name in plain English, Indonesian name in brackets if useful",' +
+    '"items":[{"name":"","grams":0,"kcal":0,"protein":0}],"kcal":0,"kcalLo":0,"kcalHi":0,"protein":0,"confidence":"low|medium|high"}. ' +
+    'kcal is the best guess for everything described, protein is total grams.';
+  const out = baoShape_(baoCall_(key, p, [{ text: prompt }]), '');
+  if (out.ok) { try { cache.put(ck, JSON.stringify(out), 21600); } catch (err) { /* caching is optional */ } }
+  return out;
+}
+
+function baoCall_(key, p, parts) {
   const list = String(p.getProperty('GEMINI_MODELS') || '').split(',').map(x => x.trim()).filter(Boolean);
   const models = list.length ? list : [p.getProperty('GEMINI_MODEL') || 'gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-flash-latest'];
   const payload = JSON.stringify({
-    contents: [{ parts: [{ text: prompt }, { inline_data: { mime_type: 'image/jpeg', data: img } }] }],
+    contents: [{ parts: parts }],
     generationConfig: { responseMimeType: 'application/json', temperature: 0.2 }
   });
   const t0 = Date.now();
@@ -369,6 +400,11 @@ function baoEstimate_(b) {
     }
     if (code === 200 || code === 401 || code === 403 || code === 400) break;
   }
+  return { code: code, txt: txt, used: used };
+}
+
+function baoShape_(r, photo) {
+  const code = r.code, txt = r.txt, used = r.used;
   if (code === 401 || code === 403) return { error: 'gemini', message: 'The photo service refused the key. AJ needs to check the Gemini key.', photo: photo };
   if (code === 400) return { error: 'badphoto', message: 'That photo could not be used. Try another one, or type the calories.', photo: photo };
   if (code !== 200) return { error: 'busy', message: 'The photo service is busy right now. It will try again.', photo: photo };
@@ -387,6 +423,5 @@ function baoEstimate_(b) {
     ok: true, photo: photo, name: String(o.name || 'Meal').slice(0, 80), items: items, kcal: kcal, kcalLo: Math.min(lo, kcal), kcalHi: Math.max(hi, kcal),
     protein: num(o.protein) || items.reduce((s, i) => s + i.protein, 0), confidence: String(o.confidence || 'medium'), model: used
   };
-  if (ck) { try { cache.put(ck, JSON.stringify(out), 21600); } catch (err) { /* caching is optional */ } }
   return out;
 }

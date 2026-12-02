@@ -53,6 +53,7 @@ h1,h2,h3,p{margin:0}
 .btn:active{transform:translateY(3px);box-shadow:0 1px 0 var(--pink-dd)}
 .btn.alt{background:#fff;color:var(--ink);border:2px solid var(--line);box-shadow:0 4px 0 var(--line)}
 .btn.alt:active{box-shadow:0 1px 0 var(--line)}
+.btn:disabled{opacity:.55}
 .btn.sm{min-height:46px;font-size:16px;width:auto;padding:0 18px}
 .row{display:flex;gap:10px;align-items:center}
 .row.wrap{flex-wrap:wrap}
@@ -638,15 +639,33 @@ function parseNum(x){var t=String(x).trim().replace(',','.');if(!/^\d*\.?\d+$|^\
 function openManual(prefill){
   var s=openSheet('Type calories'),nm=field('What did you have?',{ph:'e.g. Nasi goreng',val:prefill&&prefill.name||''}),k=field('Calories',{mode:'decimal',ph:'kcal',hint:'kcal'}),
       p=field('Protein',{mode:'decimal',ph:'grams if you know',hint:'optional'}),meal=mealOf(curWhen().h+curWhen().m/60),er=el('p','err');er.setAttribute('role','alert');
-  s.body.appendChild(nm.wrap);s.body.appendChild(k.wrap);s.body.appendChild(p.wrap);
+  var G=null,busy=false,gb=el('button','btn alt sm',PN+', guess it'),gl=el('div','muted small');gb.type='button';gl.style.cssText='margin:-6px 0 12px;min-height:20px';gl.setAttribute('aria-live','polite');
+  s.body.appendChild(nm.wrap);s.body.appendChild(gb);s.body.appendChild(gl);s.body.appendChild(k.wrap);s.body.appendChild(p.wrap);
   s.body.appendChild(chipRow(MEALS.map(function(m){return {k:m,t:cap(m)}}),meal,function(m){meal=m}));
   var gap=el('div');gap.style.height='12px';s.body.appendChild(gap);s.body.appendChild(er);
-  var b=el('button','btn','Save');b.onclick=function(){
+  var b=el('button','btn','Save');
+  function guess(fromSave){
+    var tx=nm.input.value.trim();er.textContent='';
+    if(busy)return;
+    if(tx.length<2){er.textContent='Write what you had first, then '+PN+' can guess.';nm.input.focus();return}
+    busy=true;gb.disabled=true;b.disabled=true;gl.textContent='';var lk=el('div','looking');lk.appendChild(el('span',null,PN+' is looking'));var ds=el('span','dots');ds.innerHTML='<i></i><i></i><i></i>';lk.appendChild(ds);gl.appendChild(lk);
+    api('estimatetext',{text:tx,time:curWhen().h+':'+('0'+curWhen().m).slice(-2)},60000).then(function(r){
+      busy=false;gb.disabled=false;b.disabled=false;gl.textContent='';
+      if(r&&r.ok){var lo=num(r.kcalLo)||num(r.kcal),hi=num(r.kcalHi)||num(r.kcal),mid=Math.round((lo+hi)/2);
+        G={lo:lo,hi:hi,mid:mid,items:r.items||[]};k.input.value=String(mid);p.input.value=String(Math.round(num(r.protein)));
+        gl.textContent='Guess: '+fmt(lo)+'–'+fmt(hi)+' kcal. You can change the numbers.';
+        if(fromSave){b.textContent='Looks right, save';er.textContent=''}
+      }else er.textContent=(r&&r.message)||'The guess did not work. Type the calories instead.';
+    },function(e){busy=false;gb.disabled=false;b.disabled=false;gl.textContent='';er.textContent=(e&&e.net?'The guess could not reach the sheet. Check your internet, or type the calories.':'The guess did not work. Type the calories instead.')});
+  }
+  gb.onclick=function(){guess(false)};
+  b.onclick=function(){
     var n=nm.input.value.trim(),kk=parseNum(k.input.value),pp=p.input.value.trim()?parseNum(p.input.value):0;
     if(!n){er.textContent='Add a name so you can find it later.';return}
+    if(!k.input.value.trim()&&n.length>=2){guess(true);return}
     if(isNaN(kk)||kk<0||kk>5000){er.textContent='Calories should be a number between 0 and 5000.';return}
     if(isNaN(pp)||pp<0||pp>300){er.textContent='Protein should be a number of grams between 0 and 300.';return}
-    var e=newEntry({when:prefill&&prefill.when,e:{name:n,kcal:String(Math.round(kk)),protein:String(Math.round(pp)),meal:meal,src:'manual'}});
+    var e=newEntry({when:prefill&&prefill.when,e:{name:n,kcal:String(Math.round(kk)),protein:String(Math.round(pp)),meal:meal,src:G?'ai':'manual'}});if(G&&Math.round(kk)===G.mid){e.kcalLo=String(G.lo);e.kcalHi=String(G.hi);e.items=JSON.stringify(G.items)}
     logEntry(e,prefill&&prefill.thumbId);if(prefill&&prefill.done)prefill.done();s.close();
   };s.body.appendChild(b);setTimeout(function(){nm.input.focus()},60);
 }
@@ -1130,6 +1149,8 @@ function demoApi(action,b){
       if(action==='load')return res(JSON.parse(JSON.stringify(DM)));
       if(action==='estimate'){if(qs.get('fail')==='1')return res({error:'quota',message:'Too many photos were looked at for now. Try again in a minute, or type the calories.'});
         return res({ok:true,photo:'demo',name:'Nasi goreng with fried egg',items:[{name:'Nasi goreng',grams:260,kcal:520,protein:14},{name:'Fried egg',grams:50,kcal:90,protein:6}],kcal:640,kcalLo:520,kcalHi:780,protein:22,confidence:'medium'})}
+      if(action==='estimatetext'){if(qs.get('fail')==='1')return res({error:'busy',message:'The photo service is busy right now. It will try again.'});
+        return res({ok:true,name:String(o.text).slice(0,40),items:[{name:'Guess',grams:300,kcal:640,protein:22}],kcal:640,kcalLo:550,kcalHi:750,protein:22,model:'demo'})}
       if(action==='log'){DM.logs.push(o.entry);return res({ok:true})}
       if(action==='void'){DM.logs=DM.logs.filter(function(l){return l.id!==o.id});return res({ok:true})}
       if(action==='edit'){DM.logs=DM.logs.map(function(l){return l.id===o.id?Object.assign({},l,o.fields,{id:o.newId}):l});return res({ok:true})}
@@ -1137,7 +1158,7 @@ function demoApi(action,b){
       if(action==='state'){DM.state[o.key]=o.value;return res({ok:true})}
       if(action==='usual'){var i=-1;DM.usual.forEach(function(u,j){if(u.id===o.row.id)i=j});if(o.row.void==='1'){if(i>-1)DM.usual.splice(i,1)}else if(i>-1)DM.usual[i]=Object.assign(DM.usual[i],o.row);else DM.usual.push(o.row);return res({ok:true})}
       res({error:'bad-request',message:'Unknown action'});
-    },action==='estimate'?1500:120);
+    },action==='estimate'?1500:action==='estimatetext'?900:120);
   });
 }
 

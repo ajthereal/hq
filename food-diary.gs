@@ -107,7 +107,7 @@ function bao_(b) {
   if (a === 'load') return baoLoad_();
   if (a === 'estimate') return baoEstimate_(b);
   if (a === 'estimatetext') return baoEstimateText_(b);
-  const writes = { log: baoLog_, void: baoVoid_, edit: baoEdit_, weighsave: baoWeighSave_, state: baoState_, usual: baoUsual_ };
+  const writes = { log: baoLog_, void: baoVoid_, edit: baoEdit_, weighsave: baoWeighSave_, state: baoState_, usual: baoUsual_, photo: baoPhoto_ };
   if (!writes[a]) return { error: 'bad-request', message: 'The app asked for something this server does not know.' };
   const lock = LockService.getScriptLock();
   try { lock.waitLock(30000); } catch (e) { return { error: 'busy', message: 'The sheet is busy. It will try again in a moment.' }; }
@@ -320,8 +320,8 @@ function baoWeighSave_(b) {
   return { ok: true, count: keys.length };
 }
 
-// Estimate: the photo id from the phone is the Drive file name, so a retry reuses the file, and a finished
-// estimate is cached for 6 hours so a retry never asks Gemini twice.
+// Estimate: only the Gemini call, so it returns fast on a weak connection. A finished estimate is cached for 6 hours by photo id so a retry never asks Gemini twice.
+// The phone sends the archive photo afterwards with the photo action.
 function baoEstimate_(b) {
   const p = PropertiesService.getScriptProperties();
   const key = p.getProperty('GEMINI_KEY');
@@ -331,12 +331,6 @@ function baoEstimate_(b) {
   if (img.length > 6000000) return { error: 'bad-request', message: 'The photo is too big. Please try again.' };
   const cache = CacheService.getScriptCache(), ck = fid ? 'bao-est-' + fid : '';
   if (ck) { const hit = cache.get(ck); if (hit) { try { return JSON.parse(hit); } catch (e) { /* ask again */ } } }
-  let photo = '';
-  try {
-    const folder = DriveApp.getFolderById(p.getProperty('BAO_FOLDER')), fname = fid ? 'bao-' + fid + '.jpg' : 'food-' + Utilities.formatDate(new Date(), BAO_TZ, 'yyyyMMdd-HHmmss') + '.jpg';
-    const ex = fid ? folder.getFilesByName(fname) : null;
-    photo = ex && ex.hasNext() ? ex.next().getId() : folder.createFile(Utilities.newBlob(Utilities.base64Decode(img), 'image/jpeg', fname)).getId();
-  } catch (err) { photo = ''; } // the estimate still works if Drive is unhappy
   const prompt = 'You are an expert in Indonesian and Asian home cooking, street food and restaurant food. Look at the photo and estimate what was eaten. ' +
     'Estimate realistic portions as served (a typical Indonesian plate, not a diet portion). Include cooking oil, santan (coconut milk), sauces and sugar in drinks. ' +
     'Give a range because photos are uncertain. If the photo is not food or drink, set isFood to false and say so in message. ' +
@@ -344,10 +338,29 @@ function baoEstimate_(b) {
     'Reply with JSON only: {"isFood":true,"message":"","name":"short dish name in plain English, Indonesian name in brackets if useful",' +
     '"items":[{"name":"","grams":0,"kcal":0,"protein":0}],"kcal":0,"kcalLo":0,"kcalHi":0,"protein":0,"confidence":"low|medium|high"}. ' +
     'kcal is the best guess for everything on the plate, protein is total grams.';
+  const t0 = Date.now();
   const r = baoCall_(key, p, [{ text: prompt }, { inline_data: { mime_type: 'image/jpeg', data: img } }]);
-  const out = baoShape_(r, photo);
+  const out = baoShape_(r, '');
+  Logger.log('estimate total ' + (Date.now() - t0) + ' ms, image ' + Math.round(img.length * 0.75 / 1024) + ' KB, ' + (out.ok ? 'ok' : out.error));
   if (ck && out.ok) { try { cache.put(ck, JSON.stringify(out), 21600); } catch (err) { /* caching is optional */ } }
   return out;
+}
+
+// Archive photo, sent by the phone after the entry was logged. Idempotent by file name. Links the foodlog rows that carry this photo id.
+function baoPhoto_(b) {
+  const pid = String(b.photoId || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 40), img = String(b.image || '');
+  if (!pid || img.length < 500) return { error: 'bad-request', message: 'The photo did not arrive.' };
+  if (img.length > 6000000) return { error: 'bad-request', message: 'The photo is too big to keep.' };
+  const t0 = Date.now(), p = PropertiesService.getScriptProperties(), fname = 'bao-' + BAO_WHO + '-' + pid + '.jpg';
+  let fid = '';
+  try {
+    const folder = DriveApp.getFolderById(p.getProperty('BAO_FOLDER')), ex = folder.getFilesByName(fname);
+    fid = ex.hasNext() ? ex.next().getId() : folder.createFile(Utilities.newBlob(Utilities.base64Decode(img), 'image/jpeg', fname)).getId();
+  } catch (err) { return { error: 'server', message: 'The photo could not be saved to Drive yet. It will try again.' }; }
+  const rowIdx = baoFind_('foodlog', 'photo', pid);
+  if (rowIdx) { try { baoSetCell_('foodlog', rowIdx, 'photo', fid); } catch (err) { /* the file is saved, linking is optional */ } }
+  Logger.log('photo saved in ' + (Date.now() - t0) + ' ms, ' + Math.round(img.length * 0.75 / 1024) + ' KB, linked ' + (rowIdx ? 'yes' : 'no'));
+  return { ok: true, linked: !!rowIdx };
 }
 
 // Guess calories from a typed description. Text only: no photo, no Drive file. Cached 6 hours per person and text.
@@ -368,7 +381,9 @@ function baoEstimateText_(b) {
     'Reply with JSON only: {"isFood":true,"message":"","name":"short dish name in plain English, Indonesian name in brackets if useful",' +
     '"items":[{"name":"","grams":0,"kcal":0,"protein":0}],"kcal":0,"kcalLo":0,"kcalHi":0,"protein":0,"confidence":"low|medium|high"}. ' +
     'kcal is the best guess for everything described, protein is total grams.';
+  const t0 = Date.now();
   const out = baoShape_(baoCall_(key, p, [{ text: prompt }]), '');
+  Logger.log('estimatetext total ' + (Date.now() - t0) + ' ms, ' + (out.ok ? 'ok' : out.error));
   if (out.ok) { try { cache.put(ck, JSON.stringify(out), 21600); } catch (err) { /* caching is optional */ } }
   return out;
 }
@@ -386,14 +401,15 @@ function baoCall_(key, p, parts) {
     if (i > 0 && Date.now() - t0 > 35000) { Logger.log('Gemini: out of time, skipping ' + models[i]); break; }
     const tries = i === 0 ? 2 : 1; // one short retry on the first model only
     for (let k = 0; k < tries; k++) {
+      const tt = Date.now();
       try {
         const res = UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(models[i]) + ':generateContent', {
           method: 'post', contentType: 'application/json', muteHttpExceptions: true, headers: { 'x-goog-api-key': key }, payload: payload
         });
         code = res.getResponseCode(); txt = res.getContentText();
       } catch (err) { code = -1; txt = ''; }
+      Logger.log('Gemini ' + models[i] + ' try ' + (k + 1) + ': status ' + code + ' in ' + (Date.now() - tt) + ' ms');
       if (code === 200) { used = models[i]; break; }
-      Logger.log('Gemini ' + models[i] + ' failed with status ' + code);
       const retryable = code === -1 || code === 429 || code >= 500;
       if (k + 1 < tries && retryable && Date.now() - t0 < 25000) { Utilities.sleep(2000); continue; }
       break;

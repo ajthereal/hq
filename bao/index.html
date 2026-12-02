@@ -425,7 +425,7 @@ function applyLook(v){
   if((v.state.character||v.state.theme)&&(!LOOK||LOOK.c!==l.c||LOOK.t!==l.t)){LOOK={c:l.c,t:l.t};lsSet('look',LOOK)}
 }
 function setLook(key,val){queue({action:'state',key:key,value:val},'s:'+key)}
-var Q=lsGet('Q',[]),FAILED=lsGet('F',[]),PEND=lsGet('PEND',[]),THUMBS={};
+var Q=lsGet('Q',[]),FAILED=lsGet('F',[]),PEND=lsGet('PEND',[]),PQ=lsGet('PQ',[]),THUMBS={};
 var IMGMEM={},inflight={},loadedOnce=false,syncState='ok',syncMsg='',flushing=false;
 var tab=lsGet('tab','today'),say='',sayUntil=0,dirtyView=true,VW=null,renderWanted=false;
 var dismissLearn=null;
@@ -563,7 +563,7 @@ function flush(){
     if(e&&e.net){setSync('bad',NETMSG);scheduleRetry()}
     else if(e&&e.server){setSync('bad',e.server.message||'The sheet refused the request.');if(!e.stop)scheduleRetry()}
     else{setSync('bad',PN+' hit a problem and will try again.');scheduleRetry()}
-  }).then(function(){flushing=false;requestRender();processPend()});
+  }).then(function(){flushing=false;requestRender();processPend();flushPhotos()});
 }
 function queue(op,key){
   if(key){Q=Q.filter(function(o){return !(o.action===op.action&&o.ck===key&&!o.fl)});op.ck=key}
@@ -666,7 +666,7 @@ function openManual(prefill){
     if(isNaN(kk)||kk<0||kk>5000){er.textContent='Calories should be a number between 0 and 5000.';return}
     if(isNaN(pp)||pp<0||pp>300){er.textContent='Protein should be a number of grams between 0 and 300.';return}
     var e=newEntry({when:prefill&&prefill.when,e:{name:n,kcal:String(Math.round(kk)),protein:String(Math.round(pp)),meal:meal,src:G?'ai':'manual'}});if(G&&Math.round(kk)===G.mid){e.kcalLo=String(G.lo);e.kcalHi=String(G.hi);e.items=JSON.stringify(G.items)}
-    logEntry(e,prefill&&prefill.thumbId);if(prefill&&prefill.done)prefill.done();s.close();
+    if(prefill&&prefill.thumbId)e.photo=prefill.thumbId;logEntry(e,prefill&&prefill.thumbId);if(prefill&&prefill.thumbId)queuePhoto(prefill.thumbId);if(prefill&&prefill.done)prefill.done();s.close();
   };s.body.appendChild(b);setTimeout(function(){nm.input.focus()},60);
 }
 
@@ -720,8 +720,9 @@ function shrink(file,cb){
   img.onload=function(){
     var sc=Math.min(1,1024/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=Math.round(img.width*sc);c.height=Math.round(img.height*sc);
     c.getContext('2d').drawImage(img,0,0,c.width,c.height);
-    var full=c.toDataURL('image/jpeg',.7),ts=160/Math.max(c.width,c.height),t=document.createElement('canvas');t.width=Math.round(c.width*ts);t.height=Math.round(c.height*ts);
-    t.getContext('2d').drawImage(c,0,0,t.width,t.height);URL.revokeObjectURL(url);cb(full.split(',')[1],t.toDataURL('image/jpeg',.6));
+    var full=c.toDataURL('image/jpeg',.7),es=Math.min(1,768/Math.max(img.width,img.height)),ec=document.createElement('canvas');ec.width=Math.round(img.width*es);ec.height=Math.round(img.height*es);
+    ec.getContext('2d').drawImage(img,0,0,ec.width,ec.height);var small=ec.toDataURL('image/jpeg',.6),ts=160/Math.max(c.width,c.height),t=document.createElement('canvas');t.width=Math.round(c.width*ts);t.height=Math.round(c.height*ts);
+    t.getContext('2d').drawImage(c,0,0,t.width,t.height);URL.revokeObjectURL(url);cb(full.split(',')[1],t.toDataURL('image/jpeg',.6),small.split(',')[1]);
   };
   img.onerror=function(){URL.revokeObjectURL(url);cb(null)};img.src=url;
 }
@@ -729,35 +730,60 @@ var photoChain=Promise.resolve();
 function addPhotos(files,fromLib){
   Array.prototype.slice.call(files).forEach(function(f){
     photoChain=photoChain.then(function(){return new Promise(function(done){
-      shrink(f,function(b64,th){
+      shrink(f,function(b64,th,small){
         if(!b64){toast(PN+' could not open that photo. Try another one.');return done()}
         var id=uid('p'),w=curWhen(),taken=null;
         if(fromLib&&f.lastModified){var tk=jk(new Date(f.lastModified));
           if(tk.date!==NOW.date||Math.abs((tk.h*60+tk.m)-(NOW.h*60+NOW.m))>60)taken={date:tk.date,ts:tk.ts,h:tk.h,m:tk.m}}
-        putImg(id,b64);putThumb(id,th);
+        putImg(id,small);putImg('a:'+id,b64);putThumb(id,th);
         PEND.unshift({id:id,status:'looking',ts:w.ts,date:w.date,meal:mealOf(w.h+w.m/60),msg:'',taken:taken});savePend();
         setMood('eat',1600);requestRender();processPend();done();
       });
     })});
   });
 }
-var pendRetry=0;
+var pendRetry=0,pendT=null;
 function processPend(){
   if(!CFG||Object.keys(inflight).length)return;
   var p=PEND.filter(function(x){return x.status==='looking'})[0];if(!p)return;
-  if(navigator.onLine===false){p.msg='Waiting for internet. '+PN+' will look as soon as you are back online.';savePend();requestRender();return}
-  inflight[p.id]=1;p.msg='';
-  function later(m,ms){delete inflight[p.id];p.msg=m;savePend();requestRender();pendRetry++;setTimeout(processPend,ms||20000)}
+  if(navigator.onLine===false){p.msg='Waiting for signal…';savePend();requestRender();return}
+  inflight[p.id]=1;
+  function later(m,ms){delete inflight[p.id];p.msg=m;savePend();requestRender();clearTimeout(pendT);pendT=setTimeout(processPend,ms||20000)}
   imgOf(p.id).then(function(img){
     if(!img){delete inflight[p.id];p.status='error';p.msg='The photo is gone from this phone. Type the calories instead.';p.nophoto=true;savePend();requestRender();return processPend()}
-    return api('estimate',{image:img,photoId:p.id,time:p.ts.slice(11)},90000).then(function(r){
-      if(r.error&&(r.error==='server'||r.error==='busy')&&pendRetry<4)return later((r.message||'The photo service is busy.')+' Trying again.',15000*(pendRetry+1));
+    if(DEMO)console.log('estimate upload KB',Math.round(img.length*0.75/1024));
+    return api('estimate',{image:img,photoId:p.id,time:p.ts.slice(11)},60000).then(function(r){
+      p.fails=0;
+      if(r.error&&(r.error==='server'||r.error==='busy')&&pendRetry<4){pendRetry++;return later((r.message||'The photo service is busy.')+' Trying again.',15000*pendRetry)}
       delete inflight[p.id];pendRetry=0;
-      if(r.error){p.status='error';p.msg=r.message||PN+' could not look at that photo.';p.notfood=r.error==='notfood';if(r.photo)p.photo=r.photo}
-      else{p.status='ready';p.est=r;p.photo=r.photo;p.ed={por:'normal',oil:false,name:r.name,kcal:r10(r.kcal),note:'',useTaken:false};delImg(p.id);cheer('That looks tasty. Check my guess.')}
+      if(r.error){p.status='error';p.msg=r.message||PN+' could not look at that photo.';p.notfood=r.error==='notfood'}
+      else{p.status='ready';p.est=r;p.ed={por:'normal',oil:false,name:r.name,kcal:r10(r.kcal),note:'',useTaken:false};delImg(p.id);cheer('That looks tasty. Check my guess.')}
       savePend();requestRender();processPend();
     });
-  }).catch(function(){later('No internet, or the photo service did not answer. '+PN+' will try again in a moment.',20000)});
+  }).catch(function(){
+    p.fails=(p.fails||0)+1;
+    later(p.fails<3?'Waiting for signal…':PN+' will keep trying. You can type calories instead.',[5000,15000,45000][p.fails-1]||120000);
+  });
+}
+function kickPend(){clearTimeout(pendT);processPend()}
+/* archive photos: a separate queue, never blocks logging, retries until it works */
+var pqBusy=false,pqN=0,pqT=null;
+function savePQ(){lsSet('PQ',PQ)}
+function queuePhoto(id){if(PQ.indexOf(id)<0){PQ.push(id);savePQ()}flushPhotos()}
+function flushPhotos(){
+  if(pqBusy||!CFG||!PQ.length)return;
+  var id=PQ[0];pqBusy=true;clearTimeout(pqT);
+  function done(){PQ.shift();savePQ();delImg('a:'+id);pqBusy=false;pqN=0;flushPhotos()}
+  function again(){pqBusy=false;pqN++;pqT=setTimeout(flushPhotos,[5000,15000,45000][pqN-1]||120000)}
+  imgOf('a:'+id).then(function(img){
+    if(!img)return done();
+    return api('photo',{photoId:id,image:img},60000).then(function(r){
+      if(r.error==='token'||r.error==='setup'){pqBusy=false;return}
+      if(r.error&&!RETRYABLE[r.error])return done();
+      if(r.error)return again();
+      done();
+    });
+  }).catch(again);
 }
 function pendCalc(p){
   var e=p.est,m=mult(p.ed.por),add=p.ed.oil?80:0;
@@ -769,12 +795,16 @@ function pendCard(p){
   if(p.status==='looking'){
     var t=el('div','top');t.appendChild(pendThumb(p.id));var r=el('div');
     var lk=el('div','looking');lk.appendChild(el('span',null,PN+' is looking'));var ds=el('span','dots');ds.innerHTML='<i></i><i></i><i></i>';lk.appendChild(ds);r.appendChild(lk);
-    r.appendChild(el('p','muted small',p.msg||'You can leave this page. I will keep the photo safe.'));t.appendChild(r);c.appendChild(t);return c;
+    r.appendChild(el('p','muted small',p.msg||'You can leave this page. I will keep the photo safe.'));t.appendChild(r);c.appendChild(t);
+    if(p.fails>=3){var rw0=el('div','row wrap');rw0.style.marginTop='12px';
+      var tb0=el('button','btn alt sm','Type calories instead');tb0.onclick=function(){openManual({thumbId:p.id,when:{date:p.date,ts:p.ts,h:+p.ts.slice(11,13),m:+p.ts.slice(14,16)},done:function(){dropPend(p.id)}})};rw0.appendChild(tb0);
+      var dd0=el('button','link','Discard');dd0.onclick=function(){dropPend(p.id)};rw0.appendChild(dd0);c.appendChild(rw0)}
+    return c;
   }
   if(p.status==='error'){
     var t2=el('div','top');t2.appendChild(pendThumb(p.id));var r2=el('div');r2.appendChild(el('p','errtxt',p.msg));t2.appendChild(r2);c.appendChild(t2);
     var rw=el('div','row wrap');rw.style.marginTop='12px';
-    if(!p.notfood&&!p.nophoto){var a=el('button','btn sm','Try again');a.onclick=function(){p.status='looking';p.msg='';savePend();requestRender();processPend()};rw.appendChild(a)}
+    if(!p.notfood&&!p.nophoto){var a=el('button','btn sm','Try again');a.onclick=function(){p.status='looking';p.msg='';p.fails=0;savePend();requestRender();processPend()};rw.appendChild(a)}
     var b=el('button','btn alt sm','Type calories instead');b.onclick=function(){openManual({thumbId:p.id,when:{date:p.date,ts:p.ts,h:+p.ts.slice(11,13),m:+p.ts.slice(14,16)},done:function(){dropPend(p.id)}})};rw.appendChild(b);
     var d=el('button','link','Discard');d.onclick=function(){dropPend(p.id)};rw.appendChild(d);c.appendChild(rw);return c;
   }
@@ -801,13 +831,13 @@ function pendCard(p){
     var tk=ed.useTaken&&p.taken?p.taken:null,wh=tk||{date:p.date,ts:p.ts,h:+p.ts.slice(11,13),m:+p.ts.slice(14,16)};
     var m=mult(ed.por),add=ed.oil?80:0,e=newEntry({when:wh,e:{
       name:(ed.name||'Meal').trim(),kcal:String(Math.round(v)),kcalLo:String(r10(p.est.kcalLo*m)+add),kcalHi:String(r10(p.est.kcalHi*m)+add),
-      protein:String(Math.round(p.est.protein*m)),items:JSON.stringify(p.est.items||[]),portion:ed.por,src:'ai',photo:p.photo||'',note:ed.note.trim(),meal:tk?mealOf(tk.h+tk.m/60):p.meal}});
-    logEntry(e,p.id);dropPend(p.id);if(e.date!==NOW.date)toast('Saved to '+shortDate(e.date));
+      protein:String(Math.round(p.est.protein*m)),items:JSON.stringify(p.est.items||[]),portion:ed.por,src:'ai',photo:p.id,note:ed.note.trim(),meal:tk?mealOf(tk.h+tk.m/60):p.meal}});
+    logEntry(e,p.id);queuePhoto(p.id);dropPend(p.id);if(e.date!==NOW.date)toast('Saved to '+shortDate(e.date));
   };c.appendChild(ok);
   var d2=el('button','link','Discard');d2.onclick=function(){dropPend(p.id);toast('Discarded')};c.appendChild(d2);
   return c;
 }
-function dropPend(id){PEND=PEND.filter(function(p){return p.id!==id});savePend();delImg(id);requestRender()}
+function dropPend(id){PEND=PEND.filter(function(p){return p.id!==id});savePend();delImg(id);if(PQ.indexOf(id)<0)delImg('a:'+id);requestRender()}
 
 /* ---------- screens ---------- */
 function header(title){
@@ -1143,7 +1173,8 @@ function demoInit(){
   if(qs.get('fill')==='1')DM.usual[0]=Object.assign(DM.usual[0],{kcal:'210',protein:'24',need:''});
 }
 function demoApi(action,b){
-  return new Promise(function(res){
+  return new Promise(function(res,rej){
+    if(window.DEMO_OFFLINE)return setTimeout(function(){rej({net:true})},300);
     setTimeout(function(){
       var o=JSON.parse(JSON.stringify(b));
       if(action==='load')return res(JSON.parse(JSON.stringify(DM)));
@@ -1151,6 +1182,7 @@ function demoApi(action,b){
         return res({ok:true,photo:'demo',name:'Nasi goreng with fried egg',items:[{name:'Nasi goreng',grams:260,kcal:520,protein:14},{name:'Fried egg',grams:50,kcal:90,protein:6}],kcal:640,kcalLo:520,kcalHi:780,protein:22,confidence:'medium'})}
       if(action==='estimatetext'){if(qs.get('fail')==='1')return res({error:'busy',message:'The photo service is busy right now. It will try again.'});
         return res({ok:true,name:String(o.text).slice(0,40),items:[{name:'Guess',grams:300,kcal:640,protein:22}],kcal:640,kcalLo:550,kcalHi:750,protein:22,model:'demo'})}
+      if(action==='photo'){console.log('photo archive KB',Math.round(String(o.image).length*0.75/1024));DM.photos=(DM.photos||[]).concat(o.photoId);return res({ok:true})}
       if(action==='log'){DM.logs.push(o.entry);return res({ok:true})}
       if(action==='void'){DM.logs=DM.logs.filter(function(l){return l.id!==o.id});return res({ok:true})}
       if(action==='edit'){DM.logs=DM.logs.map(function(l){return l.id===o.id?Object.assign({},l,o.fields,{id:o.newId}):l});return res({ok:true})}
@@ -1158,7 +1190,7 @@ function demoApi(action,b){
       if(action==='state'){DM.state[o.key]=o.value;return res({ok:true})}
       if(action==='usual'){var i=-1;DM.usual.forEach(function(u,j){if(u.id===o.row.id)i=j});if(o.row.void==='1'){if(i>-1)DM.usual.splice(i,1)}else if(i>-1)DM.usual[i]=Object.assign(DM.usual[i],o.row);else DM.usual.push(o.row);return res({ok:true})}
       res({error:'bad-request',message:'Unknown action'});
-    },action==='estimate'?1500:action==='estimatetext'?900:120);
+    },window.DEMO_DELAY||(action==='estimate'?1500:action==='estimatetext'?900:120));
   });
 }
 
@@ -1187,14 +1219,14 @@ function boot(){
   if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(function(){});
   $('#cam').addEventListener('change',function(e){addPhotos(e.target.files,false);e.target.value=''});
   $('#pick').addEventListener('change',function(e){addPhotos(e.target.files,true);e.target.value=''});
-  window.addEventListener('online',function(){retryN=0;flush();processPend()});
+  window.addEventListener('online',function(){retryN=0;pqN=0;flush();kickPend();clearTimeout(pqT);flushPhotos()});
   loadThumbs();
-  document.addEventListener('visibilitychange',function(){if(!document.hidden){NOW=jk();viewDay='today';flush();render()}});
+  document.addEventListener('visibilitychange',function(){if(!document.hidden){NOW=jk();viewDay='today';flush();kickPend();clearTimeout(pqT);flushPhotos();render()}});
   setInterval(function(){if(!document.hidden&&(Q.length||PEND.some(function(p){return p.status==='looking'})))flush()},45000);
   setTimeout(function(){if(!lsGet('onb',false))render()},3300);
   render();
   if(SETUP_ERR&&CFG)toast(SETUP_ERR);
-  if(CFG){flush();if(qs.get('weigh')==='1')setTimeout(openWeigh,400);if(qs.get('manual')==='1')setTimeout(function(){openManual()},400);if(qs.get('edit')==='1')setTimeout(function(){var l=view().logs.filter(function(x){return x.date===NOW.date}).pop();if(l)openEntry(l)},500)}
+  if(CFG){flush();flushPhotos();if(qs.get('weigh')==='1')setTimeout(openWeigh,400);if(qs.get('manual')==='1')setTimeout(function(){openManual()},400);if(qs.get('edit')==='1')setTimeout(function(){var l=view().logs.filter(function(x){return x.date===NOW.date}).pop();if(l)openEntry(l)},500)}
   if(DEMO)window.__bao={addDemoPhoto:function(dataUrl,takenMs){var b64=dataUrl.split(',')[1],id=uid('p'),w=curWhen(),taken=null;if(takenMs){var tk=jk(new Date(takenMs));taken={date:tk.date,ts:tk.ts,h:tk.h,m:tk.m}}putImg(id,b64);putThumb(id,dataUrl);PEND.unshift({id:id,status:'looking',ts:w.ts,date:w.date,meal:mealOf(w.h+w.m/60),msg:'',taken:taken});setMood('eat',1600);requestRender();processPend()}};
 }
 boot();

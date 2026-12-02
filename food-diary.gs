@@ -8,11 +8,17 @@
 // 3. Pick baoSetup in the function list and press Run. Say yes to the permission questions. Open View > Logs and copy the
 //    one-time link that starts with https://ajthereal.github.io/hq/bao/#setup= . Send it to Cynthia, she opens it once on her iPhone.
 // 4. Deploy > Manage deployments > pencil > Version: New version > Deploy. Without this the app keeps running the old code.
+//
+// Add AJ (or anyone else), same app, separate data:
+// a. Paste the new food-diary.gs and apps-script.gs, then Deploy > Manage deployments > pencil > New version > Deploy.
+// b. Pick baoAddAJ in the function list and press Run. (For someone else: add a small function that calls baoAddUser('name', 'part of their name in Family Health').)
+// c. Open View > Logs and copy the setup link. Open it once on AJ's iPhone, then Add to Home Screen.
+// Each person only ever sees their own entries. Cynthia's link keeps working, nothing changes for her.
 
 const BAO_TZ = 'Asia/Jakarta';
 const BAO_HEAD = {
-  foodlog: ['id', 'ts', 'date', 'meal', 'name', 'items', 'kcal', 'kcalLo', 'kcalHi', 'protein', 'portion', 'src', 'photo', 'note', 'void'],
-  foodusual: ['id', 'name', 'kcal', 'protein', 'icon', 'order', 'void', 'need'],
+  foodlog: ['id', 'ts', 'date', 'meal', 'name', 'items', 'kcal', 'kcalLo', 'kcalHi', 'protein', 'portion', 'src', 'photo', 'note', 'void', 'who'],
+  foodusual: ['id', 'name', 'kcal', 'protein', 'icon', 'order', 'void', 'need', 'who'],
   baostate: ['key', 'value'],
   healthlog: ['id', 'date', 'pid', 'src', 'metric', 'value', 'unit', 'note', 'grp', 'void']
 };
@@ -20,16 +26,17 @@ const BAO_METRICS = { weight: ['kg', 5, 250], bodyfat: ['%', 3, 60], muscle: ['%
 const BAO_MEALS = ['breakfast', 'lunch', 'dinner', 'snack', 'drink'];
 const BAO_PORTIONS = ['small', 'normal', 'large', 'half'];
 const BAO_SRC = ['ai', 'usual', 'manual'];
-const BAO_LOAD_ROWS = 1000; // foodlog rows read per load (newest)
+const BAO_LOAD_ROWS = 6000; // newest foodlog rows read per load, then filtered to the caller
+const BAO_USER_ROWS = 2500; // most rows returned to one person
+const BAO_SEED = [['u1', 'TRME shake', 0, 0, 'shake', 1, '', 1], ['u2', 'Kopi susu', 150, 3, 'coffee', 2, '', ''],
+  ['u3', 'Nasi putih (1 centong)', 180, 3, 'rice', 3, '', ''], ['u4', 'Air putih', 0, 0, 'water', 4, '', '']];
 let BAO_SS = null; // spreadsheet object, opened once per request
+let BAO_WHO = 'cynthia', BAO_PID = '', BAO_MATCH = 'cynthia'; // who is calling, set from the token in bao_()
+const BAO_FLOOR = { f: 1200, m: 1500 };
 
-function baoSetup() {
+// Folder, tabs and the who column. Safe to run again.
+function baoPrepare_() {
   const p = PropertiesService.getScriptProperties();
-  if (!p.getProperty('BAO_TOKEN')) {
-    const chars = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-    let t = ''; for (let i = 0; i < 24; i++) t += chars.charAt(Math.floor(Math.random() * chars.length));
-    p.setProperty('BAO_TOKEN', t);
-  }
   if (!p.getProperty('BAO_FOLDER')) {
     const it = DriveApp.getFoldersByName('Bao Food Photos');
     p.setProperty('BAO_FOLDER', (it.hasNext() ? it.next() : DriveApp.createFolder('Bao Food Photos')).getId());
@@ -37,25 +44,57 @@ function baoSetup() {
   Object.keys(BAO_HEAD).forEach(n => {
     const s = baoSh_(n);
     if (s.getLastRow() === 0) { s.getRange(1, 1, 1, BAO_HEAD[n].length).setValues([BAO_HEAD[n]]); s.setFrozenRows(1); }
+    else baoEnsureWho_(n);
   });
-  const u = baoSh_('foodusual');
-  if (u.getLastRow() < 2) {
-    [['u1', 'TRME shake', 0, 0, 'shake', 1, '', 1], ['u2', 'Kopi susu', 150, 3, 'coffee', 2, '', ''],
-     ['u3', 'Nasi putih (1 centong)', 180, 3, 'rice', 3, '', ''], ['u4', 'Air putih', 0, 0, 'water', 4, '', '']]
-      .forEach(r => baoAppend_('foodusual', { id: r[0], name: r[1], kcal: r[2], protein: r[3], icon: r[4], order: r[5], void: r[6], need: r[7] }));
-  }
+}
+function baoLink_(token) {
+  const json = JSON.stringify({ u: ScriptApp.getService().getUrl(), t: token });
+  return 'https://ajthereal.github.io/hq/bao/#setup=' + Utilities.base64EncodeWebSafe(Utilities.newBlob(json).getBytes()).replace(/=+$/, '');
+}
+function baoRandom_() {
+  const chars = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let t = ''; for (let i = 0; i < 24; i++) t += chars.charAt(Math.floor(Math.random() * chars.length));
+  return t;
+}
+function baoUsers_() {
+  try { return JSON.parse(PropertiesService.getScriptProperties().getProperty('BAO_USERS') || '{}') || {}; } catch (e) { return {}; }
+}
+
+function baoSetup() {
+  const p = PropertiesService.getScriptProperties();
+  if (!p.getProperty('BAO_TOKEN')) p.setProperty('BAO_TOKEN', baoRandom_());
+  baoPrepare_();
+  BAO_WHO = 'cynthia';
+  if (!baoRead_('foodusual').length) BAO_SEED.forEach(r => baoAppend_('foodusual', { id: r[0], name: r[1], kcal: r[2], protein: r[3], icon: r[4], order: r[5], void: r[6], need: r[7], who: 'cynthia' }));
   const url = ScriptApp.getService().getUrl();
-  const json = JSON.stringify({ u: url, t: p.getProperty('BAO_TOKEN') });
-  const b64 = Utilities.base64EncodeWebSafe(Utilities.newBlob(json).getBytes()).replace(/=+$/, '');
-  Logger.log('Bao setup link (send to Cynthia, one time):\nhttps://ajthereal.github.io/hq/bao/#setup=' + b64);
+  Logger.log('Bao setup link (send to Cynthia, one time):\n' + baoLink_(p.getProperty('BAO_TOKEN')));
   if (!p.getProperty('GEMINI_KEY')) Logger.log('Still to do: add GEMINI_KEY in Project Settings > Script properties.');
   if (/\/dev$/.test(url)) Logger.log('Note: this web app URL ends in /dev. Deploy it first (step 4), then run baoSetup again for the final link.');
 }
 
+// Adds another person. who = short code (letters and numbers), nameMatch = part of their name in Family Health.
+function baoAddUser(who, nameMatch) {
+  who = String(who || '').toLowerCase();
+  if (!/^[a-z0-9]{1,20}$/.test(who) || who === 'cynthia') { Logger.log('Pick a short code with letters and numbers only, and not "cynthia".'); return; }
+  const m = String(nameMatch || '').toLowerCase();
+  const hits = m ? baoRead_('healthpeople').filter(r => String(r.name || '').toLowerCase().indexOf(m) > -1) : [];
+  if (hits.length !== 1) { Logger.log(hits.length ? 'More than one person matches "' + nameMatch + '": ' + hits.map(r => r.name).join(', ') + '. Use a longer part of the name.' : 'Nobody in Family Health has a name containing "' + nameMatch + '". Nothing was added.'); return; }
+  const p = PropertiesService.getScriptProperties(), users = baoUsers_();
+  let tok = Object.keys(users).filter(t => users[t].who === who)[0];
+  if (!tok) { tok = baoRandom_(); users[tok] = { who: who, pid: hits[0].id, match: m }; p.setProperty('BAO_USERS', JSON.stringify(users)); }
+  baoPrepare_();
+  Logger.log('Bao setup link for ' + hits[0].name + ' (' + who + '). Open it once on their iPhone:\n' + baoLink_(tok));
+}
+function baoAddAJ() { baoAddUser('aj', 'Ivan'); }
+
 function bao_(b) {
-  const tok = PropertiesService.getScriptProperties().getProperty('BAO_TOKEN');
-  if (!tok) return { error: 'setup', message: 'Bao is not set up yet. Ask AJ to run baoSetup.' };
-  if (b.token !== tok) return { error: 'token', message: 'This Bao link is not valid any more. Ask AJ for a new one.' };
+  const p = PropertiesService.getScriptProperties(), legacy = p.getProperty('BAO_TOKEN'), users = baoUsers_();
+  if (!legacy && !Object.keys(users).length) return { error: 'setup', message: 'Bao is not set up yet. Ask AJ to run baoSetup.' };
+  const tk = typeof b.token === 'string' ? b.token : '';
+  const u = tk && Object.prototype.hasOwnProperty.call(users, tk) ? users[tk] : null; // own keys only: "constructor", "__proto__" etc. never match
+  if (u && typeof u === 'object' && typeof u.who === 'string' && /^[a-z0-9]{1,20}$/.test(u.who) && u.who !== 'undefined' && u.who !== 'null') { BAO_WHO = u.who; BAO_PID = typeof u.pid === 'string' ? u.pid : ''; BAO_MATCH = typeof u.match === 'string' && u.match ? u.match : BAO_WHO; }
+  else if (tk && legacy && tk === legacy) { BAO_WHO = 'cynthia'; BAO_PID = ''; BAO_MATCH = 'cynthia'; } // the original link
+  else return { error: 'token', message: 'This Bao link is not valid any more. Ask AJ for a new one.' };
   const a = b.action;
   if (a === 'load') return baoLoad_();
   if (a === 'estimate') return baoEstimate_(b);
@@ -90,13 +129,38 @@ function baoRead_(n, maxRows) {
 // Header cells are used as they are (blank ones keep their column), so nothing shifts.
 function baoAppend_(n, obj) {
   const s = baoSh_(n);
+  baoEnsureWho_(n);
   const lc = s.getLastColumn();
   let h = lc ? s.getRange(1, 1, 1, lc).getValues()[0].map(String) : [];
   if (!h.length || !h.some(String)) { h = BAO_HEAD[n]; s.getRange(1, 1, 1, h.length).setValues([h]); }
+  if ((n === 'foodlog' || n === 'foodusual') && obj.who == null) obj = Object.assign({}, obj, { who: BAO_WHO });
   const r = Math.max(s.getLastRow(), 1) + 1;
   const g = s.getRange(r, 1, 1, h.length);
   g.setNumberFormat('@');
   g.setValues([h.map(k => k && obj[k] != null ? String(obj[k]) : '')]);
+}
+// Old tabs get a "who" column added on the right. Rows without a value belong to cynthia.
+const BAO_WHO_DONE = {};
+function baoEnsureWho_(n) {
+  if ((n !== 'foodlog' && n !== 'foodusual') || BAO_WHO_DONE[n]) return;
+  BAO_WHO_DONE[n] = true;
+  const s = baoSh_(n), lc = s.getLastColumn();
+  if (!lc) return;
+  const h = s.getRange(1, 1, 1, lc).getValues()[0].map(String);
+  if (h.indexOf('who') < 0 && h.some(String)) s.getRange(1, lc + 1).setValue('who');
+}
+function baoRowWho_(r) { return r.who || 'cynthia'; }
+// Row number of the newest row with this id that belongs to the caller, or 0. Other people's rows are never found.
+function baoFindOwn_(n, id) {
+  const s = baoSh_(n), lr = s.getLastRow();
+  if (lr < 2) return 0;
+  const h = s.getRange(1, 1, 1, s.getLastColumn()).getValues()[0].map(String), ci = h.indexOf('id') + 1, wi = h.indexOf('who') + 1;
+  if (!ci) return 0;
+  const ids = s.getRange(2, ci, lr - 1, 1).getValues(), ws = wi ? s.getRange(2, wi, lr - 1, 1).getValues() : null;
+  for (let i = ids.length - 1; i >= 0; i--) {
+    if (String(ids[i][0]) === String(id) && ((ws ? String(ws[i][0]) : '') || 'cynthia') === BAO_WHO) return i + 2;
+  }
+  return 0;
 }
 function baoSetCell_(n, rowIdx, col, val) {
   const s = baoSh_(n);
@@ -123,27 +187,45 @@ function baoRowObj_(n, rowIdx) {
   const o = {}; h.forEach((k, i) => { if (k) o[k] = String(v[i]); }); return o;
 }
 
-function baoPid_() {
+function baoPerson_() {
   const rows = baoRead_('healthpeople');
-  const hit = rows.filter(r => /cynthia/i.test(r.name != null ? r.name : Object.keys(r).map(k => r[k]).join(' ')))[0];
-  return hit && hit.id ? hit.id : 'cynthia';
+  const byId = BAO_PID ? rows.filter(r => r.id === BAO_PID)[0] : null;
+  return byId || rows.filter(r => String(r.name || '').toLowerCase().indexOf(BAO_MATCH) > -1)[0] || null;
 }
+function baoPid_(person) { return BAO_PID || (person && person.id) || BAO_WHO; }
 
 function baoLoad_() {
-  const since = baoDaysAgo_(120), pid = baoPid_();
-  const logs = baoRead_('foodlog', BAO_LOAD_ROWS).filter(r => r.void !== '1' && r.date >= since);
-  logs.forEach(r => { delete r.photo; delete r.items; });
-  const usual = baoRead_('foodusual').filter(r => r.void !== '1');
-  const state = {}; baoRead_('baostate').forEach(r => { state[r.key] = r.value; });
-  const health = baoRead_('healthlog').filter(r => r.pid === pid && r.void !== '1' && BAO_METRICS[r.metric])
-    .map(r => ({ id: r.id, date: r.date, metric: r.metric, value: r.value, unit: r.unit }));
-  return { ok: true, today: baoToday_(), logs: logs, usual: usual, state: state, health: health };
+  const since = baoDaysAgo_(120), person = baoPerson_(), pid = baoPid_(person);
+  const logs = baoRead_('foodlog', BAO_LOAD_ROWS).filter(r => baoRowWho_(r) === BAO_WHO && r.void !== '1' && r.date >= since).slice(-BAO_USER_ROWS);
+  logs.forEach(r => { delete r.photo; delete r.items; delete r.who; });
+  let usual = baoRead_('foodusual').filter(r => baoRowWho_(r) === BAO_WHO);
+  if (!usual.length) { // first time for this person: give them the starting usuals
+    const lock = LockService.getScriptLock();
+    try { lock.waitLock(20000); } catch (e) { return { error: 'busy', message: 'The sheet is busy. Bao will try again in a moment.' }; }
+    try {
+      if (!baoRead_('foodusual').some(r => baoRowWho_(r) === BAO_WHO)) {
+        BAO_SEED.forEach(r => baoAppend_('foodusual', { id: (BAO_WHO === 'cynthia' ? '' : BAO_WHO + '-') + r[0], name: r[1], kcal: r[2], protein: r[3], icon: r[4], order: r[5], void: r[6], need: r[7], who: BAO_WHO }));
+      }
+    } finally { lock.releaseLock(); }
+    usual = baoRead_('foodusual').filter(r => baoRowWho_(r) === BAO_WHO);
+  }
+  usual = usual.filter(r => r.void !== '1'); usual.forEach(r => { delete r.who; });
+  const state = {}, pre = BAO_WHO === 'cynthia' ? '' : BAO_WHO + ':';
+  baoRead_('baostate').forEach(r => {
+    if (pre) { if (r.key.indexOf(pre) === 0) state[r.key.slice(pre.length)] = r.value; }
+    else if (r.key.indexOf(':') < 0) state[r.key] = r.value;
+  });
+  const hl = baoRead_('healthlog').filter(r => r.pid === pid && r.void !== '1');
+  const health = hl.filter(r => BAO_METRICS[r.metric]).map(r => ({ id: r.id, date: r.date, metric: r.metric, value: r.value, unit: r.unit }));
+  const hh = hl.filter(r => r.metric === 'height').sort((a, c) => (a.date < c.date ? -1 : 1)).pop();
+  const profile = person ? { who: BAO_WHO, name: person.short || String(person.name || '').split(' ')[0], sex: person.sex === 'm' ? 'm' : 'f', dob: person.dob || '', height: hh ? Number(hh.value) : null } : { who: BAO_WHO, name: '', sex: 'f', dob: '', height: hh ? Number(hh.value) : null };
+  return { ok: true, today: baoToday_(), logs: logs, usual: usual, state: state, health: health, profile: profile };
 }
 
 function baoLog_(b) {
   const e = b.entry || {};
   if (!e.id || !e.name) return { error: 'bad-request', message: 'The entry is missing a name.' };
-  if (baoFind_('foodlog', 'id', e.id)) return { ok: true, dup: true };
+  if (baoFindOwn_('foodlog', e.id)) return { ok: true, dup: true };
   const kcal = baoNum_(e.kcal, 0, 5000);
   if (isNaN(kcal)) return { error: 'bad-request', message: 'Calories should be between 0 and 5000.' };
   const prot = e.protein == null || e.protein === '' ? 0 : baoNum_(e.protein, 0, 500);
@@ -156,17 +238,17 @@ function baoLog_(b) {
     items: typeof e.items === 'string' ? e.items.slice(0, 2000) : JSON.stringify(e.items || []).slice(0, 2000),
     kcal: Math.round(kcal), kcalLo: isNaN(lo) ? '' : lo, kcalHi: isNaN(hi) ? '' : hi, protein: Math.round(prot),
     portion: BAO_PORTIONS.indexOf(e.portion) > -1 ? e.portion : 'normal', src: BAO_SRC.indexOf(e.src) > -1 ? e.src : 'manual',
-    photo: String(e.photo || '').slice(0, 80), note: String(e.note || '').slice(0, 300), void: ''
+    photo: String(e.photo || '').slice(0, 80), note: String(e.note || '').slice(0, 300), void: '', who: BAO_WHO
   });
   return { ok: true };
 }
 function baoVoid_(b) {
-  const r = baoFind_('foodlog', 'id', b.id);
+  const r = baoFindOwn_('foodlog', b.id);
   if (r) baoSetCell_('foodlog', r, 'void', '1');
   return { ok: true };
 }
 function baoEdit_(b) {
-  const r = baoFind_('foodlog', 'id', b.id);
+  const r = baoFindOwn_('foodlog', b.id);
   if (!r) return { error: 'not-found', message: 'That entry is not in the sheet any more.' };
   const old = baoRowObj_('foodlog', r), f = b.fields || {};
   const nid = String(b.newId || ('f' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5))).slice(0, 40);
@@ -186,16 +268,17 @@ function baoEdit_(b) {
   if (f.meal != null && BAO_MEALS.indexOf(f.meal) > -1) copy.meal = f.meal;
   if (f.portion != null && BAO_PORTIONS.indexOf(f.portion) > -1) copy.portion = f.portion;
   if (f.note != null) copy.note = String(f.note).slice(0, 300);
-  if (!baoFind_('foodlog', 'id', nid)) { copy.id = nid; copy.void = ''; baoAppend_('foodlog', copy); }
+  if (!baoFindOwn_('foodlog', nid)) { copy.id = nid; copy.void = ''; copy.who = BAO_WHO; baoAppend_('foodlog', copy); }
   baoSetCell_('foodlog', r, 'void', '1');
   return { ok: true, id: nid };
 }
 function baoState_(b) {
-  if (!b.key || String(b.key).length > 40) return { error: 'bad-request', message: 'Bad setting name.' };
+  if (!/^[A-Za-z0-9_]{1,30}$/.test(String(b.key || ''))) return { error: 'bad-request', message: 'Bad setting name.' };
+  const key = (BAO_WHO === 'cynthia' ? '' : BAO_WHO + ':') + b.key; // cynthia keeps her original unprefixed keys
   const val = String(b.value == null ? '' : b.value).slice(0, 4000);
-  const r = baoFind_('baostate', 'key', b.key);
+  const r = baoFind_('baostate', 'key', key);
   if (r && b.key === 'start') return { ok: true, kept: true }; // the start date is set once and never moved
-  if (r) baoSetCell_('baostate', r, 'value', val); else baoAppend_('baostate', { key: b.key, value: val });
+  if (r) baoSetCell_('baostate', r, 'value', val); else baoAppend_('baostate', { key: key, value: val });
   return { ok: true };
 }
 function baoUsual_(b) {
@@ -203,10 +286,10 @@ function baoUsual_(b) {
   if (!u.id || !u.name) return { error: 'bad-request', message: 'The usual needs a name.' };
   if (u.kcal != null && u.kcal !== '' && isNaN(baoNum_(u.kcal, 0, 3000))) return { error: 'bad-request', message: 'Calories should be between 0 and 3000.' };
   if (u.protein != null && u.protein !== '' && isNaN(baoNum_(u.protein, 0, 500))) return { error: 'bad-request', message: 'Protein should be between 0 and 500 g.' };
-  const r = baoFind_('foodusual', 'id', u.id);
+  const r = baoFindOwn_('foodusual', u.id);
   const keys = ['name', 'kcal', 'protein', 'icon', 'order', 'void', 'need'];
   if (r) { keys.forEach(k => { if (u[k] != null) baoSetCell_('foodusual', r, k, String(u[k]).slice(0, 80)); }); }
-  else { const o = { id: u.id }; keys.forEach(k => { o[k] = u[k] == null ? '' : String(u[k]).slice(0, 80); }); baoAppend_('foodusual', o); }
+  else { const o = { id: u.id, who: BAO_WHO }; keys.forEach(k => { o[k] = u[k] == null ? '' : String(u[k]).slice(0, 80); }); baoAppend_('foodusual', o); }
   return { ok: true };
 }
 function baoWeighSave_(b) {
@@ -220,7 +303,7 @@ function baoWeighSave_(b) {
   }
   const grp = String(b.grp || ('g' + Date.now().toString(36))).slice(0, 40);
   if (baoFind_('healthlog', 'grp', grp)) return { ok: true, dup: true };
-  const pid = baoPid_();
+  const pid = baoPid_(baoPerson_());
   keys.forEach((k, i) => baoAppend_('healthlog', {
     id: grp + i + Math.random().toString(36).slice(2, 5), date: d, pid: pid, src: 'Omron', metric: k,
     value: String(Number(v[k])), unit: BAO_METRICS[k][0], note: 'via Bao', grp: grp, void: ''
@@ -234,15 +317,15 @@ function baoEstimate_(b) {
   const p = PropertiesService.getScriptProperties();
   const key = p.getProperty('GEMINI_KEY');
   if (!key) return { error: 'nokey', message: 'Bao cannot look at photos yet. AJ needs to add the Gemini key.' };
-  const img = String(b.image || ''), pid = String(b.photoId || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 40);
+  const img = String(b.image || ''), pid = String(b.photoId || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 40), fid = pid ? BAO_WHO + '-' + pid : '';
   if (img.length < 500) return { error: 'bad-request', message: 'The photo did not arrive. Please try again.' };
   if (img.length > 6000000) return { error: 'bad-request', message: 'The photo is too big. Please try again.' };
-  const cache = CacheService.getScriptCache(), ck = pid ? 'bao-est-' + pid : '';
+  const cache = CacheService.getScriptCache(), ck = fid ? 'bao-est-' + fid : '';
   if (ck) { const hit = cache.get(ck); if (hit) { try { return JSON.parse(hit); } catch (e) { /* ask again */ } } }
   let photo = '';
   try {
-    const folder = DriveApp.getFolderById(p.getProperty('BAO_FOLDER')), fname = pid ? 'bao-' + pid + '.jpg' : 'food-' + Utilities.formatDate(new Date(), BAO_TZ, 'yyyyMMdd-HHmmss') + '.jpg';
-    const ex = pid ? folder.getFilesByName(fname) : null;
+    const folder = DriveApp.getFolderById(p.getProperty('BAO_FOLDER')), fname = fid ? 'bao-' + fid + '.jpg' : 'food-' + Utilities.formatDate(new Date(), BAO_TZ, 'yyyyMMdd-HHmmss') + '.jpg';
+    const ex = fid ? folder.getFilesByName(fname) : null;
     photo = ex && ex.hasNext() ? ex.next().getId() : folder.createFile(Utilities.newBlob(Utilities.base64Decode(img), 'image/jpeg', fname)).getId();
   } catch (err) { photo = ''; } // the estimate still works if Drive is unhappy
   const model = p.getProperty('GEMINI_MODEL') || 'gemini-flash-latest';

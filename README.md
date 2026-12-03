@@ -4,3 +4,34 @@ Personal work app for AJ. Plain HTML, no build step, no server.
 Hosted on GitHub Pages. Data lives in a Google Sheet through `apps-script.gs`. Without it the app keeps tasks on the device only.
 Until then the app uses sample data and keeps tasks on the device.
 `?preview` in the URL shows the iPhone/iPad/Mac preview switch.
+
+## Files
+
+`index.html` is the shell. It links `css/app.css` and loads these classic scripts in this order (they share globals, so keep the order). Any new js file also goes in `SHELL` in `sw.js`.
+
+| File | Holds |
+|---|---|
+| `js/core.js` | icons, helpers (ic, esc, toast, sheet, haptic), app state, sample tasks |
+| `js/sync.js` | Google Sheet sync: CFG, sync status and banner, merge guard (MG*), fetch wrapper |
+| `js/tasks.js` | tasks, events, habits push/pull, getTab/postTab, people and top 3 store, extra tabs (XT) |
+| `js/data-who.js` | WHO growth table (data only) |
+| `js/health.js` | Health tab (hx*) |
+| `js/people.js` | people helpers, follow-up queue, contact log, WhatsApp/IG openers |
+| `js/lists.js` | Lists (Namelist) tab, promo finder |
+| `js/sample.js` | sample people data, lead and pace |
+| `js/content.js` | content and Notion pipeline data (CT, PL*) |
+| `js/today.js` | Today tab: rows, cards, schedule, quick add, day swipe |
+| `js/people-page.js` | People (Focus / My group) tab |
+| `js/monitoring.js` | Monitoring tab: team model, rhythm, meetings, report, nudges, focus |
+| `js/content-page.js` | Content tab, More (settings) page |
+| `js/library.js` | Library tab: EPUB/PDF reader, notes, read-aloud |
+| `js/recordings.js` | Recordings tab and player |
+| `js/genealogy.js` | nav lists (NAV, SIDE) and the Genealogy view |
+| `js/render.js` | renderNav, render, renderInner, add sheet |
+| `js/trips.js` | Trips tab |
+| `js/ui.js` | screen fit, theme, input handlers, complete task |
+| `js/gen-import.js` | Genealogy PDF import |
+| `js/journal.js` | journal card |
+| `js/stock.js` | Stock tab |
+| `js/handlers.js` | main click and key handlers |
+| `js/boot.js` | start-up, new day reload, new version notice |

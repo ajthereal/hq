@@ -18,7 +18,7 @@ function computeSync(){var s='ok';
  try{if(!CFG.url)s='off';else if(INFL>0)s='idle';else if(syncMsg()||Object.keys(PEND).some(function(k){return PEND[k]===true}))s=inGrace()?'idle':'err'}catch(e){s='err'}
  syncState=s;
  if(document.body)document.body.dataset.slight=s;
- var d=document.getElementById('sdot');if(d){d.dataset.s=s;d.title={ok:'Synced',err:'Not synced',idle:'Syncing',off:'Only on this device'}[s]}
+ syncDotSet(s);
  if(s==='err')WASERR=true;
  else if(s==='ok'&&WASERR){WASERR=false;if(typeof FR!=='undefined'&&FR)toast('Synced')}
  else if(s==='off')WASERR=false;

@@ -29,7 +29,7 @@ function renderInner(keep){
  if(tab==='work'||tab==='lists')workPane();
  if(tab==='recordings')rcShown();
  if(tab==='stock')stkPull();
- SC.scrollTop=keep?y:0}
+ SC.scrollTop=keep?y:0;cueAll()}
 function addSheet(part){
  var mt=false,when=part==='nod'?'nod':'today',pt=(part==='afternoon'||part==='evening'||part==='morning')?part:'morning',du='15m';
  var s=sheet('<h3>Add</h3><input id="nt" type="text" placeholder="What needs doing?" autocomplete="off"><div class="lbl">When</div><div class="chips"><button class="chip" data-w="today">Today</button><button class="chip" data-w="tom">Tomorrow</button><button class="chip" data-w="nod">No date</button></div><div class="lbl">Time of day</div><div class="chips"><button class="chip" data-p="morning">Morning</button><button class="chip" data-p="afternoon">Afternoon</button><button class="chip" data-p="evening">Evening</button></div><div class="lbl">Meeting</div><div class="chips"><button class="chip" data-m="1">Meeting, 2 hours on the calendar</button></div><input id="mtm" type="time" value="10:00" style="display:none"><div class="lbl">Duration</div><div class="chips"><button class="chip" data-d="5m">5m</button><button class="chip" data-d="15m">15m</button><button class="chip" data-d="30m">30m</button><button class="chip" data-d="1h">1h</button></div><p class="meta" style="margin:0">Even without a date it still shows in Today, under No date.</p><button class="btn" id="sv" style="margin-top:0">Save</button><button class="btn alt" data-brain="1" data-close="1" style="margin-top:0">Brain note</button>');

@@ -60,7 +60,7 @@ function burst(host,big){if(REDUCE||!host)return;var n=big?18:10,r0=document.cre
 
 /* ---------- state ---------- */
 var TD=Math.floor((Date.now()+7*36e5)/864e5);
-var tab='today',sel=TD,collapsed={},teamTab='Focus',pview='Queue',pq='',pprod='',selPid=-1,ctSel=1,ctView='Board',mode='auto',theme='auto';
+var tab='today',sel=TD,collapsed={},teamTab='Focus',pview='Queue',pq='',pprod='',selPid=-1,ctSel=0,ctView='Board',mode='auto',theme='auto';
 var tasks=[
  {id:1,t:'Follow up Rina, Prysm result',day:30,part:'morning',dur:'10m',ic:'chat',c:'sky',done:false},
  {id:2,t:'PPh 21 payment proof',day:29,part:'afternoon',dur:'15m',ic:'tasks',c:'sand',done:false},

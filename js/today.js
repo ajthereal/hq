@@ -109,15 +109,27 @@ function needToKnow(){
 function bsRow(b){return '<div class="task"><div class="ic '+b.c+'">'+ic(b.i,17)+'</div><button class="tb" data-goto="'+b.go+'"><b>'+esc(b.t)+'</b><small>'+esc(b.d)+'</small></button><span class="ck" style="color:var(--mute)">'+ic('right',16)+'</span></div>'}
 function durMin(s){if(!s)return 30;return /h/.test(s)?parseInt(s)*60:parseInt(s)}
 function tmin(s){var a=s.split('.');return +a[0]*60+(+a[1]||0)}
+/* iPad timeline: colored by part of day like the list, short items on one line, overlaps side by side, a Now line */
+function partOfMin(m){return m<12*60?'morning':m<17*60?'aft':'eve'}
 function timeline(){
- var S=6,E=23,PX=46,h='<div class="tl"><h2 class="tlt">Today\'s timeline</h2><div class="tlg" style="height:'+((E-S)*PX)+'px">';
- for(var x=S;x<=E;x++)h+='<div class="tlh" style="top:'+((x-S)*PX)+'px"><span>'+(x<10?'0':'')+x+'.00</span></div>';
- var blk=function(t0,t1,cls,title,sm){return '<div class="blk '+esc(cls)+'" style="top:'+((t0/60-S)*PX)+'px;height:'+Math.max(20,((t1-t0)/60)*PX-3)+'px"><b>'+esc(title)+'</b>'+(sm?'<small>'+esc(sm)+'</small>':'')+'</div>'};
+ var it=[];
  tasks.filter(function(t){return t.day===TD}).forEach(function(t){
-  if(t.ev){var p=t.ev.split(' → ');h+=blk(tmin(p[0]),tmin(p[1]),'ev'+(t.done?' done':''),t.t,t.ev)}
-  else if(t.at){var s0=tmin(t.at);h+=blk(s0,s0+durMin(t.dur),t.c,t.t,t.at+' · '+t.dur)}});
- evOn(TD).forEach(function(x){if(x.a==='1')return;var a=tmin(hm(x.s)),b=dn(x.e)>dn(x.s)?24*60:tmin(hm(x.e));h+=blk(a,Math.max(b,a+30),'ev',x.t,evTime(x))});
- if(!CFG.url)h+=blk(13*60,15*60,'free','2 free hours','Good for recording a script');
+  if(t.ev){var p=t.ev.split(' → ');it.push({a:tmin(p[0]),b:tmin(p[1]),t:t.t,s:t.ev,ev:1,done:t.done})}
+  else if(t.at){var s0=tmin(t.at);it.push({a:s0,b:s0+durMin(t.dur),t:t.t,s:t.at+' · '+t.dur,done:t.done})}});
+ evOn(TD).forEach(function(x){if(x.a==='1')return;var a=tmin(hm(x.s)),b=dn(x.e)>dn(x.s)?24*60:tmin(hm(x.e));it.push({a:a,b:Math.max(b,a+30),t:x.t,s:evTime(x),ev:1,done:evIsDone(x)})});
+ if(!CFG.url)it.push({a:13*60,b:15*60,t:'2 free hours',s:'Good for recording a script',free:1});
+ it.sort(function(x,y){return x.a-y.a||y.b-x.b});
+ var S=6,E=23,PX=46;it.forEach(function(x){S=Math.min(S,Math.floor(x.a/60));E=Math.max(E,Math.min(24,Math.ceil(x.b/60)))});
+ /* lanes: items that overlap share the width */
+ var grp=[],end=-1;it.forEach(function(x){if(x.a>=end||!grp.length)grp.push([]);var g=grp[grp.length-1];g.push(x);end=Math.max(end,x.b)});
+ grp.forEach(function(g){var lanes=[];g.forEach(function(x){var i=0;while(lanes[i]!=null&&lanes[i]>x.a)i++;lanes[i]=x.b;x.l=i});g.forEach(function(x){x.n=lanes.length})});
+ var h='<div class="tl"><h2 class="tlt">Today\'s timeline</h2><div class="tlg" style="height:'+((E-S)*PX)+'px">';
+ for(var x=S;x<=E;x++)h+='<div class="tlh" style="top:'+((x-S)*PX)+'px"><span>'+(x<10?'0':'')+x+'.00</span></div>';
+ it.forEach(function(x){var ht=Math.max(22,((x.b-x.a)/60)*PX-3),one=x.b-x.a<60,cls='blk '+(x.free?'free':partOfMin(x.a))+(one?' one':'')+(x.done?' done':'');
+  var pos='top:'+((x.a/60-S)*PX)+'px;height:'+ht+'px;--l:'+x.l+';--n:'+x.n;
+  var ico=x.ev?'<span class="bi">'+ic('cal',12)+'</span>':'';
+  h+='<div class="'+cls+'" style="'+pos+'" title="'+esc(x.t+' · '+x.s)+'">'+(one?'<b>'+ico+esc(x.t)+'<small> · '+esc(x.s)+'</small></b>':'<b>'+ico+esc(x.t)+'</b><small>'+esc(x.s)+'</small>')+'</div>'});
+ var nm=tmin(nowHM());if(nm>=S*60&&nm<=E*60)h+='<div class="tlnow" style="top:'+((nm/60-S)*PX)+'px"><span>'+nowHM()+'</span></div>';
  h+='</div></div>';return h}
 function dayHead(){var dt=dateOf(sel);
  return '<div class="hrow"><h1>'+WD[wdOf(sel)]+'</h1><small>'+MON[dt.getUTCMonth()]+' '+dt.getUTCFullYear()+'</small></div>'+weekStrip()+(CFG.url?'':'<span class="sample">Sample data</span>')}

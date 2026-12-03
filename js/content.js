@@ -74,6 +74,6 @@ function plPhone(){
 document.addEventListener('click',function(e){var el=e.target.closest('[data-plseg],[data-plcard],[data-plset]');if(!el)return;var d=el.dataset;
  if(d.plseg){plSeg=d.plseg;plSegUser=true;render(true);return}
  if(d.plcard){var c=plById(d.plcard);if(!c)return;
-  if(wide()){plSel=c.id;render(true);return}
+  if(wide()){plSel=c.id;ctSel=0;render(true);ctSheet();return}
   sheet('<h3>'+esc(c.t)+'</h3>'+plBody(c)+plLink(c));return}
  if(d.plset){var sb=el.closest('.sheet-bg'),ok=plSetStatus(d.plid,d.plset);if(sb)sb.remove();if(ok){plSeg=d.plset;plSegUser=true;haptic();toast('Moved to '+d.plset)}render(true)}});

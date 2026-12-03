@@ -185,8 +185,8 @@ document.addEventListener('click',function(e){
  if(d.rop){RH.open=RH.open===d.rop?'':d.rop;render(true);return}
  if(d.copy){var rt=reportText();if(rt.indexOf('No data yet')===0){toast('No team volume yet, report not copied');return}copy(rt,'Copied. Open WhatsApp and paste.');return}
  if(d.wa){var wq=String(d.wa).toLowerCase(),wp=people.filter(function(x){return String(x.n||'').toLowerCase().indexOf(wq)>=0&&x.phone&&x.phone.length>=9})[0];if(wp){var wl=document.createElement('a');wl.href='https://wa.me/'+wp.phone+'?text='+encodeURIComponent(greetFor(wp));wl.target='_blank';wl.rel='noopener';document.body.appendChild(wl);wl.click();wl.remove()}else toast('WhatsApp number for '+d.wa+' is not in the People tab');return}
- if(d.ct){ctSel=+d.ct;plSel='';render(true);return}
- if(d.cmove){var c=ctById(ctSel);c.st=d.cmove;saveCt();haptic();render(true);toast('Moved to '+d.cmove);return}
+ if(d.ct){ctSel=+d.ct;plSel='';render(true);if(wide())ctSheet();return}
+ if(d.cmove){var c=ctById(ctSel);c.st=d.cmove;saveCt();haptic();render(true);if(document.querySelector('.ctsheet'))ctSheet();toast('Moved to '+d.cmove);return}
  if(d.cv){ctView=d.cv;render();return}
  if(d.idea){var v=$('#idea').value.trim();if(!v){toast('Write the idea first');return}if(CFG.url){CT.push({id:Date.now(),t:v,type:'Reel',pillar:'',st:'Idea'});saveCt();render(true);toast('Idea saved')}else{toast('Not connected to the Sheet, idea not saved');return}haptic();if($('#idea'))$('#idea').value='';return}
  if(d.gotab){tab=d.gotab;if(tab==='content')pullPipeline();render();return}

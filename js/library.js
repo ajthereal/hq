@@ -738,11 +738,10 @@ function lsSpeak(){
  u.lang=lsLang()==='id'?'id-ID':'en-US';
  u.rate=LST.s;
  LSN.u=u;
- u.onstart=function(){if(LSN.on&&LSN.pl&&LSA&&LSA.paused){try{var p=LSA.play();if(p&&p.catch)p.catch(function(){})}catch(e){}}};
- u.onend=function(){if(g!==LSN.gen)return;LSN.k++;lsSpeak()};
+ u.onend=function(){if(g!==LSN.gen)return;LSN.retry=0;LSN.k++;lsSpeak()};
  u.onerror=function(e){
   if(g!==LSN.gen)return;
-  var er=e&&e.error;if(er==='interrupted'||er==='canceled')return;
+  var er=e&&e.error;if(er==='interrupted'||er==='canceled'){if(LSN.on&&LSN.pl&&!LSN.retry){LSN.retry=1;setTimeout(function(){if(g===LSN.gen&&LSN.on&&LSN.pl)lsSpeak()},250)}return}
   lsStop();toast('Reading stopped: '+(er||'unknown error'))};
  try{sy.speak(u)}catch(e){lsStop();toast('Reading stopped: '+(e&&e.message||'could not speak'))}
  lsMS()}
@@ -798,8 +797,7 @@ function lsAudio(on){
  try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}
  try{
   if(!LSA){LSA=new Audio();LSA.loop=true;LSA.setAttribute('playsinline','');LSA.playsInline=true;LSA.preload='auto';LSA.src=lsSilentSrc();
-   /* iOS pauses the clip when speech starts: restart it unless we paused it on purpose */
-   LSA.addEventListener('pause',function(){if(LSA._stop||!LSN.on||!LSN.pl)return;setTimeout(function(){if(LSA._stop||!LSN.on||!LSN.pl)return;try{var q=LSA.play();if(q&&q.catch)q.catch(function(){})}catch(e){}},0)})}
+}
   LSA._stop=0;
   var p=LSA.play();
   if(p&&p.catch)p.catch(function(){if(!LSN.saWarn){LSN.saWarn=1;toast('Silent mode may mute reading. Tap Play again if you hear nothing.')}});

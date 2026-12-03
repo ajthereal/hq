@@ -11,6 +11,10 @@ document.addEventListener('visibilitychange',function(){if(document.hidden)retur
 setInterval(function(){if(Math.floor((Date.now()+7*36e5)/864e5)!==TD&&!rcPlaying()&&!document.querySelector('.sheet-bg')&&!LBR&&!RC.open)location.reload()},60000);
 /* tell him when a new version of HQ was published */
 var BUILD='';
-function buildTag(){return fetch(location.pathname,{method:'HEAD',cache:'no-store'}).then(function(r){return r.headers.get('etag')||r.headers.get('last-modified')||''}).catch(function(){return ''})}
+/* the page tag alone misses deploys that only change js or css, so the sw.js version (V, bumped on every deploy) is part of the tag */
+function buildTag(){
+ var page=fetch(location.pathname,{method:'HEAD',cache:'no-store'}).then(function(r){return r.headers.get('etag')||r.headers.get('last-modified')||''}).catch(function(){return ''});
+ var sw=fetch('sw.js',{cache:'no-store'}).then(function(r){return r.ok?r.text():''}).then(function(t){var m=/V\s*=\s*['"]([^'"]+)['"]/.exec(t||'');return m?m[1]:''}).catch(function(){return ''});
+ return Promise.all([page,sw]).then(function(a){return a[1]?a[0]+'|'+a[1]:''})}
 if(location.protocol.indexOf('http')===0){buildTag().then(function(t){BUILD=t});
  document.addEventListener('visibilitychange',function(){if(document.hidden)return;if(!BUILD){buildTag().then(function(t){BUILD=t});return}buildTag().then(function(t){if(t&&t!==BUILD){BUILD=t;toastBtn('A new version of HQ is ready.','Reload',function(){location.reload()},20000)}})})}

@@ -3223,6 +3223,24 @@ function lsWake(on){
  function warn(){if(!LSN.wlWarn){LSN.wlWarn=1;toast('Keep HQ open with the screen on. iPhone pauses reading when the screen locks.')}}
  if(!navigator.wakeLock){warn();return}
  try{navigator.wakeLock.request('screen').then(function(l){LSN.wl=l;l.addEventListener('release',function(){if(LSN.wl===l)LSN.wl=null})},warn)}catch(e){warn()}}
+/* keep reading audible with the iPhone silent switch on: ask for a "playback" audio session
+   and hold it with a silent looping clip (iOS only plays speech through it once a media element is playing) */
+var LSA=null;
+function lsSilentSrc(){
+ var n=8000,b=new ArrayBuffer(44+n),v=new DataView(b),i;
+ function s(o,t){for(var k=0;k<t.length;k++)v.setUint8(o+k,t.charCodeAt(k))}
+ s(0,'RIFF');v.setUint32(4,36+n,true);s(8,'WAVE');s(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);
+ v.setUint32(24,8000,true);v.setUint32(28,8000,true);v.setUint16(32,1,true);v.setUint16(34,8,true);s(36,'data');v.setUint32(40,n,true);
+ for(i=0;i<n;i++)v.setUint8(44+i,128);
+ return URL.createObjectURL(new Blob([b],{type:'audio/wav'}))}
+function lsAudio(on){
+ try{if(navigator.audioSession)navigator.audioSession.type=on?'playback':'auto'}catch(e){}
+ if(!on){if(LSA){try{LSA.pause()}catch(e){}}return}
+ try{
+  if(!LSA){LSA=new Audio(lsSilentSrc());LSA.loop=true;LSA.setAttribute('playsinline','');LSA.preload='auto'}
+  var p=LSA.play();
+  if(p&&p.catch)p.catch(function(){if(!LSN.saWarn){LSN.saWarn=1;toast('Silent mode may mute reading. Tap Play again if you hear nothing.')}})
+ }catch(e){}}
 function lsMS(){
  if(!('mediaSession' in navigator)||!LBR)return;
  var ms=navigator.mediaSession;
@@ -3245,12 +3263,12 @@ function lsStart(){
  if(LSN.on){lsStop();return}
  LSN.on=1;LSN.pl=1;LSN.wait=0;LSN.zero=0;LSN.lastRec=0;
  R.node.classList.add('lsn');lbRelayout();
- lsWake(1);lsUi();lsBegin(R.off||0)}
+ lsAudio(1);lsWake(1);lsUi();lsBegin(R.off||0)}
 function lsStop(noui){
  clearTimeout(LSN.rt);
  var was=LSN.on;LSN.on=0;LSN.pl=0;LSN.wait=0;LSN.gen++;
  try{if(window.speechSynthesis)speechSynthesis.cancel()}catch(e){}
- lsClear();lsWake(0);if(was)lsMSOff();
+ lsClear();lsWake(0);lsAudio(0);if(was)lsMSOff();
  var R=LBR;
  if(R&&R.node){var had=R.node.classList.contains('lsn');R.node.classList.remove('lsn');if(had&&!noui)lbRelayout()}
  if(!noui)lsUi()}
@@ -3258,12 +3276,12 @@ function lsPlay(on){
  if(!LSN.on)return;
  if(on===LSN.pl)return;
  LSN.pl=on;
- if(on){lsWake(1);lsSpeak()}
- else{LSN.gen++;try{speechSynthesis.cancel()}catch(e){}lsWake(0);lsMS()}
+ if(on){lsAudio(1);lsWake(1);lsSpeak()}
+ else{LSN.gen++;try{speechSynthesis.cancel()}catch(e){}lsAudio(0);lsWake(0);lsMS()}
  lsUi()}
 function lsGo(d){
  if(!LSN.on||LSN.wait)return;
- LSN.k=Math.max(0,LSN.k+d);LSN.pl=1;lsWake(1);lsUi();
+ LSN.k=Math.max(0,LSN.k+d);LSN.pl=1;lsAudio(1);lsWake(1);lsUi();
  if(LSN.k>=LSN.ch.length)lsChEnd();else lsSpeak()}
 function lsSpeed(){
  var i=LSSP.indexOf(LST.s);LST.s=LSSP[(i+1)%LSSP.length];lsSave();lsUi();

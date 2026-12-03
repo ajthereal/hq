@@ -35,4 +35,9 @@ Until then the app uses sample data and keeps tasks on the device.
 | `js/journal.js` | journal card |
 | `js/stock.js` | Stock tab |
 | `js/handlers.js` | main click and key handlers |
+| `js/notify.js` | Notifications sheet (More > Settings), push sign-up on this device, deep links `?go=today`, `?go=monitoring`, `?go=person:<id>` |
 | `js/boot.js` | start-up, new day reload, new version notice |
+
+## Notifications
+
+`notify.gs` (Apps Script) keeps the devices in the `pushsubs` tab, logs every notification in `notifs` (append only) and sends through the Supabase edge function `hq-push` (project transformwithst, source in `supabase/hq-push/index.ts`). The push secret is the VAPID private key; it lives only in the Apps Script copy, never in this repo. Quiet hours 22:00 to 07:00 except meeting briefs. Sources: meeting briefs (telegram-plus.gs), Monitoring nudges (automations.gs teamNudge), follow-ups due today (hqFollowupPush, 09:00, at most 5). Run `notifySetup` once after pasting.

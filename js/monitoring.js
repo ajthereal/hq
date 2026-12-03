@@ -147,10 +147,10 @@ function rhChart(r,mo,T,big){
  s+='<circle cx="'+X(12).toFixed(1)+'" cy="'+Y(3000).toFixed(1)+'" r="5" fill="'+(r.hit3?'var(--ok)':'var(--card)')+'" stroke="'+(r.hit3?'var(--ok)':'var(--warn)')+'" stroke-width="2"/>';
  return s+'</svg>'}
 function teamRhythm(){
- var D=rhData(),msg=function(t){return ['<div class="card"><h2>Rhythm</h2><p>'+t+'</p></div>']};
- if(!LEAD.length)return msg('No leaders in the Sheet yet (teamdata rows of type lead).');
- if(!LEAD.some(function(m){return LKEY[m.n]}))return msg('No leaders with a key in the Sheet yet (teamdata rows of type lead need a key).');
- if(!D.months.length)return msg('No daily numbers in the Sheet yet. They come from the morning nuskin.com pull and the teamhist tab.');
+ var D=rhData(),msg=function(t,b){return [emptyCard('No rhythm yet',t,b)]};
+ if(!LEAD.length)return msg('No leaders yet. Upload the Genealogy PDF or connect the Sheet in Sync.',CFG.url?genUpBtn(1):syncBtn());
+ if(!LEAD.some(function(m){return LKEY[m.n]}))return msg('Your leaders are missing their full names. Ask Claude to fix the leader list.');
+ if(!D.months.length)return msg('No daily numbers yet. They come in with the morning Nu Skin update.');
  if(D.months.indexOf(RH.mo)<0)RH.mo=D.months[D.months.length-1];
  var mo=RH.mo,meas=RH.m,T=rhTime(mo),rows=rhRows(D,mo,meas),n=rows.length,left=T.dim-T.td;
  var MO=RMN[+mo.slice(5,7)-1],MS=MO.slice(0,3)+' '+mo.slice(0,4);
@@ -194,7 +194,7 @@ function mtgData(){
 function mtgCount(M,m,k){var l=M[k]||[];if(m.pan)return [l.length,l.length];var key=LKEY[m.n],c=0;l.forEach(function(x){if(x.set[key])c++});return [c,l.length]}
 function mtgRange(l){return l.length?dLab(l[0].d)+(l.length>1?' to '+dLab(l[l.length-1].d):''):''}
 function teamMeet(){var P=pvData(),M=mtgData();
- if(!M)return ['<div class="card"><h2>Meeting attendance</h2><p>No meeting data in your Sheet yet (teamdata tab, rows of type mtg). Ask me to pull it from ST Monitoring.</p></div>',''];
+ if(!M)return [emptyCard('No meeting attendance yet','Send Claude the names after a meeting and they show up here.'),''];
  var bse=M.bse1.concat(M.bse2).sort(function(x,y){return x.d<y.d?-1:1}),B={bse:bse};
  var a='<div class="card"><h2>Meeting attendance</h2><p>RCP Tuesday to Friday 08:00, System Meeting Monday, BSE. Panelists and AJ count as present. Sessions logged: RCP '+M.rcp.length+' ('+mtgRange(M.rcp)+'), System '+M.msm.length+', BSE '+bse.length+'.</p>';
  var rows=LEAD.map(function(m){var r=mtgCount(M,m,'rcp'),s=mtgCount(M,m,'msm'),b2=mtgCount(B,m,'bse');return {m:m,r:r,s:s,b:b2,nk:!m.pan&&!LKEY[m.n]}});
@@ -210,7 +210,7 @@ function convData(){
  TDATA.forEach(function(r){if(r.type==='convmeta'){try{meta=JSON.parse(r.note)}catch(e){}}else if(r.type==='conv'){var t=String(r.note||'').split('|');ppl.push({n:r.scope,paid:String(r.value)==='1',tr:t[0],g:t[1]||''})}});
  return ppl.length?{meta:meta||{},ppl:ppl}:null}
 function teamConv(){var C=convData();
- if(!C)return ['<div class="card"><h2>Convention</h2><p>No convention data in your Sheet yet (teamdata tab, rows of type conv). Ask me to pull it from ST Monitoring.</p></div>','','',''];
+ if(!C)return [emptyCard('No convention list yet','Ask Claude to add the convention sign-ups and they show up here.'),'','',''];
  var mt=C.meta,st=C.ppl.filter(function(p){return p.tr==='st26'}),mv=C.ppl.filter(function(p){return p.tr==='mvp'}),paid=st.filter(function(p){return p.paid}).length;
  var t=isoOf(TD),dd=mt.start?Math.round((new Date(mt.start+'T00:00:00')-new Date(t+'T00:00:00'))/864e5):NaN,left=isNaN(dd)?'Date missing':dd>0?dd+(dd===1?' day':' days'):(t<=mt.end?'In progress':'Done');
  var names=function(l){return '<div class="names">'+l.map(function(p){return '<span'+(p.paid?' class="paid"':'')+'>'+esc(p.n)+'</span>'}).join('')+'</div>'};
@@ -445,7 +445,7 @@ function monLong(M){
 /* ---- Team ---- */
 function monTeam(P){
  var M=teamModel(),out=[];
- if(!M&&!P)return ['<div class="card"><h2>No Team data yet</h2><p>'+(CFG.url?'Upload the Genealogy PDF for this month and the last two months of TOV fill in as you save them.':'Connect the Sheet first from the Sync menu.')+'</p></div>'];
+ if(!M&&!P)return [emptyCard('No team numbers yet',CFG.url?'Upload the Genealogy PDF for this month. The last two months fill in as you save them.':'Connect the Sheet in Sync, then upload the Genealogy PDF.',CFG.url?genUpBtn(1):syncBtn())];
  if(M){var o=M.rows[0],gm=Math.round(M.gm*100),gs=Math.round(M.gs*100),nx=pAdd(M.cur,1),below=o.c<o.min;
   out.push('<div class="card full" style="margin-top:0"><h2>Org TOV '+pLab(M.cur)+'</h2><p>Target is last month plus '+gm+'% (minimum) and '+gs+'% (stretch).</p><div class="tiles">'+
    '<div class="tile'+(below?' warn':'')+'"><small>TOV now</small><b>'+num(o.c)+'</b><span>'+(o.g===null?'':pct(o.g)+' of '+pLab(M.prev))+'</span></div>'+
@@ -482,9 +482,8 @@ function monRising(){
  var made=prev.filter(function(x){return br[genNorm(x.n)]}).length;
  var out=['<div class="card full" style="margin-top:0"><h2>Rising</h2><p>Brand Affiliates you are spotting to become BR. Tell Claude who is next and they show up here.</p>'+
   
-  '<div class="tiles" style="grid-template-columns:1fr 1fr"><div class="tile"><small>Spotted in '+monMName(mo)+'</small><b>'+list.length+'</b></div>'+
-  '<div class="tile"><small>Became BR</small><b>'+(have&&prev.length?made+' of '+prev.length:'–')+'</b><span>'+(!prev.length?'no one spotted in '+monMName(pAdd(mo,-1)):!have?'genealogy not loaded':'spotted in '+monMName(pAdd(mo,-1)))+'</span></div></div></div>'];
- if(!list.length)out.push('<div class="card full"><p>No one spotted for '+monMName(mo)+' yet. Tell Claude who is next and they show up here.</p></div>');
+  '<div class="mstats"><div><small>Spotted in '+monMName(mo)+'</small><b>'+(list.length||'None yet')+'</b></div>'+
+  '<div><small>Became BR</small><b>'+(have&&prev.length?made+' of '+prev.length:'None yet')+'</b><span>'+(!prev.length?'No one spotted in '+monMName(pAdd(mo,-1)):!have?'Genealogy not loaded':'Spotted in '+monMName(pAdd(mo,-1)))+'</span></div></div></div>'];
  list.forEach(function(x){var isBR=have&&br[genNorm(x.n)];
   out.push('<div class="card"><div class="lt"><b>'+esc(x.n)+'</b><span>'+(x.stage?'<span class="cs pan">'+esc(x.stage)+'</span> ':'')+(isBR?'<span class="cs reached">BR now</span>':'')+'</span></div>'+
    (x.sp?'<div class="meta" style="margin-top:6px">Sponsor '+esc(x.sp)+'</div>':'')+(x.note?'<p style="margin-top:6px;color:var(--ink);font-size:14px">'+esc(x.note)+'</p>':'')+'</div>')});
@@ -498,7 +497,7 @@ function team(){
  var h=topBar(M?pLab(M.cur)+(M.note?' · '+esc(M.note):''):'',capAdd('data-add="today"','Add'));
  h+='<div class="hrow"><h1>Monitoring</h1><button class="chip" data-mpick="1" aria-label="Choose month" style="min-height:44px;padding:0 14px;font-size:14px">'+pLab(monEff(P,M))+' ▾</button></div><p class="sub">PT. Alvacy Hana Utama</p>';
  h+=tErr()+'<div class="mfresh">'+(P?(MONPICK&&MONPICK<isoOf(TD).slice(0,7)?'<span class="cs pan">Past month</span> <span class="meta">as of '+dLab(P.hi)+'</span>':fresh(P)):'<span class="meta">'+(MONPICK?'No numbers for '+pLab(MONPICK)+' in the Sheet':'No genealogy data yet')+'</span>')+(P&&teamTab!=='Genealogy'?'<button class="lnk" data-genup="1">Upload new PDF</button>':'')+'</div>';
- h+='<div class="seg mtabs">'+MTABS.map(function(t){return '<button class="chip" data-tt="'+t+'" aria-pressed="'+(teamTab===t)+'">'+t+'</button>'}).join('')+'</div>';
+ h+=segc(MTABS.map(function(t){return [t,t]}),teamTab,'data-tt','Monitoring views');
  if(teamTab==='Genealogy')return h+genealogyPage();
  var c=teamTab==='Focus'?monFocus(P):teamTab==='Team'?monTeam(P):teamTab==='Rising'?monRising():monRhythm();
  return h+(wide()?'<div class="tgrid">'+c.join('')+'</div>':c.join(''))}

@@ -381,19 +381,19 @@ function rcListHtml(){
  if(!L.length)return h+'<p class="note">'+(RC.items.length?'Nothing here.':'')+'</p>';
  return h+'<div class="rc-list">'+L.map(rcRow).join('')+'</div>'}
 function rcHelp(){
- if(!CFG.url)return '<p class="note">Connect the Sheet in Sync to see the recordings in your Drive. You can still add a file from this device.</p>';
+ if(!CFG.url)return emptyCard('No recordings yet','Connect the Sheet in Sync to see the recordings in your Drive. You can still add a file from this device.',syncBtn());
  if(RC.v===1)return '<div class="rc-help"><b>One update first</b><p>Recordings need the newer Apps Script. You only do this once.</p><ol><li>Open your HQ script at script.google.com.</li><li>Replace everything with the latest apps-script.gs from the HQ repo, and put your own secret code back in the TOKEN line.</li><li>Run authDrive once and allow access.</li><li>Deploy, Manage deployments, edit, New version, Deploy.</li></ol><button class="btn" data-rc="refresh">I did it, check again</button></div>';
  if(RC.err)return '<p class="note">'+esc(RC.err)+'</p>';
 
  if((RC.busy||!RC.pt)&&!RC.items.length)return '<p class="note">Checking your Drive folder...</p>';
- if(!RC.items.length)return '<div class="rc-help"><b>Nothing here yet</b><p>Tap Add audio or video to pick a file from Photos or Files. Or put recordings in the Drive folder called Meeting Recordings, then tap Refresh.</p></div>';
+ if(!RC.items.length)return emptyCard('Nothing here yet','Tap Add audio or video to pick a file from Photos or Files. Or put recordings in the Drive folder called Meeting Recordings, then tap Refresh.');
  return ''}
 function recordingsPage(){
  var rm=RC.items.length?RC.items.length+' recordings':'';var top=topBar(rm)+'<div class="hrow"><h1>Recordings</h1><small>'+(rcDevBytes()?rcMB(rcDevBytes())+' on this device':'')+'</small></div>'+subMeta(rm);
- var acts='<div class="chips rc-acts"><button class="chip" data-rc="add">'+ic('plus',16)+'Add audio or video</button><button class="chip" data-rc="refresh">'+ic('refresh',16)+(RC.busy?'Checking…':'Refresh')+'</button>'+(RC.folder?'<a class="chip" href="'+esc(RC.folder)+'" target="_blank" rel="noopener">Drive folder</a>':'')+'</div>';
+ var acts='<div class="chips rc-acts"><button class="chip" data-rc="add">'+ic('plus',16)+'Add audio or video</button>'+(CFG.url?'<button class="chip" data-rc="refresh">'+ic('refresh',16)+(RC.busy?'Checking…':'Refresh')+'</button>':'')+(RC.folder?'<a class="chip" href="'+esc(RC.folder)+'" target="_blank" rel="noopener">Drive folder</a>':'')+'</div>';
  var help=rcHelp();
- if(!RC.items.length)return top+acts+help;
- return top+'<div class="search"><label>'+ic('search',18)+'<input id="rcq" type="search" placeholder="Search recordings" autocomplete="off" value="'+esc(RC.q)+'"></label></div>'+acts+help+'<div class="chips" id="rcchips" style="margin-top:8px">'+rcChips()+'</div><div id="rclist">'+rcListHtml()+'</div>'}
+ if(!RC.items.length)return top+help+acts;
+ return top+'<div class="search"><label>'+ic('search',18)+'<input id="rcq" type="search" placeholder="Search recordings" autocomplete="off" value="'+esc(RC.q)+'"></label></div>'+help+acts+'<div class="chips" id="rcchips" style="margin-top:8px">'+rcChips()+'</div><div id="rclist">'+rcListHtml()+'</div>'}
 function rcDraw(){var l=document.getElementById('rclist'),c=document.getElementById('rcchips');if(l)l.innerHTML=rcListHtml();if(c)c.innerHTML=rcChips()}
 /* options sheet for one recording */
 function rcOptions(id){

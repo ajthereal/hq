@@ -1,6 +1,6 @@
 var PGRP=['work','people','lists'];
 function navOn(k){return tab===k||(k==='work'&&PGRP.indexOf(tab)>-1)||(k==='more'&&!wide()&&['content','trips','health','recordings','stock'].indexOf(tab)>-1)}
-function gseg(){return '<div class="gseg" role="tablist" aria-label="People views">'+[['work','Focus'],['people','My group'],['lists','Lists']].map(function(x){return '<button data-tab="'+x[0]+'"'+(tab===x[0]?' aria-current="page"':'')+'>'+x[1]+'</button>'}).join('')+'</div>'}
+function gseg(){return segc([['work','Focus'],['people','My group'],['lists','Lists']],tab,'data-tab','People views')}
 function renderNav(){
  var late=lateTasks().length,n=$('#nav');
  if(wide()){

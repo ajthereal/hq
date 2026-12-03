@@ -37,7 +37,7 @@ function buildItems(){
   return out}
  if(pview==='Waiting'){var W=grpP().filter(isWait).sort(byNext);
   [['Chase now','late','alert',function(p){return p.next<=0}],['Waiting for a reply','eve','clock',function(p){return p.next>0}]].forEach(function(g){var x=W.filter(g[3]);if(!x.length)return;out.push({k:'g',cls:g[1],icon:g[2],label:g[0],n:x.length});x.forEach(function(p){out.push({k:'qr',p:p,m:'wait'})})});
-  if(!out.length)out.push({k:'n',txt:'Nobody is waiting. Tap Message on someone and they show up here.'});return out}
+  if(!out.length)out.push({k:'e',t:'Nobody is waiting',txt:'Tap Message on someone and they show up here until they reply.'});return out}
  if(pview==='Lists'){var act=LISTS.filter(function(l){return l.status!=='archived'}),arc=LISTS.filter(function(l){return l.status==='archived'});
   if(!LISTS.length){out.push({k:'lsel',act:act,arc:arc,l:null});out.push({k:'n',txt:'No lists yet. Tap New list to make an OPP, Convention or Meeting list. One person can be on many lists.'});return out}
   var cur=lById(PLST)||act[0]||arc[0];PLST=cur.id;out.push({k:'lsel',act:act,arc:arc,l:cur});
@@ -64,12 +64,13 @@ function itemHtml(it){
  if(it.k==='ghost')return ghostHtml(it.p);
  if(it.k==='strips')return '<div class="qstrips">'+(it.nn?'<button class="qs warn" data-fix="1">'+it.nn+' have no next step · Fix</button>':'')+(it.pile?'<button class="qs" data-fresh="1">Overdue pile '+it.pile+' · Fresh start</button>':'')+'</div>';
  if(it.k==='fixb')return '<div class="qstrips"><button class="qs warn" data-fix="1">'+it.n+' have no next step · Fix them one by one</button></div>';
- if(it.k==='fsel'){var fo=['All'].concat(STAGES.filter(function(x){return x!=='Partner'})).concat(['Reorder due','No next step','Buyers']);return '<div class="selrow"><select class="psel" id="pfil" aria-label="Filter">'+fo.map(function(x){return '<option value="'+esc(x)+'"'+(x===PFIL?' selected':'')+'>'+esc(x==='Buyers'?'Product buyers':x)+'</option>'}).join('')+'</select></div>'}
+ if(it.k==='fsel'){var fo=['All'].concat(STAGES.filter(function(x){return x!=='Partner'})).concat(['Reorder due','No next step','Buyers']);return '<div class="selrow"><span class="selw"><select class="psel" id="pfil" aria-label="Filter">'+fo.map(function(x){return '<option value="'+esc(x)+'"'+(x===PFIL?' selected':'')+'>'+esc(x==='Buyers'?'Product buyers':x)+'</option>'}).join('')+'</select>'+ic('chev',14)+'</span></div>'}
  if(it.k==='lsel'){var lo=function(l){return '<option value="'+esc(l.id)+'"'+(it.l&&l.id===it.l.id?' selected':'')+'>'+esc(l.name)+' ('+LM.filter(function(m){return m.lid===l.id}).length+')</option>'};
-  return '<div class="selrow">'+(it.l?'<select class="psel" id="plst" aria-label="List">'+it.act.map(lo).join('')+(it.arc.length?'<optgroup label="Archived">'+it.arc.map(lo).join('')+'</optgroup>':'')+'</select>':'')+'<span style="display:flex;gap:6px;margin-left:auto;align-items:center">'+(it.l?'<button class="rb" data-bulk="'+esc(it.l.id)+'" aria-label="Paste many names">'+ic('list',16)+'</button><button class="rb" data-laddm="'+esc(it.l.id)+'" aria-label="Add a name">'+ic('plus',16)+'</button><button class="rb" data-lmenu="'+esc(it.l.id)+'" aria-label="List menu">'+ic('dots',16)+'</button>':'')+'<button class="chip" data-newlist="1">New list</button></span></div>'}
+  return '<div class="selrow">'+(it.l?'<span class="selw"><select class="psel" id="plst" aria-label="List">'+it.act.map(lo).join('')+(it.arc.length?'<optgroup label="Archived">'+it.arc.map(lo).join('')+'</optgroup>':'')+'</select>'+ic('chev',14)+'</span>':'')+'<span style="display:flex;gap:6px;margin-left:auto;align-items:center">'+(it.l?'<button class="rb" data-bulk="'+esc(it.l.id)+'" aria-label="Paste many names">'+ic('list',16)+'</button><button class="rb" data-laddm="'+esc(it.l.id)+'" aria-label="Add a name">'+ic('plus',16)+'</button><button class="rb" data-lmenu="'+esc(it.l.id)+'" aria-label="List menu">'+ic('dots',16)+'</button>':'')+'<button class="chip" data-newlist="1">New list</button></span></div>'}
  if(it.k==='lm')return lmRow(it.l,it.m);
  if(it.k==='r')return rowHtml(it.p);
  if(it.k==='l')return '<div class="letter" id="L'+it.l+'">'+it.l+'</div>';
+ if(it.k==='e')return emptyCard(esc(it.t),esc(it.txt));
  if(it.k==='n')return '<p class="note" style="margin:4px 0 10px">'+esc(it.txt)+'</p>';
  return '<div class="gp" style="margin:16px 0 8px"><span class="gpb '+it.cls+'">'+ic(it.icon,16)+it.label+' <em>'+it.n+'</em></span></div>'}
 function appendChunk(){
@@ -120,6 +121,6 @@ function people_(){
  var c=pcounts();
  var h=topBar('Contacted '+contactedToday()+'/'+CONTACT_GOAL+' · New names '+newNamesToday()+'/'+NAME_GOAL,capAdd('data-addp="1"','Add person'));
  h+='<div class="hrow"><h1>My Group</h1>'+(CFG.url?'<button class="chip" data-gv="1" style="margin-left:auto">GV '+gvMonth().toLocaleString('en-US')+'</button>':'')+'</div>'+'';
- var left='<div class="search"><label>'+ic('search',18)+'<input id="pq" type="search" placeholder="Search anyone in your group" autocomplete="off" value="'+esc(pq)+'"></label></div><div class="tabs4" id="pchips">'+['Queue','Waiting','Everyone'].map(function(v){return '<button class="chip" data-pv="'+v+'" aria-pressed="'+(pview===v&&!pq)+'">'+v+' <em>'+c[v]+'</em></button>'}).join('')+'</div><div id="plist" style="margin-top:4px"></div>';
+ var left='<div class="search"><label>'+ic('search',18)+'<input id="pq" type="search" placeholder="Search anyone in your group" autocomplete="off" value="'+esc(pq)+'"></label></div>'+segc(['Queue','Waiting','Everyone'].map(function(v){return [v,v,c[v]]}),pq?'':pview,'data-pv','My group views','pchips')+'<div id="plist" style="margin-top:4px"></div>';
  if(wide())return h+'<div class="pwide"><div>'+left+'</div><div class="pdetail" id="pdetail"></div></div>';
  return h+left}

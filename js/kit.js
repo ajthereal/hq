@@ -24,7 +24,7 @@ function subMeta(meta){var m=metaTxt(meta);return fromMore()&&m?'<p class="sub">
 function emptyCard(title,line,btn){return '<div class="ecard"><b>'+title+'</b>'+(line?'<p>'+line+'</p>':'')+(btn||'')+'</div>'}
 function syncBtn(){return '<button class="btn sm" data-sync="1">Open Sync</button>'}
 /* one segmented control for every in-page view switch. items: [value,label,count?]; attr is the data attribute the handlers already read */
-function segc(items,cur,attr,label){return '<div class="segc" role="tablist"'+(label?' aria-label="'+label+'"':'')+'>'+items.map(function(x){var on=x[0]===cur;return '<button role="tab" '+attr+'="'+esc(x[0])+'" aria-selected="'+on+'" aria-pressed="'+on+'">'+x[1]+(x[2]!=null&&x[2]!==''?' <em>'+x[2]+'</em>':'')+'</button>'}).join('')+'</div>'}
+function segc(items,cur,attr,label,id){return '<div class="segc"'+(id?' id="'+id+'"':'')+' role="tablist"'+(label?' aria-label="'+label+'"':'')+'>'+items.map(function(x){var on=x[0]===cur;return '<button role="tab" '+attr+'="'+esc(x[0])+'" aria-selected="'+on+'" aria-pressed="'+on+'">'+x[1]+(x[2]!=null&&x[2]!==''?' <em>'+x[2]+'</em>':'')+'</button>'}).join('')+'</div>'}
 /* horizontal scroll areas (.hcue) fade at the edge that still has more to show */
 function cueOne(el){var a=el.scrollLeft>4,b=el.scrollLeft+el.clientWidth<el.scrollWidth-4;el.classList.toggle('cue-l',a);el.classList.toggle('cue-r',b)}
 function cueAll(){document.querySelectorAll('.hcue').forEach(cueOne)}

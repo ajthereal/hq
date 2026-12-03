@@ -66,7 +66,7 @@ function gAll(open){genX().forEach(function(n){if(n.tree===GTAB)GOPEN[n.id]=open
 function genealogyPage(){
  if(!CFG.url)return emptyCard('No genealogy yet','Connect the Sheet in Sync, then upload the Genealogy PDF.',syncBtn());
  if(!genBase().length)return emptyCard(MONPICK&&GEN.length?'No genealogy for '+pLab(MONPICK):'No genealogy yet','Upload the Genealogy PDF. The tree shows up here after you save.',genUpBtn(1));
- var bar='<div class="gbar"><div class="gseg2" role="tablist" aria-label="Tree"><button data-gt="group" aria-pressed="'+(GTAB==='group')+'">Group</button><button data-gt="team" aria-pressed="'+(GTAB==='team')+'">Team</button></div>'
+ var bar='<div class="gbar">'+segc([['group','Group'],['team','Team']],GTAB,'data-gt','Tree')
   +'<button class="gck" data-gvol="1" aria-pressed="'+GVOL+'"><span class="bx">'+(GVOL?'✓':'')+'</span>Has volume</button>'
   +(GTAB==='group'?'<button class="gck" data-gpast="1" aria-pressed="'+GPAST+'"><span class="bx">'+(GPAST?'✓':'')+'</span>Hide past</button>':'')
   +'<span style="flex:1"></span><button class="gck" data-gall="1">Expand all</button><button class="gck" data-gall="0">Collapse all</button>'+genUpBtn()+'</div>';

@@ -52,9 +52,9 @@ function safeHtml(s){
  return walk(d.body)}
 function tripsPage(){
  var tm=TR.upd?'Updated '+esc(TR.upd):'';var top=topBar(tm)+'<div class="hrow"><h1>Trips</h1></div>'+subMeta(tm);
- if(!CFG.url)return top+'<p class="note">Connect the Sheet first in Sync.</p>';
+ if(!CFG.url)return top+emptyCard('No trips yet','Connect the Sheet in Sync to see your trips here.',syncBtn());
  var ups=upTrips(),h=top;
- if(!TR.trips.length)return h+'<div class="missed"><b>No trips yet</b><p class="meta" style="margin:6px 0 0">Tell Claude: "update my trip". Claude reads Gmail and fills the trips tab in the Sheet.</p></div>';
+ if(!TR.trips.length)return h+emptyCard('No trips yet','Ask Claude to update your trip. It reads your booking emails and fills this in.');
  var nx=allFl().filter(function(x){return new Date(x.f.dep)>new Date()})[0];
  if(nx){var ms=new Date(nx.f.dep)-Date.now(),dd=Math.floor(ms/864e5),hh=Math.floor(ms%864e5/36e5),mm=Math.floor(ms%36e5/6e4);
   h+='<div class="tp-board"><small>Next departure · '+esc(nx.t.name)+'</small><div><b>'+esc(nx.f.from.code)+' → '+esc(nx.f.to.code)+'</b><span>'+(dd?dd+'d ':'')+hh+'h '+mm+'m</span></div><small>'+esc(nx.f.fno)+' · '+fmtShort(nx.f.dep)+' · '+lhm(nx.f.dep)+' '+esc(nx.f.from.tz)+'</small></div>'}

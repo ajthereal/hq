@@ -138,8 +138,8 @@ function hxTop(){return topBar('')+'<div class="hrow"><h1>Health</h1></div>'+sub
 function hxChips(){var s='<div class="chips" style="margin:0 0 14px"><button class="chip" data-hx="p:all" aria-pressed="'+(HSEL==='all')+'">Everyone</button>';HP.forEach(function(p){s+='<button class="chip" data-hx="p:'+esc(p.id)+'" aria-pressed="'+(HSEL===p.id)+'">'+esc(hxShort(p))+'</button>'});return s+'</div>'}
 function healthPage(){
  var h=hxTop();
- if(!CFG.url)return h+'<p class="note">Connect the Sheet first in Sync. Health records are saved there so nothing is lost.</p>';
- if(!HP.length)return h+'<div class="missed"><b>No family profiles yet</b><p class="meta" style="margin:6px 0 0">Waiting for the healthpeople tab to load from your Sheet. Open HQ again in a moment.</p></div>';
+ if(!CFG.url)return h+emptyCard('No health records yet','Connect the Sheet in Sync. Health records are saved there so nothing is lost.',syncBtn());
+ if(!HP.length)return h+emptyCard('No family profiles yet','They are still loading from your Sheet. Open HQ again in a moment.');
  h+=hxChips();
  if(HSEL==='all'||!hxPerson(HSEL))return h+hxOverview();
  return h+hxProfile(hxPerson(HSEL))}

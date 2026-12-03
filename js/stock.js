@@ -84,10 +84,10 @@ function stkBody(){
  return h}
 function stockPage(){
  var top=topBar('Nu Skin orders and pickups',capAdd('data-stk="order"','New order'))+'<div class="hrow"><h1>Stock</h1></div>'+subMeta('Nu Skin orders and pickups');
- if(!CFG.url)return top+'<p class="note">Connect the Sheet first in Sync.</p>';
+ if(!CFG.url)return top+emptyCard('No stock log yet','Connect the Sheet in Sync to log orders, pickups and handovers.',syncBtn());
  var h=top;
  if(STK.err)h+='<div class="flag" style="margin:6px 0">'+esc(STK.err)+'</div>';
- if(!STK.loaded)return h+'<div class="missed"><b>Loading the stock log</b><p class="meta" style="margin:6px 0 0">If this stays empty, check your connection.</p><button class="btn" data-stk="order">+ New order</button></div>';
+ if(!STK.loaded)return h+emptyCard('Loading the stock log','If this stays empty, check your connection.','<button class="btn sm" data-stk="order">'+ic('plus',16)+'New order</button>');
  var S=null;
  h+='<div class="stk-new"><button class="btn" data-stk="order" style="margin:0">+ New order</button><button class="chip" data-stk="in">+ Stock in (already picked up)</button></div>';
  h+='<div class="search" style="position:static;padding:0 0 10px"><label>'+ic('search',18)+'<input id="sq" type="search" placeholder="Search items, names, invoice" autocomplete="off" value="'+esc(STKQ)+'"></label></div><div id="stkbody">'+stkBody()+'</div>';

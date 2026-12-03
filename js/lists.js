@@ -13,7 +13,7 @@ function listsPage(){
  var act=LISTS.filter(function(l){return l.status!=='archived'}),arc=LISTS.filter(function(l){return l.status==='archived'});
  var hd=topBar(act.length+(act.length===1?' active list':' active lists'),capAdd('data-newlist="1"','New list'))+'<div class="hrow"><h1>Lists</h1></div>';
  var h='';
- if(!LISTS.length){h+='<div class="selrow"><span style="margin-left:auto"><button class="chip" data-newlist="1">New list</button></span></div><div class="missed"><b>No lists yet</b><p class="meta" style="margin:6px 0 0">Tap New list to make an OPP, Convention or Meeting list. One person can be on many lists and still has one record.</p></div>'}
+ if(!LISTS.length){h+=emptyCard('No lists yet','Make an OPP, Convention or Meeting list. One person can be on many lists and still has one record.'+(CFG.url?'':' Lists stay on this device until the Sheet is connected in Sync.'),'<button class="btn sm" data-newlist="1">'+ic('plus',16)+'New list</button>')}
  else{
   var cur=lById(PLST)||act[0]||arc[0];PLST=cur.id;
   h+=itemHtml({k:'lsel',act:act,arc:arc,l:cur});

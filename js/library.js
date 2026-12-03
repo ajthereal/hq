@@ -199,8 +199,8 @@ function lbChips(){
 function libraryPage(){
  var top=topBar(LB.books.length?LB.books.length+' books':'','<button data-lb-sync="1" aria-label="Sync books">'+ic('refresh',20)+'</button>')+'<div class="hrow"><h1>Library</h1></div>';
  if(!LB.books.length){
-  if(!CFG.url)return top+'<p class="note">Connect the Sheet first in Sync. The book list lives there.</p>';
-  return top+'<div class="missed"><b>No books yet</b><p class="meta" style="margin:6px 0 0">Tap the sync button at the top right. HQ reads your Drive eBooks folder and adds every book it finds.</p></div>'}
+  if(!CFG.url)return top+emptyCard('No books yet','Connect the Sheet in Sync. The book list lives there.',syncBtn());
+  return top+emptyCard('No books yet','Tap the sync button at the top right. HQ reads your Drive eBooks folder and adds every book it finds.')}
  return top+'<div class="search"><label>'+ic('search',18)+'<input id="lbq" type="search" placeholder="Search title or author" autocomplete="off" value="'+esc(LB.q)+'"></label></div><div class="chips" id="lbchips">'+lbChips()+'</div><div id="lblist">'+lbListHtml()+'</div>'}
 function lbDraw(){var l=document.getElementById('lblist'),c=document.getElementById('lbchips');if(l)l.innerHTML=lbListHtml();if(c)c.innerHTML=lbChips()}
 /* messages and plain reasons */

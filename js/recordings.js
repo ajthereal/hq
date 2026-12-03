@@ -389,7 +389,7 @@ function rcHelp(){
  if(!RC.items.length)return '<div class="rc-help"><b>Nothing here yet</b><p>Tap Add audio or video to pick a file from Photos or Files. Or put recordings in the Drive folder called Meeting Recordings, then tap Refresh.</p></div>';
  return ''}
 function recordingsPage(){
- var top='<div class="top"><div class="stats"><span style="color:var(--mute)">'+(RC.items.length?RC.items.length+' recordings':'')+'</span></div><div class="capsule"><button data-act="menu" aria-label="Menu">'+ic('dots',20)+'</button></div></div><div class="hrow"><h1>Recordings</h1><span class="meta" style="align-self:end">'+(rcDevBytes()?rcMB(rcDevBytes())+' on this device':'')+'</span></div>';
+ var rm=RC.items.length?RC.items.length+' recordings':'';var top=topBar(rm)+'<div class="hrow"><h1>Recordings</h1><small>'+(rcDevBytes()?rcMB(rcDevBytes())+' on this device':'')+'</small></div>'+subMeta(rm);
  var acts='<div class="chips rc-acts"><button class="chip" data-rc="add">'+ic('plus',16)+'Add audio or video</button><button class="chip" data-rc="refresh">'+ic('refresh',16)+(RC.busy?'Checking…':'Refresh')+'</button>'+(RC.folder?'<a class="chip" href="'+esc(RC.folder)+'" target="_blank" rel="noopener">Drive folder</a>':'')+'</div>';
  var help=rcHelp();
  if(!RC.items.length)return top+acts+help;

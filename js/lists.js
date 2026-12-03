@@ -11,7 +11,7 @@ function lmRow(l,m){var p=byPid(m.pid);if(!p)return '';var done=mDone(m),k=esc(l
 var LQ='';
 function listsPage(){
  var act=LISTS.filter(function(l){return l.status!=='archived'}),arc=LISTS.filter(function(l){return l.status==='archived'});
- var hd='<div class="top"><div class="stats"><span style="color:var(--mute)">'+act.length+(act.length===1?' active list':' active lists')+'</span></div><div class="capsule"><button data-act="menu" aria-label="Menu">'+ic('dots',20)+'</button><button data-newlist="1" aria-label="New list">'+ic('plus',22)+'</button></div></div><div class="hrow"><h1>Lists</h1></div>'+(CFG.url?'':'<span class="sample">Connect the Sheet first so lists are saved</span>');
+ var hd=topBar(act.length+(act.length===1?' active list':' active lists'),capAdd('data-newlist="1"','New list'))+'<div class="hrow"><h1>Lists</h1></div>';
  var h='';
  if(!LISTS.length){h+='<div class="selrow"><span style="margin-left:auto"><button class="chip" data-newlist="1">New list</button></span></div><div class="missed"><b>No lists yet</b><p class="meta" style="margin:6px 0 0">Tap New list to make an OPP, Convention or Meeting list. One person can be on many lists and still has one record.</p></div>'}
  else{

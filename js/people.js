@@ -164,4 +164,5 @@ function evKey(x){return x.id+'|'+x.s}
 function evIsDone(x){var k=evKey(x);return EVD.some(function(d){return d.id===k})}
 function doEv(el){var k=el.dataset.evdone,row=el.closest('.task'),i=-1;EVD.forEach(function(d,j){if(d.id===k)i=j});
  if(i>-1){EVD.splice(i,1);row.classList.remove('done','pop')}else{EVD.push({id:k,date:isoOf(TD)});row.classList.add('done','pop');burst(row.querySelector('.ck i'),false)}
+ el.setAttribute('aria-pressed',i<0);
  haptic(false);saveX('evdone')}

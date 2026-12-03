@@ -134,7 +134,7 @@ function hxVelocity(p){
  var st=(ym>=5&&ym<10&&per<4)?'watch':'info';
  return '<div class="hx-vel">'+hxChip(st,hxFmt(per,1)+' cm per year')+'<span class="meta"> from '+esc(q.d)+' to '+esc(l.d)+(st==='watch'?'. Slower than the usual 5 to 6 cm per year before puberty, mention it at the next visit.':'. Usual growth before puberty is about 5 to 6 cm per year.')+'</span></div>'}
 /* ---- pages ---- */
-function hxTop(){return '<div class="top"><div class="stats"></div><div class="capsule"><button data-act="menu" aria-label="Menu">'+ic('dots',20)+'</button></div></div><div class="hrow"><h1>Family Health</h1></div>'}
+function hxTop(){return topBar('')+'<div class="hrow"><h1>Health</h1></div>'+subMeta('')}
 function hxChips(){var s='<div class="chips" style="margin:0 0 14px"><button class="chip" data-hx="p:all" aria-pressed="'+(HSEL==='all')+'">Everyone</button>';HP.forEach(function(p){s+='<button class="chip" data-hx="p:'+esc(p.id)+'" aria-pressed="'+(HSEL===p.id)+'">'+esc(hxShort(p))+'</button>'});return s+'</div>'}
 function healthPage(){
  var h=hxTop();

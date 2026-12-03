@@ -117,8 +117,8 @@ function pdetailReal(p){
  return h}
 function people_(){
  var c=pcounts();
- var h='<div class="top"><div class="stats"><span style="color:var(--mute)">Contacted '+contactedToday()+'/'+CONTACT_GOAL+' · New names '+newNamesToday()+'/'+NAME_GOAL+'</span></div><div class="capsule"><button data-act="menu" aria-label="Menu">'+ic('dots',20)+'</button><button data-addp="1" aria-label="Add person">'+ic('plus',22)+'</button></div></div>';
- h+='<div class="hrow"><h1>My Group</h1>'+(CFG.url?'<button class="chip" data-gv="1" style="margin-left:auto">GV '+gvMonth().toLocaleString('en-US')+'</button>':'')+'</div>'+(CFG.url?'':'<span class="sample">Sample data, 420 people</span>');
+ var h=topBar('Contacted '+contactedToday()+'/'+CONTACT_GOAL+' · New names '+newNamesToday()+'/'+NAME_GOAL,capAdd('data-addp="1"','Add person'));
+ h+='<div class="hrow"><h1>My Group</h1>'+(CFG.url?'<button class="chip" data-gv="1" style="margin-left:auto">GV '+gvMonth().toLocaleString('en-US')+'</button>':'')+'</div>'+'';
  var left='<div class="search"><label>'+ic('search',18)+'<input id="pq" type="search" placeholder="Search anyone in your group" autocomplete="off" value="'+esc(pq)+'"></label></div><div class="tabs4" id="pchips">'+['Queue','Waiting','Lists','Everyone'].map(function(v){return '<button class="chip" data-pv="'+v+'" aria-pressed="'+(pview===v&&!pq)+'">'+v+' <em>'+c[v]+'</em></button>'}).join('')+'</div><div id="plist" style="margin-top:4px"></div>';
  if(wide())return h+'<div class="pwide"><div>'+left+'</div><div class="pdetail" id="pdetail"></div></div>';
  return h+left}

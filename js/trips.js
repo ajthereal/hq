@@ -51,7 +51,7 @@ function safeHtml(s){
   var g=t.toLowerCase();out+='<'+g+'>'+walk(c)+'</'+g+'>'});return out}
  return walk(d.body)}
 function tripsPage(){
- var top='<div class="top"><div class="stats"><span style="color:var(--mute)">'+(TR.upd?'Updated '+esc(TR.upd):'')+'</span></div><div class="capsule"><button data-act="menu" aria-label="Menu">'+ic('dots',20)+'</button></div></div><div class="hrow"><h1>Trips</h1></div>';
+ var tm=TR.upd?'Updated '+esc(TR.upd):'';var top=topBar(tm)+'<div class="hrow"><h1>Trips</h1></div>'+subMeta(tm);
  if(!CFG.url)return top+'<p class="note">Connect the Sheet first in Sync.</p>';
  var ups=upTrips(),h=top;
  if(!TR.trips.length)return h+'<div class="missed"><b>No trips yet</b><p class="meta" style="margin:6px 0 0">Tell Claude: "update my trip". Claude reads Gmail and fills the trips tab in the Sheet.</p></div>';

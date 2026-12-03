@@ -3,9 +3,11 @@
 var PARTS=[['morning','Morning','sun'],['afternoon','Noon','noon'],['evening','Evening','moon']];
 var PCLS={morning:'morning',afternoon:'aft',evening:'eve'};
 function taskRow(t){
- var icon=t.ev?'<div class="ic ev"></div>':'<div class="ic '+esc(t.c)+'">'+ic(t.ic,17)+'</div>';
- var meta=t.ev?ic('link',12)+' '+esc(t.ev):((t.at?esc(t.at)+' · ':'')+esc(t.dur||''));
- return '<div class="task'+(t.done?' done':'')+'" data-tid="'+t.id+'">'+icon+'<button class="tb" data-open="'+t.id+'"><b>'+esc(t.t)+'</b><small>'+meta+'</small></button><button class="ck" data-done="'+t.id+'" aria-label="Done"><i>'+ic('check',14)+'</i></button></div>'}
+ if(t.ev)return '<div class="task evt'+(t.done?' done':'')+'" data-tid="'+t.id+'"><span class="evdot" aria-hidden="true"></span><button class="tb" data-open="'+t.id+'"><b>'+esc(t.t)+'</b><small>'+ic('cal',13)+' '+esc(t.ev)+'</small></button></div>';
+ var meta=(t.at?esc(t.at)+' · ':'')+esc(t.dur||'');
+ return '<div class="task'+(t.done?' done':'')+'" data-tid="'+t.id+'"><div class="ic '+esc(t.c)+'">'+ic(t.ic,17)+'</div><button class="tb" data-open="'+t.id+'"><b>'+esc(t.t)+'</b><small>'+meta+'</small></button><button class="ck" data-done="'+t.id+'" aria-label="Done"><i>'+ic('check',14)+'</i></button></div>'}
+/* calendar-like tasks have no tick circle: Mark done lives in their sheet */
+document.addEventListener('click',function(e){var b=e.target.closest('[data-tdone]');if(!b)return;var t=tasks.filter(function(x){return x.id==b.dataset.tdone})[0];if(!t)return;t.done=!t.done;saveTasks();haptic(false);render(true);toast(t.done?'Marked done':'Marked not done')});
 /* collapsed[key] undefined means "use the default", so a tap still toggles and remembers the choice */
 function isCol(key,def){return collapsed[key]===undefined?!!def:!!collapsed[key]}
 function gp(key,cls,icon,label,count,plus,def){
@@ -132,7 +134,17 @@ function timeline(){
  var nm=tmin(nowHM());if(nm>=S*60&&nm<=E*60)h+='<div class="tlnow" style="top:'+((nm/60-S)*PX)+'px"><span>'+nowHM()+'</span></div>';
  h+='</div></div>';return h}
 function dayHead(){var dt=dateOf(sel);
- return '<div class="hrow"><h1>'+WD[wdOf(sel)]+'</h1><small>'+MON[dt.getUTCMonth()]+' '+dt.getUTCFullYear()+'</small></div>'+weekStrip()+(CFG.url?'':'<span class="sample">Sample data</span>')}
+ return '<div class="hrow"><h1>'+WD[wdOf(sel)]+'</h1><small>'+MON[dt.getUTCMonth()]+' '+dt.getUTCFullYear()+'</small></div>'+weekStrip()}
+/* rows in a part of the day, in time order; the Now line sits between what has started and what is next */
+function partRows(hb,pe,items,D,isNow){
+ var R=[],n=0;
+ hb.forEach(function(x){var tm=String(x.time||'').replace(':','.');R.push({m:/^\d{1,2}\.\d{2}$/.test(tm)?tmin(tm):null,h:habRow(x,D),i:n++})});
+ pe.forEach(function(x){R.push({m:tmin(hm(x.s)),h:evRow(x),i:n++})});
+ items.forEach(function(t){var a=t.ev?t.ev.split(' → ')[0]:t.at;R.push({m:a&&/^\d{1,2}\.\d{2}$/.test(a)?tmin(a):null,h:taskRow(t),i:n++})});
+ var T=R.filter(function(r){return r.m!=null}).sort(function(a,b){return a.m-b.m||a.i-b.i}),U=R.filter(function(r){return r.m==null});
+ if(!isNow)return T.concat(U).map(function(r){return r.h}).join('');
+ var nm=tmin(nowHM()),past=T.filter(function(r){return r.m<=nm}),next=T.filter(function(r){return r.m>nm});
+ return past.map(function(r){return r.h}).join('')+'<div class="nowln">Now '+nowHM()+'</div>'+next.concat(U).map(function(r){return r.h}).join('')}
 function schedule(D){
  var h='',day=tasks.filter(function(t){return t.day===D}),evs=evOn(D),ad=evs.filter(function(x){return x.a==='1'});
  var due=D>TD?[]:HAB.filter(function(x){return habDue(x,D)});
@@ -143,9 +155,8 @@ function schedule(D){
  PARTS.forEach(function(p){
   var hb=due.filter(function(x){return habPart(x)===hp[p[0]]}),items=day.filter(function(t){return t.part===p[0]}),pe=evs.filter(function(x){return x.a!=='1'&&evPart(x)===p[0]});
   if(!hb.length&&!items.length&&!pe.length&&D!==TD)return;
-  var nw=D===TD&&nowPart()===p[0]?'<div class="nowln">Now '+nowHM()+'</div>':'';
-  var fold=D===TD&&nowPart()!==p[0];
-  rp.push('<section class="rp '+PCLS[p[0]]+'">'+gp(p[0],PCLS[p[0]],p[2],p[1],hb.length+items.length+pe.length,p[0],fold)+nw+(isCol(p[0],fold)?'':'<div class="list">'+hb.map(function(x){return habRow(x,D)}).join('')+pe.map(evRow).join('')+items.map(taskRow).join('')+'</div>')+'</section>')});
+  var isNow=D===TD&&nowPart()===p[0],fold=D===TD&&!isNow;
+  rp.push('<section class="rp '+PCLS[p[0]]+'">'+gp(p[0],PCLS[p[0]],p[2],p[1],hb.length+items.length+pe.length,'',fold)+(isCol(p[0],fold)?(isNow?'<div class="nowln">Now '+nowHM()+'</div>':''):'<div class="list">'+partRows(hb,pe,items,D,isNow)+'</div>')+'</section>')});
  if(rp.length){rp[0]=rp[0].replace('class="rp ','class="rp first ');rp[rp.length-1]=rp[rp.length-1].replace('class="rp ','class="rp last ')}
  h+='<div class="rail-day">'+rp.join('')+'</div>';
  var oh=due.filter(function(x){return !hp.morning||['morning','noon','evening'].indexOf(habPart(x))<0});
@@ -200,13 +211,14 @@ function quickBox(){return '<div class="search" style="position:static;padding:0
 function dayBody(D){
  var late=lateTasks(),nod=tasks.filter(function(t){return t.day===null&&!t.done}),h='';
  if(D===TD){
-  h+=quickBox()+needsCard()+schedule(D)+chkCard()+jrCard();
+  h+=quickBox();
   if(late.length)h+=gp('late','late','alert','Overdue',late.length)+(collapsed.late?'':'<div class="list">'+late.map(taskRow).join('')+'</div>');
+  h+=needsCard()+schedule(D)+chkCard()+jrCard();
   h+=bdCard();
   var tp=[];upTrips().forEach(function(t){(t.prep||[]).forEach(function(p){if(TK.indexOf(t.id+':'+p.id)>-1)return;var du=pDue(p);if(du.n<=3&&du.n>=-30&&!(p.opens&&dUntil(p.opens.slice(0,10))>0))tp.push({id:t.id+':'+p.id,t:p.label,w:t.name+' · '+du.t})})});
   if(tp.length)h+=gp('trp','nod','clock','Trip',tp.length)+(collapsed.trp?'':'<div class="list">'+tp.map(function(x){return '<div class="task"><div class="ic sky">'+ic('clock',17)+'</div><div class="tb"><b>'+esc(x.t)+'</b><small>'+esc(x.w)+'</small></div><button class="ck" data-ttick="'+esc(x.id)+'" aria-label="Done"><i>'+ic('check',14)+'</i></button></div>'}).join('')+'</div>');
   if(CFG.url&&!tasks.length&&!evOn(D).length)h+='<div class="missed"><b>Still empty</b><p class="meta" style="margin:6px 0 0">Tap + to add the first one. Anything without a date goes to No date, so nothing gets lost.</p></div>';
-  h+=gp('nod','nod','inbox','No date',nod.length,'nod',1)+(isCol('nod',1)?'':'<div class="nodate">'+(nod.length?nod.map(taskRow).join(''):'<div class="empty">Empty. Everything has a date.</div>')+'</div>');
+  h+=gp('nod','nod','inbox','No date',nod.length,'',1)+(isCol('nod',1)?'':'<div class="nodate">'+(nod.length?nod.map(taskRow).join(''):'<div class="empty">Empty. Everything has a date.</div>')+'</div>');
  }
  if(D!==TD)h+=schedule(D);
  if(D===TD){var tm=tasks.filter(function(t){return t.day===TD+1});
@@ -232,7 +244,7 @@ function work_(){
  var h2='',late=lateTasks(),nod=tasks.filter(function(t){return t.day===null&&!t.done}),tm=tasks.filter(function(t){return t.day===TD+1}),rc=reconnectList(),ntk=needToKnow();
  var fu=people.filter(function(p){return p.next!==null&&p.next<=0&&p.st!=='Not Now'}).sort(function(a,b){return a.next-b.next});
   if(fu.length)h2+=gp('fu','late','alert','Follow up',fu.length)+(collapsed.fu?'':'<div class="list">'+fu.slice(0,30).map(function(p){return actRow(p,(p.next<0?'Overdue '+(-p.next)+'d':'Today')+(p.note?' · '+p.note.slice(0,60):''),'','Follow-up')}).join('')+(fu.length>30?'<p class="meta" style="margin:6px 4px">+'+(fu.length-30)+' more in People</p>':'')+'</div>');
- var h='<div class="top"><div class="stats"></div><div class="capsule"><button data-act="menu" aria-label="Menu">'+ic('dots',20)+'</button><button data-add="today" aria-label="Add">'+ic('plus',22)+'</button></div></div><div class="hrow"><h1>Work</h1></div>'+(CFG.url?'':'<span class="sample">Sample data</span>');
+ var h=topBar('',capAdd('data-add="today"','Add'))+'<div class="hrow"><h1>Work</h1></div>';
  var hd=h;h='';
  h+=numStrip()+topCard()+h2+leadSpeed()+reorderCard();
  if(rc.length)h+=gp('rcn','eve','chat','Relationship Reconnect',rc.length)+(collapsed.rcn?'':'<div class="list">'+rc.slice(0,15).map(reconRow).join('')+(rc.length>15?'<p class="meta" style="margin:6px 4px">+'+(rc.length-15)+' more in People</p>':'')+'</div>');
@@ -243,12 +255,13 @@ function work_(){
 var WSEL=-1;
 function workPane(){var el=$('#pdetail');if(!el||(tab!=='work'&&tab!=='lists')||!wide())return;var p=WSEL>=0?people[WSEL]:null;if(p)el.innerHTML=pdetail(p);document.querySelectorAll('#app .task,#app .qrow').forEach(function(r){var b=r.querySelector('[data-pdet]');r.classList.toggle('sel',!!b&&+b.dataset.pdet===WSEL)})}
 function todayList(){return dayHead()+dayBody(sel)}
-function statsHTML(){var doneN=tasks.filter(function(t){return t.done}).length;
- return '<div class="stats"><span class="f" data-score="1">'+ic('flame',18)+streakN()+'</span><span id="sdot" class="sdot" data-s="'+syncState+'" title=""></span><span class="s" id="spk" data-score="1">'+ic('spark',18)+'<b style="font-weight:600">'+sparkN()+'</b></span></div>'}
+function statsHTML(){var st=streakN(),sp=sparkN(),m=metaTxt('');
+ if(!st&&!sp)return '<div class="stats">'+(m?'<span class="meta-l">'+m+'</span>':'')+'</div>';
+ return '<div class="stats"><span class="f" data-score="1" aria-label="Streak '+st+'">'+ic('flame',18)+st+'</span><span class="s" id="spk" data-score="1" aria-label="Done today '+sp+'">'+ic('spark',18)+'<b>'+sp+'</b></span>'+(m?'<span class="meta-l">'+m+'</span>':'')+'</div>'}
 function topLeft(){return sel===TD?statsHTML():'<button class="pill" data-today="1">Today</button>'}
 function pgPanels(){return [sel-1,sel,sel+1].map(function(d,i){return '<div class="pg'+(i===1?' cur':'')+'">'+dayBody(d)+'</div>'}).join('')}
 function today(){
- var h='<div class="top"><div id="dtl">'+topLeft()+'</div><div class="capsule"><button data-act="menu" aria-label="Menu">'+ic('dots',20)+'</button><button data-add="today" aria-label="Add">'+ic('plus',22)+'</button></div></div>';
+ var h='<div class="top"><div id="dtl">'+topLeft()+'</div>'+cap(capAdd('data-add="today"','Add'))+'</div>';
  if(wide())return h+'<div class="today-wide"><div>'+todayList()+'</div>'+(sel===TD?timeline():'')+'</div>';
  return h+'<div id="dhead">'+dayHead()+'</div><div class="pager" id="pager"><div class="ptrack" id="ptrack">'+pgPanels()+'</div></div>'}
 

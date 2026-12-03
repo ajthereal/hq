@@ -13,7 +13,8 @@ function hm(s){return s.slice(11,13)+'.'+s.slice(14,16)}
 function evOn(d){return EV.filter(function(x){return x.a==='1'?(dn(x.s)<=d&&d<=dn(x.e)):dn(x.s)===d}).sort(function(a,b){return a.s<b.s?-1:1})}
 function evTime(x){return x.a==='1'?'All day':hm(x.s)+' → '+hm(x.e)}
 function evPart(x){var h=+x.s.slice(11,13);return h<12?'morning':h<17?'afternoon':'evening'}
-function evRow(x){return '<div class="task evt'+(evIsDone(x)?' done':'')+'"><div class="ic ev">'+ic('clock',16)+'</div><div class="tb"><b>'+esc(x.t)+'</b><small>'+ic('clock',12)+' '+evTime(x)+(x.loc?' · '+esc(x.loc.slice(0,40)):'')+'</small></div><button class="ck" data-evdone="'+esc(evKey(x))+'" aria-label="Done"><i>'+ic('check',14)+'</i></button></div>'}
+/* calendar events: a small part-of-day dot and a calendar icon, no tick circle. Tapping the event still marks it done (and again to undo) */
+function evRow(x){var d=evIsDone(x);return '<div class="task evt'+(d?' done':'')+'"><span class="evdot" aria-hidden="true"></span><button class="tb" data-evdone="'+esc(evKey(x))+'" aria-pressed="'+d+'" aria-label="'+esc(x.t)+', '+evTime(x)+'. Tap to mark done"><b>'+esc(x.t)+'</b><small>'+ic('cal',13)+' '+evTime(x)+(x.loc?' · '+esc(x.loc.slice(0,40)):'')+'</small></button></div>'}
 var HAB=[],HLOG=[];try{HAB=JSON.parse(localStorage.getItem('hq-habits')||'[]');HLOG=JSON.parse(localStorage.getItem('hq-hlog')||'[]')}catch(e){}
 function getTab(n){return fetch(CFG.url+'?token='+encodeURIComponent(CFG.token)+'&name='+n).then(function(r){return r.json()})}
 function postTab(n,rows){return fetch(CFG.url,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({token:CFG.token,name:n,rows:rows})}).then(function(r){return r.json()})}

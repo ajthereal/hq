@@ -197,7 +197,7 @@ function lbChips(){
  var c=[['All',LB.books.length],['Reading',rd],['On device',saved]].concat(lbShelves().map(function(s){return [s,LB.books.filter(function(b){return b.shelf===s}).length]}));
  return c.map(function(x){return '<button class="chip" data-lb-shelf="'+esc(x[0])+'" aria-pressed="'+(LB.shelf===x[0])+'">'+esc(x[0])+' <em>'+x[1]+'</em></button>'}).join('')}
 function libraryPage(){
- var top='<div class="top"><div class="stats"><span style="color:var(--mute)">'+(LB.books.length?LB.books.length+' books':'')+'</span></div><div class="capsule"><button data-lb-sync="1" aria-label="Sync books">'+ic('refresh',20)+'</button><button data-act="menu" aria-label="Menu">'+ic('dots',20)+'</button></div></div><div class="hrow"><h1>Library</h1><span class="meta" style="align-self:end">Reader build 11</span></div>';
+ var top=topBar(LB.books.length?LB.books.length+' books':'','<button data-lb-sync="1" aria-label="Sync books">'+ic('refresh',20)+'</button>')+'<div class="hrow"><h1>Library</h1></div>';
  if(!LB.books.length){
   if(!CFG.url)return top+'<p class="note">Connect the Sheet first in Sync. The book list lives there.</p>';
   return top+'<div class="missed"><b>No books yet</b><p class="meta" style="margin:6px 0 0">Tap the sync button at the top right. HQ reads your Drive eBooks folder and adds every book it finds.</p></div>'}

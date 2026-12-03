@@ -83,7 +83,7 @@ function stkBody(){
   return '<div class="stk-r"><span class="stk-ty '+(out?'o':ord?'d':'i')+'">'+(ord?'ORDER':out?'OUT':'IN')+'</span><div class="stk-t"><b>'+esc(r['Customer']||'')+'</b><small>'+esc(r['Items']||'')+'</small><small>'+esc(dLab(r['Date'])+(loc?' · '+loc:'')+' · '+(r['Entry ID']||''))+'</small></div>'+(r['Photo link']?'<a class="chip" href="'+esc(r['Photo link'])+'" target="_blank" rel="noopener">Photo</a>':'')+'</div>'}).join('')+'</div>':'<p class="note">No entries yet.</p>';
  return h}
 function stockPage(){
- var top='<div class="top"><div class="stats"><span style="color:var(--mute)">Nu Skin orders and pickups</span></div><div class="capsule"><button data-act="menu" aria-label="Menu">'+ic('dots',20)+'</button><button data-stk="order" aria-label="New order">'+ic('plus',22)+'</button></div></div><div class="hrow"><h1>Stock</h1></div>';
+ var top=topBar('Nu Skin orders and pickups',capAdd('data-stk="order"','New order'))+'<div class="hrow"><h1>Stock</h1></div>'+subMeta('Nu Skin orders and pickups');
  if(!CFG.url)return top+'<p class="note">Connect the Sheet first in Sync.</p>';
  var h=top;
  if(STK.err)h+='<div class="flag" style="margin:6px 0">'+esc(STK.err)+'</div>';

@@ -2,7 +2,8 @@
 // 1. In your Apps Script project add a new file and name it telegram-plus (it sits next to apps-script, telegram and automations).
 // 2. Paste this whole file in and save. It needs no token or Sheet ID, it reuses the ones from the other files.
 // 3. Choose tgPlusSetup in the function menu and press Run once. You get a confirmation message in Telegram.
-// After that: every event on your main calendar gets a short brief about 15 minutes before it starts,
+// After that: every event on your main calendar gets a short brief about 15 minutes before it starts
+// (also as an HQ notification when notify.gs is in the project),
 // and any text you send to your bot becomes a task (try: call Rina tomorrow 3pm).
 
 const TGP_JOBS = ['tgBriefCheck', 'tgInbox'];
@@ -39,13 +40,19 @@ function tgBriefCheck() {
   try { buys = read_('purchases'); } catch (e) { /* purchases are optional */ }
   events.forEach(ev => {
     const key = 'TGB_' + ev.getId() + '_' + ev.getStartTime().getTime();
-    if (p.getProperty(key)) return;
-    try {
-      const mins = Math.max(1, Math.round((ev.getStartTime().getTime() - now.getTime()) / 60000));
-      const m = tgpBrief_(ev, mins, td, now, people, buys);
-      tgSendMarkup_('brief', m.text, m.markup);
-      p.setProperty(key, '1');
-    } catch (e) { tgLog_('brief', 'failed', String(e.message || e)); }
+    const pkey = 'TGB_P' + ev.getId() + '_' + ev.getStartTime().getTime(); // the HQ push copy, retried on its own
+    if (p.getProperty(key) && p.getProperty(pkey)) return;
+    const mins = Math.max(1, Math.round((ev.getStartTime().getTime() - now.getTime()) / 60000));
+    let m;
+    try { m = tgpBrief_(ev, mins, td, now, people, buys); } catch (e) { tgLog_('brief', 'failed', String(e.message || e)); return; }
+    if (!p.getProperty(key)) {
+      try { tgSendMarkup_('brief', m.text, m.markup); p.setProperty(key, '1'); } catch (e) { tgLog_('brief', 'failed', String(e.message || e)); }
+    }
+    // HQ push (notify.gs). Urgent, so it also comes in quiet hours. Opens the person in HQ when the brief found one.
+    if (!p.getProperty(pkey) && typeof hqNotify === 'function') {
+      const r = hqNotify(m.push.title, m.push.body, m.push.url, 'brief-' + ev.getStartTime().getTime(), { urgent: true });
+      if (!r.error) p.setProperty(pkey, '1');
+    }
   });
 }
 function tgpPrune_(p, nowMs) {
@@ -86,7 +93,10 @@ function tgpBrief_(ev, mins, td, now, people, buys) {
     const wa = tgpWa_(p.phone);
     if (wa) kb.push([{ text: 'WhatsApp ' + name.split(/\s+/)[0], url: 'https://wa.me/' + wa }]);
   }
-  return { text: lines.join('\n'), markup: { inline_keyboard: kb } };
+  const pl = ['In ' + mins + ' min · ' + hm + ' ' + title];
+  const pb = p ? [String(p.name).trim() + ' · ' + (p.stage || 'No stage'), p.nextAction ? 'Next step: ' + String(p.nextAction).replace(/\s+/g, ' ').trim() : 'Goal: ' + tgpGoal_(p.stage || '')].join('\n') : (loc ? loc : 'Starts at ' + hm);
+  const push = { title: pl[0], body: pb, url: p && p.id ? '?go=person:' + encodeURIComponent(p.id) : '?go=today' };
+  return { text: lines.join('\n'), markup: { inline_keyboard: kb }, push: push };
 }
 function tgpGoal_(st) {
   return ({

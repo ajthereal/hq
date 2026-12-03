@@ -24,7 +24,7 @@
 //   brainBackup     Sunday 03:00   zip backups of three GitHub repos into Drive "Brain backups"
 //   devotion        daily 06:14    Psalm of the day, one question, one prayer prompt
 //   instagramNudge  daily 11:45    Story idea (and Reel on Mon, Wed, Fri)
-//   teamNudge       daily 09:30    Monitoring nudges, sent only when something needs you
+//   teamNudge       daily 09:30    Monitoring nudges, sent only when something needs you (also as HQ pushes with notify.gs)
 //
 // teamDataAgeLine_() is for the morning message. In telegram.gs, inside tgMorning(), add after the
 // "Goal:" line and before tgSend_:   const age = teamDataAgeLine_(); if (age) lines.push(tgEsc_(age));
@@ -520,5 +520,10 @@ function au_teamNudge_() {
   if (age >= 2) lines.push('Team data is ' + age + ' days old. Upload the Genealogy PDF in HQ.');
   if (!lines.length) return;
   const cap = lines.slice(0, 8);
+  // HQ push (notify.gs): one notification per item, at most 5, each opens Monitoring. Sent before Telegram so a Telegram failure does not stop it.
+  if (typeof hqNotify === 'function') lines.slice(0, 5).forEach((l, i) => {
+    const t = String(l).replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+    hqNotify('Monitoring', t, '?go=monitoring', 'mon-' + today + '-' + i);
+  });
   tgSend_('teamnudge', '<b>Monitoring: ' + lines.length + (lines.length === 1 ? ' thing needs' : ' things need') + ' you</b>\n' + cap.join('\n') + (lines.length > cap.length ? '\nand ' + (lines.length - cap.length) + ' more in HQ, Monitoring, Focus' : ''));
 }

@@ -85,6 +85,8 @@ function doPost(e) {
   // Bao food diary (Cynthia's phone): has its own token, checked inside bao_() in food-diary.gs, so it never sees the HQ token.
   if (b.app === 'bao') { try { return json_(bao_(b)); } catch (err) { return json_({ error: 'server', message: 'Something went wrong on the sheet. It will try again.' }); } }
   if (b.token !== TOKEN) return json_({ error: 'token' });
+  // HQ notifications: notifyAction_() lives in the file notify.gs
+  if (b.action === 'pushsub' || b.action === 'pushtest') { try { return json_(notifyAction_(b)); } catch (err) { return json_({ error: 'server', message: String(err) }); } }
   // Library "Sync books" button: libSync_() lives in the file library-sync.gs
   if (b.action === 'syncbooks') { try { return json_(libSync_()); } catch (err) { return json_({ error: 'server', message: String(err) }); } }
   if (b.action === 'event') {

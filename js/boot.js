@@ -1,0 +1,16 @@
+if(window.ResizeObserver){new ResizeObserver(function(){fit()}).observe($('#stage'))}
+window.addEventListener('resize',fit);
+var saved='auto';try{saved=localStorage.getItem('hq-theme')||'auto'}catch(e){}
+setTheme(saved);
+mode='auto';document.querySelectorAll('[data-mode]').forEach(function(b){b.setAttribute('aria-pressed',b.dataset.mode===mode)});
+if('serviceWorker' in navigator&&location.protocol.indexOf('http')===0)navigator.serviceWorker.register("sw.js").catch(function(){});
+buildPeople();fit();render();lbInit();rcInit();setTimeout(rcPull,3500);
+pullTasks();setTimeout(askLog,1200);
+document.addEventListener('visibilitychange',function(){if(document.hidden)return;if(Math.floor((Date.now()+7*36e5)/864e5)!==TD&&!rcPlaying()&&!document.querySelector('.sheet-bg')&&!LBR&&!RC.open){location.reload();return}pullTasks();setTimeout(askLog,500)});
+/* a new day starts while the app stays open (an iPad left on the desk): reload once nothing is in progress */
+setInterval(function(){if(Math.floor((Date.now()+7*36e5)/864e5)!==TD&&!rcPlaying()&&!document.querySelector('.sheet-bg')&&!LBR&&!RC.open)location.reload()},60000);
+/* tell him when a new version of HQ was published */
+var BUILD='';
+function buildTag(){return fetch(location.pathname,{method:'HEAD',cache:'no-store'}).then(function(r){return r.headers.get('etag')||r.headers.get('last-modified')||''}).catch(function(){return ''})}
+if(location.protocol.indexOf('http')===0){buildTag().then(function(t){BUILD=t});
+ document.addEventListener('visibilitychange',function(){if(document.hidden)return;if(!BUILD){buildTag().then(function(t){BUILD=t});return}buildTag().then(function(t){if(t&&t!==BUILD){BUILD=t;toastBtn('A new version of HQ is ready.','Reload',function(){location.reload()},20000)}})})}

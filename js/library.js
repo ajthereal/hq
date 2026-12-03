@@ -737,6 +737,8 @@ function lsSpeak(){
  var u=new SpeechSynthesisUtterance(lbRaw().slice(c[0],c[1]).replace(/\s+/g,' '));
  u.lang=lsLang()==='id'?'id-ID':'en-US';
  u.rate=LST.s;
+ LSN.u=u;
+ u.onstart=function(){if(LSN.on&&LSN.pl&&LSA&&LSA.paused){try{var p=LSA.play();if(p&&p.catch)p.catch(function(){})}catch(e){}}};
  u.onend=function(){if(g!==LSN.gen)return;LSN.k++;lsSpeak()};
  u.onerror=function(e){
   if(g!==LSN.gen)return;
@@ -791,26 +793,28 @@ function lsSilentSrc(){
  var a=document.createElement('audio');
  return (a.canPlayType&&a.canPlayType('audio/mp4; codecs="mp4a.40.2"'))?'assets/audio/keepalive.m4a':'assets/audio/keepalive.mp3'}
 function lsAudio(on){
- if(!on){if(LSA){try{LSA.pause()}catch(e){}}try{if(navigator.audioSession)navigator.audioSession.type='auto'}catch(e){}return null}
+ /* pausing keeps the playback session; only lsStop hands it back ('auto') */
+ if(!on){if(LSA){LSA._stop=1;try{LSA.pause()}catch(e){}}return null}
  try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}
  try{
-  if(!LSA){LSA=new Audio();LSA.loop=true;LSA.setAttribute('playsinline','');LSA.playsInline=true;LSA.preload='auto';LSA.src=lsSilentSrc()}
+  if(!LSA){LSA=new Audio();LSA.loop=true;LSA.setAttribute('playsinline','');LSA.playsInline=true;LSA.preload='auto';LSA.src=lsSilentSrc();
+   /* iOS pauses the clip when speech starts: restart it unless we paused it on purpose */
+   LSA.addEventListener('pause',function(){if(LSA._stop||!LSN.on||!LSN.pl)return;setTimeout(function(){if(LSA._stop||!LSN.on||!LSN.pl)return;try{var q=LSA.play();if(q&&q.catch)q.catch(function(){})}catch(e){}},0)})}
+  LSA._stop=0;
   var p=LSA.play();
   if(p&&p.catch)p.catch(function(){if(!LSN.saWarn){LSN.saWarn=1;toast('Silent mode may mute reading. Tap Play again if you hear nothing.')}});
   return p||null
  }catch(e){return null}}
-/* run f once the keep-alive clip is playing (or after 300 ms at most) */
-function lsAfterAudio(f){
- var done=0,t;
- function go(){if(done)return;done=1;clearTimeout(t);try{LSA&&LSA.removeEventListener('playing',go)}catch(e){}f()}
- if(!LSA||(!LSA.paused&&LSA.readyState>2)){go();return}
- LSA.addEventListener('playing',go);t=setTimeout(go,300)}
+/* call synchronously inside the tap, before any speak: playback session + clip playing */
+function lsUnlock(){
+ try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}
+ lsAudio(1)}
 function lsMS(){
  if(!('mediaSession' in navigator)||!LBR)return;
  var ms=navigator.mediaSession;
  try{ms.metadata=new MediaMetadata({title:lbTitleOf(LBR.i),artist:LBR.bk.b.title,album:'HQ Library'});ms.playbackState=LSN.pl?'playing':'paused'}catch(e){}
  function on(a,f){try{ms.setActionHandler(a,f)}catch(e){}}
- on('play',function(){lsPlay(1)});on('pause',function(){lsPlay(0)});
+ on('play',function(){lsUnlock();lsPlay(1)});on('pause',function(){lsPlay(0)});
  on('previoustrack',function(){lsGo(-1)});on('nexttrack',function(){lsGo(1)})}
 function lsMSOff(){
  if(!('mediaSession' in navigator))return;
@@ -828,15 +832,13 @@ function lsStart(){
  LSN.on=1;LSN.pl=1;LSN.wait=0;LSN.zero=0;LSN.lastRec=0;
  R.node.classList.add('lsn');lbRelayout();
  lsAudio(1);lsWake(1);lsUi();
- /* unlock speech inside the tap, then start reading once the playback session is live */
- try{speechSynthesis.speak(new SpeechSynthesisUtterance(''))}catch(e){}
- var g=LSN.gen,off=R.off||0;
- lsAfterAudio(function(){if(LSN.on&&LSN.pl&&g===LSN.gen&&LBR===R)lsBegin(off)})}
+ /* first real chunk is spoken synchronously inside the tap */
+ lsBegin(R.off||0)}
 function lsStop(noui){
  clearTimeout(LSN.rt);
  var was=LSN.on;LSN.on=0;LSN.pl=0;LSN.wait=0;LSN.gen++;
  try{if(window.speechSynthesis)speechSynthesis.cancel()}catch(e){}
- lsClear();lsWake(0);lsAudio(0);if(was)lsMSOff();
+ lsClear();lsWake(0);lsAudio(0);try{if(navigator.audioSession)navigator.audioSession.type='auto'}catch(e){}if(was)lsMSOff();
  var R=LBR;
  if(R&&R.node){var had=R.node.classList.contains('lsn');R.node.classList.remove('lsn');if(had&&!noui)lbRelayout()}
  if(!noui)lsUi()}
@@ -858,6 +860,7 @@ document.addEventListener('click',function(e){
  var b=e.target.closest('[data-ls]');if(!b)return;
  var d=b.dataset;
  var a=d.ls;
+ if(a==='listen'||a==='back'||a==='fwd'||a==='spd'||(a==='play'&&!LSN.pl))lsUnlock();
  if(a==='listen')lsStart();
  else if(a==='play')lsPlay(LSN.pl?0:1);
  else if(a==='back')lsGo(-1);

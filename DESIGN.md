@@ -31,3 +31,6 @@ Time-of-day pastels are the color language. Everything else stays neutral.
 - Rows are borderless cards, 16px radius, at least 60px tall, tick targets 44px.
 - Calendar events are marked by a dot in their part-of-day color, not a side bar.
 - Text contrast at least 4.5:1, functional text never under 11px.
+- Header pill on every tab: sync dot (says Not connected or Not synced when it matters), then the menu, then the tab's own +.
+- One segmented control (`segc`) for every in-page view switch, one empty card (`emptyCard`: title, one line, optional button). Both live in `js/kit.js`.
+- Small colored text in light mode uses the text tokens `--ok-t`, `--warn-t`, `--crit-t`, not `--ok` / `--warn`.

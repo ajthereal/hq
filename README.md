@@ -12,6 +12,7 @@ Until then the app uses sample data and keeps tasks on the device.
 | File | Holds |
 |---|---|
 | `js/core.js` | icons, helpers (ic, esc, toast, sheet, haptic), app state, sample tasks |
+| `js/kit.js` | shared UI pieces: header pill with sync dot, top bar and back link, empty card, segmented control, scroll edge fade |
 | `js/sync.js` | Google Sheet sync: CFG, sync status and banner, merge guard (MG*), fetch wrapper |
 | `js/tasks.js` | tasks, events, habits push/pull, getTab/postTab, people and top 3 store, extra tabs (XT) |
 | `js/data-who.js` | WHO growth table (data only) |

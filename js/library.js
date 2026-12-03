@@ -784,23 +784,27 @@ function lsWake(on){
  if(!navigator.wakeLock){warn();return}
  try{navigator.wakeLock.request('screen').then(function(l){LSN.wl=l;l.addEventListener('release',function(){if(LSN.wl===l)LSN.wl=null})},warn)}catch(e){warn()}}
 /* keep reading audible with the iPhone silent switch on: ask for a "playback" audio session
-   and hold it with a silent looping clip (iOS only plays speech through it once a media element is playing) */
+   and hold it with a near-silent looping clip (iOS only plays speech through it once a media element is playing).
+   The clip must be compressed (AAC/MP3): iOS mutes uncompressed WAV in silent mode (WebKit bug 262781). */
 var LSA=null;
 function lsSilentSrc(){
- var n=8000,b=new ArrayBuffer(44+n),v=new DataView(b),i;
- function s(o,t){for(var k=0;k<t.length;k++)v.setUint8(o+k,t.charCodeAt(k))}
- s(0,'RIFF');v.setUint32(4,36+n,true);s(8,'WAVE');s(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);
- v.setUint32(24,8000,true);v.setUint32(28,8000,true);v.setUint16(32,1,true);v.setUint16(34,8,true);s(36,'data');v.setUint32(40,n,true);
- for(i=0;i<n;i++)v.setUint8(44+i,128);
- return URL.createObjectURL(new Blob([b],{type:'audio/wav'}))}
+ var a=document.createElement('audio');
+ return (a.canPlayType&&a.canPlayType('audio/mp4; codecs="mp4a.40.2"'))?'assets/audio/keepalive.m4a':'assets/audio/keepalive.mp3'}
 function lsAudio(on){
- try{if(navigator.audioSession)navigator.audioSession.type=on?'playback':'auto'}catch(e){}
- if(!on){if(LSA){try{LSA.pause()}catch(e){}}return}
+ if(!on){if(LSA){try{LSA.pause()}catch(e){}}try{if(navigator.audioSession)navigator.audioSession.type='auto'}catch(e){}return null}
+ try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}
  try{
-  if(!LSA){LSA=new Audio(lsSilentSrc());LSA.loop=true;LSA.setAttribute('playsinline','');LSA.preload='auto'}
+  if(!LSA){LSA=new Audio();LSA.loop=true;LSA.setAttribute('playsinline','');LSA.playsInline=true;LSA.preload='auto';LSA.src=lsSilentSrc()}
   var p=LSA.play();
-  if(p&&p.catch)p.catch(function(){if(!LSN.saWarn){LSN.saWarn=1;toast('Silent mode may mute reading. Tap Play again if you hear nothing.')}})
- }catch(e){}}
+  if(p&&p.catch)p.catch(function(){if(!LSN.saWarn){LSN.saWarn=1;toast('Silent mode may mute reading. Tap Play again if you hear nothing.')}});
+  return p||null
+ }catch(e){return null}}
+/* run f once the keep-alive clip is playing (or after 300 ms at most) */
+function lsAfterAudio(f){
+ var done=0,t;
+ function go(){if(done)return;done=1;clearTimeout(t);try{LSA&&LSA.removeEventListener('playing',go)}catch(e){}f()}
+ if(!LSA||(!LSA.paused&&LSA.readyState>2)){go();return}
+ LSA.addEventListener('playing',go);t=setTimeout(go,300)}
 function lsMS(){
  if(!('mediaSession' in navigator)||!LBR)return;
  var ms=navigator.mediaSession;
@@ -823,7 +827,11 @@ function lsStart(){
  if(LSN.on){lsStop();return}
  LSN.on=1;LSN.pl=1;LSN.wait=0;LSN.zero=0;LSN.lastRec=0;
  R.node.classList.add('lsn');lbRelayout();
- lsAudio(1);lsWake(1);lsUi();lsBegin(R.off||0)}
+ lsAudio(1);lsWake(1);lsUi();
+ /* unlock speech inside the tap, then start reading once the playback session is live */
+ try{speechSynthesis.speak(new SpeechSynthesisUtterance(''))}catch(e){}
+ var g=LSN.gen,off=R.off||0;
+ lsAfterAudio(function(){if(LSN.on&&LSN.pl&&g===LSN.gen&&LBR===R)lsBegin(off)})}
 function lsStop(noui){
  clearTimeout(LSN.rt);
  var was=LSN.on;LSN.on=0;LSN.pl=0;LSN.wait=0;LSN.gen++;

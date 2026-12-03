@@ -106,5 +106,5 @@ function gpPreview(){
    if(j&&j.ok){sb.remove();toast('Saved: '+j.people+' people, as of '+dLab(S.asof));haptic(true);GPST=null;pullTeam();pullGen()}
    else{b.disabled=false;b.textContent='Save';var m=sb.querySelector('.gperr');if(!m){m=document.createElement('div');m.className='flag gperr';m.style.margin='0';b.parentNode.insertBefore(m,b)}m.textContent=actErr(j,'The snapshot')}
   }).catch(function(){b.disabled=false;b.textContent='Save';toast('Could not reach the Sheet. Nothing was saved. Try again.')})}}
-function genUpBtn(){return '<button class="btn" data-genup="1" style="margin-top:8px">Upload Genealogy PDF</button>'}
+function genUpBtn(main){return '<button class="btn sm'+(main?'':' alt')+'" data-genup="1">'+ic('upload',16)+'Upload Genealogy PDF</button>'}
 function genPick(){var f=document.getElementById('genfile');if(!f){f=document.createElement('input');f.type='file';f.id='genfile';f.accept='application/pdf,.pdf';f.style.display='none';f.onchange=function(){var x=f.files&&f.files[0];f.value='';if(x)gpStart(x)};document.body.appendChild(f)}f.click()}

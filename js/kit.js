@@ -5,18 +5,19 @@ I.upload='<path d="M12 16V5M7.5 9.5L12 5l4.5 4.5M5 19h14"/>';
 /* sync dot text: says plainly when HQ is not connected or not synced, stays quiet when all is fine */
 var SYNCLAB={ok:'Synced',err:'Not synced',idle:'Syncing',off:'Not connected'};
 function syncHint(s){return s==='off'||s==='err'?SYNCLAB[s]:''}
-function syncDot(){var s=syncState||'off';
- return '<button class="cap-sync" id="sdot" data-s="'+s+'" data-act="menu" aria-label="'+SYNCLAB[s]+'. Open settings"><i aria-hidden="true"></i><em>'+syncHint(s)+'</em></button>'}
+function syncDot(quiet){var s=syncState||'off';
+ return '<button class="cap-sync'+(quiet?' quiet':'')+'" id="sdot" data-s="'+s+'" data-act="menu" aria-label="'+SYNCLAB[s]+'. Open settings"><i aria-hidden="true"></i><em>'+syncHint(s)+'</em></button>'}
 function syncDotSet(s){var d=document.getElementById('sdot');if(!d)return;d.dataset.s=s;d.setAttribute('aria-label',SYNCLAB[s]+'. Open settings');var e=d.querySelector('em');if(e)e.textContent=syncHint(s)}
 /* header pill, same order on every tab: sync dot, then the menu, then the tab's own buttons */
-function cap(extra){return '<div class="capsule">'+syncDot()+'<button data-act="menu" aria-label="Menu">'+ic('dots',20)+'</button>'+(extra||'')+'</div>'}
+function cap(extra,quiet){return '<div class="capsule">'+syncDot(quiet)+'<button data-act="menu" aria-label="Menu">'+ic('dots',20)+'</button>'+(extra||'')+'</div>'}
 function capAdd(attr,label){return '<button '+attr+' aria-label="'+label+'">'+ic('plus',22)+'</button>'}
 /* top bar: left side is the back link (iPhone pages opened from More) or a quiet meta line; Sample data joins the meta line */
 function fromMore(){return !wide()&&['content','trips','health','recordings','stock'].indexOf(tab)>-1}
 function metaTxt(t){var s=CFG.url?'':'Sample data';return [t,s].filter(Boolean).join(' · ')}
 function topBar(meta,extra){var m=metaTxt(meta);
  var left=fromMore()?'<button class="backl" data-tab="more">'+ic('left',18)+'More</button>':'<div class="stats">'+(m?'<span class="meta-l">'+m+'</span>':'')+'</div>';
- return '<div class="top">'+left+cap(extra)+'</div>'}
+ /* on iPhone the word next to the dot only shows when the left side has room; the dot and its label are always there */
+ return '<div class="top">'+left+cap(extra,!wide()&&!fromMore()&&m.length>16)+'</div>'}
 /* on pages with a back link the meta line moves under the title */
 function subMeta(meta){var m=metaTxt(meta);return fromMore()&&m?'<p class="sub">'+m+'</p>':''}
 /* one empty state: title, one line, optional button */

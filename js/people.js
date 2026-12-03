@@ -64,8 +64,8 @@ function qrow(p,m){var r=p.raw||{},ex=Number(r.exposures)||0,d=dueTxt(p.next),la
  else if(r.nextAction)sub+=' · '+esc(r.nextAction);
  var act='';
  if(m==='chk'){var cdd=chkDue(p);act=cdd?'<button class="qb" data-chkin="'+p.id+'|'+cdd.day+'">Log results</button>':''}
- else if(m==='wait'){act='<button class="qb" data-reply="'+p.id+'">Log reply</button>'+((p.phone||p.ig)?'<button class="qb alt" data-qmsg="'+p.id+'" aria-label="Chase" style="margin-left:6px;padding:0 11px">'+ic('chat',15)+'</button>':'')}
- else act=(p.phone||p.ig)?'<button class="qb" data-qmsg="'+p.id+'">'+ic('chat',15)+' Message</button>':'<button class="qb alt" data-edit="'+p.id+'">Add contact</button>';
+ else if(m==='wait'){act='<button class="qb" data-reply="'+p.id+'">Log reply</button>'+((p.phone||p.ig)?'<button class="qb ib alt" data-qmsg="'+p.id+'" aria-label="Chase '+esc(p.n)+'">'+ic('chat',18)+'</button>':'')}
+ else act=(p.phone||p.ig)?'<button class="qb ib" data-qmsg="'+p.id+'" aria-label="Message '+esc(p.n)+'">'+ic('chat',18)+'</button>':'<button class="qb ib alt" data-edit="'+p.id+'" aria-label="Add contact for '+esc(p.n)+'">'+ic('uplus',18)+'</button>';
  var due=(d&&m!=='chk'&&m!=='wait')?'<span class="due'+(late?' late':p.next===0?' today':'')+'" style="flex:none">'+d+'</span>':(m==='wait'&&d?'<span class="due'+(late?' late':p.next===0?' today':'')+'" style="flex:none">'+(p.next<=0?'Chase now':'Chase '+d)+'</span>':'');
  return '<div class="qrow'+(wide()&&selPid===p.id?' sel':'')+'" data-pid="'+p.id+'"><button class="qm" data-qopen="'+p.id+'"><span class="av" style="background:'+avc(p)+'">'+esc(String(p.n||'?').charAt(0))+'</span><span class="pn"><b>'+esc(p.n)+'</b>'+(ex?'<em>'+ex+' of 5</em>':'')+'<small>'+(due?due.replace(' style="flex:none"',' style="margin-right:6px"'):'')+sub+'</small></span></button>'+act+'</div>'}
 function ghostHtml(p){return '<div class="qghost">'+ic('check',15)+'<span><b>'+esc(p.n)+'</b> sent. Chase '+esc(dueTxt(p.next).toLowerCase())+'</span><button class="qb alt" data-unsent="'+p.id+'" style="margin-left:0">Not sent, undo</button></div>'}

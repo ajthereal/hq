@@ -64,10 +64,10 @@ function gList(){
 function gStamp(){var g0=genBase().filter(function(n){return n.tree===GTAB})[0],s=g0&&g0.snap,m=/s(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})/.exec(s||'');return m?(+m[3])+' '+MON[+m[2]-1]+' '+m[1]+' '+m[4]+':'+m[5]:''}
 function gAll(open){genX().forEach(function(n){if(n.tree===GTAB)GOPEN[n.id]=open});render(true)}
 function genealogyPage(){
- if(!CFG.url)return '<span class="sample">Connect the Sheet first in Sync</span>';
- if(!genBase().length)return '<div class="missed"><b>'+(MONPICK&&GEN.length?'No genealogy for '+pLab(MONPICK):'No genealogy yet')+'</b><p class="meta" style="margin:6px 0 0">Use the Upload Genealogy PDF button above. It shows up here after you save.</p></div>';
+ if(!CFG.url)return emptyCard('No genealogy yet','Connect the Sheet in Sync, then upload the Genealogy PDF.',syncBtn());
+ if(!genBase().length)return emptyCard(MONPICK&&GEN.length?'No genealogy for '+pLab(MONPICK):'No genealogy yet','Upload the Genealogy PDF. The tree shows up here after you save.',genUpBtn(1));
  var bar='<div class="gbar"><div class="gseg2" role="tablist" aria-label="Tree"><button data-gt="group" aria-pressed="'+(GTAB==='group')+'">Group</button><button data-gt="team" aria-pressed="'+(GTAB==='team')+'">Team</button></div>'
   +'<button class="gck" data-gvol="1" aria-pressed="'+GVOL+'"><span class="bx">'+(GVOL?'✓':'')+'</span>Has volume</button>'
   +(GTAB==='group'?'<button class="gck" data-gpast="1" aria-pressed="'+GPAST+'"><span class="bx">'+(GPAST?'✓':'')+'</span>Hide past</button>':'')
-  +'<span style="flex:1"></span><button class="gck" data-gall="1">Expand all</button><button class="gck" data-gall="0">Collapse all</button></div>';
+  +'<span style="flex:1"></span><button class="gck" data-gall="1">Expand all</button><button class="gck" data-gall="0">Collapse all</button>'+genUpBtn()+'</div>';
  return bar+'<div class="search" style="position:static;padding:0 0 10px"><label><input id="gq" type="text" placeholder="Search name" value="'+esc(GQ)+'"></label></div><div id="glist">'+gList()+'</div><p class="meta gfoot">Last updated '+esc(gStamp())+' · Upload a new Genealogy PDF in Monitoring to refresh</p>'}

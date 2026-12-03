@@ -395,7 +395,7 @@ function monOrg(P,T){
  h+='<div class="lt" style="margin-top:14px"><b>Personal</b><span class="meta">'+num(mine)+' / 3,000'+(mine<3000?' · short by '+num(3000-mine):' · reached')+'</span></div><div class="trk'+(mine>=3000?' reached':'')+'"><b style="width:'+Math.min(100,mine/3000*100)+'%"></b>'+(T.live?'<i style="left:calc('+(T.frac*100)+'% - 1px)"></i>':'')+'</div></div>';
  return h}
 function monFocus(P){
- if(!P)return ['<div class="card"><h2>Focus</h2><p>No team volume from the Sheet yet. Upload the Genealogy PDF and this page fills in.</p></div>'];
+ if(!P)return [emptyCard('No team numbers yet',CFG.url?'Upload the Genealogy PDF and this page fills in.':'Connect the Sheet in Sync, then upload the Genealogy PDF.',CFG.url?genUpBtn(1):syncBtn())];
  var T=monT(P),mo=monMonth(),sel=monSel(mo),I=monInfo(P),MN=monMName(mo),out=[monOrg(P,T),monNeeds()];
  var all=monBR(P).map(function(m){return monPerson(P,I,T,m)}),list,chosen=sel&&sel.length;
  if(chosen)list=all.filter(function(p){return sel.indexOf(p.n)>-1});
@@ -497,7 +497,7 @@ function team(){
  if(MTABS.indexOf(teamTab)<0)teamTab='Focus';
  var h=topBar(M?pLab(M.cur)+(M.note?' · '+esc(M.note):''):'',capAdd('data-add="today"','Add'));
  h+='<div class="hrow"><h1>Monitoring</h1><button class="chip" data-mpick="1" aria-label="Choose month" style="min-height:44px;padding:0 14px;font-size:14px">'+pLab(monEff(P,M))+' ▾</button></div><p class="sub">PT. Alvacy Hana Utama</p>';
- h+=tErr()+'<div style="margin:6px 0">'+(P?(MONPICK&&MONPICK<isoOf(TD).slice(0,7)?'<span class="cs pan">Past month</span> <span class="meta">as of '+dLab(P.hi)+'</span>':fresh(P)):'<span class="meta">'+(MONPICK?'No numbers for '+pLab(MONPICK)+' in the Sheet':'No genealogy data yet')+'</span>')+genUpBtn()+'</div>';
+ h+=tErr()+'<div class="mfresh">'+(P?(MONPICK&&MONPICK<isoOf(TD).slice(0,7)?'<span class="cs pan">Past month</span> <span class="meta">as of '+dLab(P.hi)+'</span>':fresh(P)):'<span class="meta">'+(MONPICK?'No numbers for '+pLab(MONPICK)+' in the Sheet':'No genealogy data yet')+'</span>')+(P&&teamTab!=='Genealogy'?'<button class="lnk" data-genup="1">Upload new PDF</button>':'')+'</div>';
  h+='<div class="seg mtabs">'+MTABS.map(function(t){return '<button class="chip" data-tt="'+t+'" aria-pressed="'+(teamTab===t)+'">'+t+'</button>'}).join('')+'</div>';
  if(teamTab==='Genealogy')return h+genealogyPage();
  var c=teamTab==='Focus'?monFocus(P):teamTab==='Team'?monTeam(P):teamTab==='Rising'?monRising():monRhythm();

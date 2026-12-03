@@ -23,7 +23,7 @@ function listsPage(){
   h+='<p class="lsub" style="margin:8px 4px">'+esc(cur.kind)+' · '+done+' of '+ms.length+' done'+(cur.status==='archived'?' · archived':'')+'</p>';
   var shown=q?ms.filter(function(m){return byPid(m.pid).n.toLowerCase().indexOf(q)>-1}):ms;
   h+='<div class="list" id="lmlist">'+(shown.length?shown.map(function(m){return lmRow(cur,m)}).join(''):'<div class="empty">'+(ms.length?'Nobody matches.':'Empty. Tap + above to add a name.')+'</div>')+'</div>'}
- if(wide())return hd+'<div class="pwide" style="margin-top:16px;grid-template-columns:minmax(420px,480px) minmax(0,1fr)"><div>'+h+'</div><div class="pdetail" id="pdetail"><p class="note">Pick someone to see their details here.</p></div></div>';
+ if(wide())return hd+'<div class="pwide lwide"><div><div class="gap16"></div>'+h+'</div><div class="pdetail" id="pdetail"><p class="note">Pick someone to see their details here.</p></div></div>';
  return hd+'<div style="margin-top:12px">'+h+'</div>'}
 function promoItems(){var out=[],seen={},prods=[];PUR.forEach(function(x){if(x.product&&!seen[x.product]){seen[x.product]=1;prods.push(x.product)}});
  out.push({k:'pp',prods:prods});

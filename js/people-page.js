@@ -32,7 +32,7 @@ function buildItems(){
   QORD.chk.forEach(function(e){var p=byPid(e.id);if(!p)return;if(SENT[e.id]){ch.push({k:'ghost',p:p});return}if(e.k==='chk'&&!chkDue(p))return;if(e.k==='reo'&&!reo(p))return;ch.push({k:'qr',p:p,m:e.k})});
   QORD.fu.forEach(function(id){var p=byPid(id);if(!p)return;if(SENT[id]){fu.push({k:'ghost',p:p});return}if(!dueQ(p))return;fu.push({k:'qr',p:p,m:'fu'})});
   if(ch.length){out.push({k:'g',cls:'eve',icon:'spark',label:'Check-ins and reorders',n:ch.length});out=out.concat(ch)}
-  if(fu.length){out.push({k:'g',cls:'morning',icon:'sun',label:'Follow up',n:fu.length});out=out.concat(fu)}
+  if(fu.length){out.push({k:'g',cls:FUG[0],icon:FUG[1],label:'Follow up',n:fu.length});out=out.concat(fu)}
   if(!ch.length&&!fu.length)out.push({k:'n',txt:'Nothing due. Add names with + or open Everyone.'});
   return out}
  if(pview==='Waiting'){var W=grpP().filter(isWait).sort(byNext);
@@ -116,9 +116,10 @@ function pdetailReal(p){
  if(r.verify)h+='<div class="flag" style="margin-top:10px">This comes from old notes and you have not checked it yet.</div>';
  return h}
 function people_(){
+ if(pview==='Lists')pview='Queue';
  var c=pcounts();
  var h=topBar('Contacted '+contactedToday()+'/'+CONTACT_GOAL+' · New names '+newNamesToday()+'/'+NAME_GOAL,capAdd('data-addp="1"','Add person'));
  h+='<div class="hrow"><h1>My Group</h1>'+(CFG.url?'<button class="chip" data-gv="1" style="margin-left:auto">GV '+gvMonth().toLocaleString('en-US')+'</button>':'')+'</div>'+'';
- var left='<div class="search"><label>'+ic('search',18)+'<input id="pq" type="search" placeholder="Search anyone in your group" autocomplete="off" value="'+esc(pq)+'"></label></div><div class="tabs4" id="pchips">'+['Queue','Waiting','Lists','Everyone'].map(function(v){return '<button class="chip" data-pv="'+v+'" aria-pressed="'+(pview===v&&!pq)+'">'+v+' <em>'+c[v]+'</em></button>'}).join('')+'</div><div id="plist" style="margin-top:4px"></div>';
+ var left='<div class="search"><label>'+ic('search',18)+'<input id="pq" type="search" placeholder="Search anyone in your group" autocomplete="off" value="'+esc(pq)+'"></label></div><div class="tabs4" id="pchips">'+['Queue','Waiting','Everyone'].map(function(v){return '<button class="chip" data-pv="'+v+'" aria-pressed="'+(pview===v&&!pq)+'">'+v+' <em>'+c[v]+'</em></button>'}).join('')+'</div><div id="plist" style="margin-top:4px"></div>';
  if(wide())return h+'<div class="pwide"><div>'+left+'</div><div class="pdetail" id="pdetail"></div></div>';
  return h+left}

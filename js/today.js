@@ -54,8 +54,10 @@ function scoreP(p){if(p.st==='Not Now'||p.last===0||isWaiting(p))return null;var
  if(p.raw&&/^(1|true|yes|ya|y|hot)$/i.test(String(p.raw.hot||'').trim())){sc+=25;why.push('hot')}
  if(!why.length)return null;return {p:p,sc:sc,why:why,kind:kind,ft:ft}}
 function topThree(){return people.map(scoreP).filter(Boolean).sort(function(a,b){return b.sc-a.sc}).slice(0,5)}
+/* one look for Follow up in Focus and My group */
+var FUG=['late','alert'];
 function avIc(p){return ['sky','pink','lav','mint','peach','sand'][p.id%6]}
-function actRow(p,sub,kind,ft,keep){var act=(p.phone||p.ig)?'<button class="qb" data-fwa="'+p.id+'" data-fk="'+esc(kind||'')+'" data-ft="'+esc(ft||'Follow-up')+'">'+ic('chat',15)+' Message</button>':'<button class="qb alt" data-edit="'+p.id+'">Add contact</button>';
+function actRow(p,sub,kind,ft,keep){var act=(p.phone||p.ig)?'<button class="qb ib" data-fwa="'+p.id+'" data-fk="'+esc(kind||'')+'" data-ft="'+esc(ft||'Follow-up')+'" aria-label="Message '+esc(p.n)+'">'+ic('chat',18)+'</button>':'<button class="qb ib alt" data-edit="'+p.id+'" aria-label="Add contact for '+esc(p.n)+'">'+ic('uplus',18)+'</button>';
  return '<div class="qrow"><button class="qm" data-pdet="'+p.id+'"><span class="av" style="background:'+avc(p)+'">'+esc(String(p.n||'?').charAt(0))+'</span><span class="pn"><b>'+esc(p.n)+'</b><small>'+esc(sub)+'</small></span></button>'+act+'</div>'}
 function top3Today(){var k=isoOf(TD),rows=T3.filter(function(r){return r.date===k});
  /* lock today's picks only after the Sheet and the people list are loaded, so another device's picks are never overwritten */
@@ -242,15 +244,16 @@ function leadSpeed(){
  return h+'</div>'}
 function work_(){
  var h2='',late=lateTasks(),nod=tasks.filter(function(t){return t.day===null&&!t.done}),tm=tasks.filter(function(t){return t.day===TD+1}),rc=reconnectList(),ntk=needToKnow();
- var fu=people.filter(function(p){return p.next!==null&&p.next<=0&&p.st!=='Not Now'}).sort(function(a,b){return a.next-b.next});
-  if(fu.length)h2+=gp('fu','late','alert','Follow up',fu.length)+(collapsed.fu?'':'<div class="list">'+fu.slice(0,30).map(function(p){return actRow(p,(p.next<0?'Overdue '+(-p.next)+'d':'Today')+(p.note?' · '+p.note.slice(0,60):''),'','Follow-up')}).join('')+(fu.length>30?'<p class="meta" style="margin:6px 4px">+'+(fu.length-30)+' more in People</p>':'')+'</div>');
+ var fu=computeQueue().fu.map(byPid).filter(Boolean),pile=grpP().filter(isPile).length;
+  if(fu.length)h2+=gp('fu',FUG[0],FUG[1],'Follow up',fu.length)+(collapsed.fu?'':'<div class="list">'+fu.slice(0,30).map(function(p){return actRow(p,(p.next<0?'Overdue '+(-p.next)+'d':'Today')+(p.note?' · '+p.note.slice(0,60):''),'','Follow-up')}).join('')+(fu.length>30?'<p class="meta" style="margin:6px 4px">+'+(fu.length-30)+' more in My group</p>':'')+'</div>');
+  if(pile)h2+='<p class="meta" style="margin:6px 4px 0">'+pile+' more in the overdue pile, see My group</p>';
  var h=topBar('',capAdd('data-add="today"','Add'))+'<div class="hrow"><h1>Work</h1></div>';
  var hd=h;h='';
  h+=numStrip()+topCard()+h2+leadSpeed()+reorderCard();
  if(rc.length)h+=gp('rcn','eve','chat','Relationship Reconnect',rc.length)+(collapsed.rcn?'':'<div class="list">'+rc.slice(0,15).map(reconRow).join('')+(rc.length>15?'<p class="meta" style="margin:6px 4px">+'+(rc.length-15)+' more in People</p>':'')+'</div>');
  if(ntk.length)h+=gp('ntk','eve','eye','Need to know',ntk.length)+(collapsed.ntk?'':'<div class="list">'+ntk.map(bsRow).join('')+'</div>');
  if(!CFG.url)h+='<p class="note">Connect your Sheet to see numbers, people and follow-ups here.</p>';
- if(wide())return hd+'<div class="pwide" style="margin-top:16px"><div>'+h+'</div><div class="pdetail" id="pdetail" style="margin-top:0"><p class="note">Pick someone to see their details here.</p></div></div>';
+ if(wide())return hd+'<div class="pwide"><div><div class="gap16"></div>'+h+'</div><div class="pdetail" id="pdetail"><p class="note">Pick someone to see their details here.</p></div></div>';
  return hd+'<div style="margin-top:16px">'+h+'</div>'}
 var WSEL=-1;
 function workPane(){var el=$('#pdetail');if(!el||(tab!=='work'&&tab!=='lists')||!wide())return;var p=WSEL>=0?people[WSEL]:null;if(p)el.innerHTML=pdetail(p);document.querySelectorAll('#app .task,#app .qrow').forEach(function(r){var b=r.querySelector('[data-pdet]');r.classList.toggle('sel',!!b&&+b.dataset.pdet===WSEL)})}

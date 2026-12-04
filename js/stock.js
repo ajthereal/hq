@@ -200,9 +200,9 @@ function stkEd(host,o,err){
   h+=ed.lines.map(function(l,i){var fl=o.flavour!==false?flav(l):[],hint=o.hint?o.hint(l):'',p=stkFind(STK.prods,l.product);
    return '<div class="stk-ln"><div class="stk-lt"><b>'+esc(l.product)+'</b>'+(l.missing||!p?'<small class="stk-bad">Not in the Products list</small>':hint?'<small>'+esc(hint)+'</small>':'')+
     (fl.length?'<div class="chips">'+fl.map(function(x){return '<button class="chip" aria-pressed="'+(stkN(x.Name)===stkN(l.product))+'" data-fl="'+i+':'+esc(stkEnc(x.Name))+'">'+esc(stkShort(x.Name,x.Swap))+'</button>'}).join('')+'</div>':'')+'</div>'+
-    '<div class="stk-st"><button class="chip" data-st="'+i+':-1" aria-label="Less">−</button><b>'+l.qty+'</b><button class="chip" data-st="'+i+':1" aria-label="More">+</button></div>'+
+    '<div class="stk-st"><button class="chip" data-st="'+i+':-1" aria-label="Less">−</button><b>'+l.qty+'</b><button class="chip" data-st="'+i+':1" aria-label="More">+</button><button class="chip" data-rm="'+i+'" aria-label="Remove">×</button></div>'+
     (exp?'<input type="month" class="stk-mo" data-mo="'+i+'" value="'+esc(stkMonth(l.expiry))+'" aria-label="Expiry month (optional)">':'')+
-    '<button class="chip" data-rm="'+i+'" aria-label="Remove">×</button></div>'}).join('');
+    '</div>'}).join('');
   if(!ed.lines.length)h+='<p class="note" style="margin:0">No items yet.</p>';
   if(o.picker){h+=ed.pick?'<div class="stk-pk"><input id="pks" type="search" placeholder="Search products" autocomplete="off" value="'+esc(ed.q)+'"><div class="chips" id="pkr" style="flex-wrap:wrap">'+results()+'</div>'+
     (ed.neu!==null?'<div class="lbl">New product</div><input id="pkn" type="text" placeholder="Product name" autocomplete="off" value="'+esc(ed.neu)+'"><div class="chips">'+STKGROUPS.map(function(g){return '<button class="chip" aria-pressed="'+(g===ed.ng)+'" data-ng="'+g+'">'+g+'</button>'}).join('')+'</div><button class="btn sm" data-pk="*add">Add product</button>':'')+'</div>':

@@ -1,13 +1,4 @@
-document.addEventListener('click',function(e){var el=e.target.closest('[data-stk]');if(!el)return;var v=el.dataset.stk;
- if(v==='in'||v==='order'){if(!CFG.url){toast('Connect the Sheet first in Sync');return}stkForm({kind:v});return}
- if(v==='pull'){stkPull(true);toast('Refreshing');return}
- if(v.indexOf('out:')===0){var id=v.slice(4),x=stkOpen(STK.rows,isoOf(TD)).filter(function(r){return r.id===id})[0];if(!x){toast('That item is not waiting any more. Refresh the list.');return}
-  stkForm({kind:'out',closes:x.id,customer:x.customer,invoice:x.invoice,items:x.items});return}
- if(v.indexOf('pick:')===0||v.indexOf('arr:')===0){var oid=v.slice(v.indexOf(':')+1),y=stkOrders(STK.rows,isoOf(TD)).filter(function(r){return r.id===oid})[0];if(!y){toast('That order is not waiting any more. Refresh the list.');return}
-  var base={customer:y.customer,invoice:y.invoice,items:y.items,via:y.via};
-  if(y.mode==='client')stkForm(Object.assign(base,{kind:'client',closes:y.id}));
-  else if(y.mode==='home')stkForm(Object.assign(base,{kind:'in',closesOrd:y.id,home:1,location:'Home'}));
-  else stkForm(Object.assign(base,{kind:'in',closesOrd:y.id,location:y.place}))}});
+document.addEventListener('click',function(e){var el=e.target.closest('[data-stk]');if(!el)return;stkAct(el.dataset.stk,el)});
 document.addEventListener('keydown',function(e){if(e.key==='Enter'&&e.target&&e.target.id==='qcap'){e.preventDefault();quickAdd()}});
 document.addEventListener('click',function(e){
  var el=e.target.closest('[data-genup],[data-jr],[data-brain],[data-gall],[data-gvol],[data-gpast],[data-gtog],[data-gwa],[data-gt],[data-tgset],[data-today],[data-tab],[data-done],[data-fold],[data-day],[data-add],[data-open],[data-act],[data-pv],[data-ptoggle],[data-msg],[data-igm],[data-log],[data-next],[data-pdet],[data-jump],[data-tt],[data-mpick],[data-fpick],[data-fp],[data-fretry],[data-rs],[data-rm],[data-rmo],[data-rop],[data-copy],[data-wa],[data-addp],[data-goto],[data-ct],[data-cmove],[data-cv],[data-idea],[data-mode],[data-theme-set],[data-gotab],[data-sync],[data-impor],[data-hab],[data-trips],[data-hx],[data-tback],[data-ttick],[data-tcopy],[data-fudone],[data-evdone],[data-pprod],[data-promo],[data-newlist],[data-laddm],[data-lmenu],[data-lmst],[data-lmprod],[data-lmtick],[data-buy],[data-edit],[data-hs],[data-fwa],[data-lwa],[data-score],[data-rwa],[data-bdwa],[data-chkin],[data-chkwa],[data-bulk],[data-tmove],[data-nbwa],[data-pstage],[data-qopen],[data-qmsg],[data-reply],[data-unsent],[data-fix],[data-fresh],[data-gv],[data-qo],[data-qpath],[data-qn],[data-qmore],[data-qm],[data-qi],[data-qsave],[data-fx],[data-qcap]');if(!el)return;

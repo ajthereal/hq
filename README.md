@@ -33,10 +33,14 @@ Until then the app uses sample data and keeps tasks on the device.
 | `js/ui.js` | screen fit, theme, input handlers, complete task |
 | `js/gen-import.js` | Genealogy PDF import |
 | `js/journal.js` | journal card |
-| `js/stock.js` | Stock tab |
+| `js/stock.js` | Stock tab: balances, rack, forms (pure logic sits between `STK-LOGIC-START` and `STK-LOGIC-END` so node can test it) |
 | `js/handlers.js` | main click and key handlers |
 | `js/notify.js` | Notifications sheet (More > Settings), push sign-up on this device, deep links `?go=today`, `?go=monitoring`, `?go=person:<id>` |
 | `js/boot.js` | start-up, new day reload, new version notice |
+
+## Stock
+
+Every Nu Skin item is in one place: rack (mine), owed (a customer paid), lent (a team member uses it first), onway (ordered, not picked up). The stock Sheet (`STOCK_SHEET` in `apps-script.gs`) has tabs `Products` (Name, Group, Kind, Contents, Swap, Active) and `Moves` (append only: Logged at, Date, Batch, Action, Product, Qty, Expiry, From, To, Person, Place, Ref, Photo link, Notes). Balances are never stored, `stkBal()` adds up Moves. Apps Script: GET `stockv2` returns both tabs, POST `stockmove` validates and appends one batch (kinds order, arrived, give, lend, return, change, count, product). The old `Log` tab is read-only history (`stocklog`). After pasting a new `apps-script.gs`, redeploy.
 
 ## Notifications
 

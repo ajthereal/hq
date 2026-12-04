@@ -81,11 +81,7 @@ function au_dayOf_(v) { // yyyy-mm-dd from a Date or a text timestamp (yyyy-mm-d
   m = s.match(/^(\d{1,2})[\/.](\d{1,2})[\/.](\d{4})/); return m ? m[3] + '-' + String(m[2]).padStart(2, '0') + '-' + String(m[1]).padStart(2, '0') : '';
 }
 function au_digits_(v) { return String(v == null ? '' : v).replace(/\D/g, ''); }
-function au_phone_(v) { // digits with Indonesian country code, so 0812.. and +62812.. match
-  let d = au_digits_(v); if (!d) return '';
-  if (d.charAt(0) === '0') d = '62' + d.slice(1); else if (d.charAt(0) === '8') d = '62' + d;
-  return d;
-}
+function au_phone_(v) { return phone_(v); } // one phone rule, lives in apps-script.gs
 function au_token_() { return PropertiesService.getScriptProperties().getProperty('GITHUB_TOKEN') || ''; }
 function au_gh_(url, extra) {
   const o = Object.assign({ method: 'get', muteHttpExceptions: true, headers: { Authorization: 'Bearer ' + au_token_(), Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', 'User-Agent': 'hq-automations' } }, extra || {});

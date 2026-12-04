@@ -101,7 +101,6 @@ try{LB.books=JSON.parse(localStorage.getItem('hq-books')||'[]');LB.prog=JSON.par
 var LBR=null,LBT=0,LBMV=0;/* LBMV: the reader moved by the person since the book opened; until then the saved position is not stamped as newer */
 function lbSave(){try{localStorage.setItem('hq-books',JSON.stringify(LB.books));localStorage.setItem('hq-bookprog',JSON.stringify(LB.prog))}catch(e){}}
 function lbBook(id){return LB.books.filter(function(b){return b.id===id})[0]}
-function lbSub(){return LB.books.length?LB.books.length+' books, '+Object.keys(LB.saved).length+' saved on this device':'Your eBooks, readable offline'}
 /* IndexedDB: opened books are kept here so they never need downloading again */
 function lbDB(){return new Promise(function(ok,no){
  if(lbDB.p)return ok(lbDB.p);
@@ -133,14 +132,17 @@ function lbSaveAll(){lbSave();try{localStorage.setItem('hq-booknotes',JSON.strin
 function pullBooks(){
  if(!CFG.url)return;
  /* one request at a time, after HQ's own startup syncs, so the Sheet lock is not crowded */
- setTimeout(function(){
+ var go=function(){
   var got={};
-  getTab('books').then(function(j){got.b=j;return getTab('bookprog')}).then(function(j){got.p=j;return getTab('booknotes').catch(function(){return {}})}).then(function(j){
+  var nn=function(){return getTab('booknotes').catch(function(){return {}})},pp=BATCH?getTab('bookprog'):0,pn=BATCH?nn():0;
+  getTab('books').then(function(j){got.b=j;return pp||getTab('bookprog')}).then(function(j){got.p=j;return pn||nn()}).then(function(j){
    if(got.b.error||!got.b.rows)return;
    LB.books=got.b.rows.filter(function(r){return r.id&&r.title});
    if(!got.p.error)lbMergeProg(got.p.rows);
    if(!j.error)lbMergeNotes(j.rows);
-   lbSaveAll();lbRefresh()}).catch(function(){})},2500)}
+   lbSaveAll();lbRefresh()}).catch(function(){})};
+ /* after a batch read the tabs are already here, so no wait */
+ if(BATCH)go();else setTimeout(go,2500)}
 /* pushing replaces a whole Sheet tab, so pull and merge first; if the pull fails, push nothing.
    Requests go one after another, only for what changed, with one quiet retry when the Sheet is busy. */
 var LBQ={busy:0,again:0,prog:0,notes:0,tries:0};
@@ -540,7 +542,7 @@ function lbReader(b,buf){
  return lbParse(buf).then(function(bk){
   bk.b=b;
   var n=document.createElement('div');n.className='lb-read hide';n.id='lbr';
-  n.innerHTML='<div class="lb-head"><span id="lbh"></span></div><iframe class="lb-frame" sandbox="allow-same-origin allow-scripts" title="Book"></iframe><div class="lb-spine"></div><div class="lb-foot"><span id="lbf"></span><span id="lboff"></span><span id="lbp"></span></div>'+
+  n.innerHTML='<div class="lb-head"><span id="lbh"></span></div><iframe class="lb-frame" sandbox="allow-same-origin" title="Book"></iframe><div class="lb-spine"></div><div class="lb-foot"><span id="lbf"></span><span id="lboff"></span><span id="lbp"></span></div>'+
   '<div class="lb-top"><button class="lb-ib" data-lb-close="1" aria-label="Back to library">'+ic('left',18)+'<span style="margin-left:2px">Library</span></button><span class="lb-grow"></span>'+
   '<button class="lb-ib" data-ls="listen" id="lbls-btn" aria-label="Listen" aria-pressed="false">'+ic('headphones',20)+'</button><button class="lb-ib" data-lb-search="1" aria-label="Search in book">'+ic('search',20)+'</button><button class="lb-ib" data-lb-aa="1" aria-label="Themes and settings"><b style="font-family:ui-serif,Georgia,serif">Aa</b></button><button class="lb-ib" data-lb-toc="1" aria-label="Contents">'+ic('list',20)+'</button><button class="lb-ib" data-lb-bm="1" id="lbbm" aria-label="Bookmark">'+lbIc('bm')+'</button></div>'+
   '<div class="lb-bot"><div class="lb-sl-l" id="lbsl"></div><input class="lb-sl" id="lbsr" type="range" min="0" max="1000" value="0" aria-label="Position in book"></div>'+

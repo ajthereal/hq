@@ -32,8 +32,8 @@ function events_(from, to) {
   });
 }
 function sh_(n) { const s = ss_(); return s.getSheetByName(n) || s.insertSheet(n); }
-function read_(n) {
-  const v = sh_(n).getDataRange().getValues();
+function read_(n, spread) {
+  const v = (spread ? (spread.getSheetByName(n) || spread.insertSheet(n)) : sh_(n)).getDataRange().getValues();
   if (v.length < 2) return [];
   const h = v[0];
   return v.slice(1).map(r => { const o = {}; h.forEach((k, i) => { if (k) o[k] = String(r[i]); }); return o; });
@@ -66,6 +66,26 @@ function write_(n, rows) {
   if (lr > out.length) s.getRange(out.length + 1, 1, lr - out.length, Math.max(lc, h.length)).clearContent();
   if (lc > h.length) s.getRange(1, h.length + 1, out.length, lc - h.length).clearContent();
 }
+// One phone rule for the whole server: digits only, 8 digits = Singapore (65), 0.. / 620.. / 8.. = Indonesia (62).
+function phone_(v) {
+  const d = String(v == null ? '' : v).replace(/\D/g, '');
+  if (d.length === 8) return '65' + d;
+  if (d.indexOf('620') === 0) return '62' + d.slice(3);
+  if (d.charAt(0) === '0') return '62' + d.slice(1);
+  if (d.charAt(0) === '8') return '62' + d;
+  return d;
+}
+// days=N: teamdata drops snap rows older than N days (period = yyyy-mm-dd), treenodes drops snapshots older than N days (snap = sYYYYMMDDHHmm). History stays in the sheet.
+function recent_(n, rows, days) {
+  if (!(days > 0) || (n !== 'teamdata' && n !== 'treenodes')) return rows;
+  const cut = Utilities.formatDate(new Date(Date.now() - days * 864e5), 'Asia/Jakarta', 'yyyy-MM-dd');
+  return rows.filter(r => {
+    let d;
+    if (n === 'teamdata') { if (r.type !== 'snap') return true; d = String(r.period || '').slice(0, 10); }
+    else { const m = /^s(\d{4})(\d{2})(\d{2})/.exec(String(r.snap || '')); d = m ? m[1] + '-' + m[2] + '-' + m[3] : ''; }
+    return !/^\d{4}-\d{2}-\d{2}$/.test(d) || d >= cut;
+  });
+}
 function json_(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
 function doGet(e) {
   try {
@@ -78,7 +98,18 @@ function doGet(e) {
     if (e.parameter.name === 'stockv2') return json_(stockv2_());
     if (e.parameter.name === 'events') return json_({ rows: events_(e.parameter.from, e.parameter.to) });
     // Reads never wait for the lock: saves overwrite in place, so a tab is never empty mid-save.
-    return json_({ rows: read_(e.parameter.name) });
+    const days = Number(e.parameter.days) || 0;
+    // Batch: names=a,b,c reads plain tabs only (the special names above, starting with _ or stock*/events, answer an error inside their entry).
+    if (e.parameter.names) {
+      const sp = ss_(), tabs = {};
+      String(e.parameter.names).split(',').forEach(n => {
+        n = n.trim(); if (!n || tabs[n]) return;
+        if (n.charAt(0) === '_' || n === 'events' || n === 'stocklog' || n === 'stockv2') { tabs[n] = { error: 'not-batchable' }; return; }
+        try { tabs[n] = { rows: recent_(n, read_(n, sp), days) }; } catch (err) { tabs[n] = { error: String(err) }; }
+      });
+      return json_({ ok: true, tabs: tabs });
+    }
+    return json_({ rows: recent_(e.parameter.name, read_(e.parameter.name), days) });
   } catch (err) { return json_({ error: 'server', message: String(err) }); }
 }
 function doPost(e) {
@@ -101,7 +132,21 @@ function doPost(e) {
   if (b.action === 'stockmove') {
     try {
       const lock = LockService.getScriptLock(); lock.waitLock(20000);
-      try { return json_(stockmove_(b)); } finally { lock.releaseLock(); }
+      try {
+        // rid = repeat protection: a move sent twice (lost reply, retry) is done once, the second call gets the first answer.
+        const pr = PropertiesService.getScriptProperties();
+        let seen = []; try { seen = JSON.parse(pr.getProperty('STK_RIDS') || '[]'); } catch (x) { seen = []; }
+        const rid = typeof b.rid === 'string' && b.rid ? b.rid : '';
+        const hit = rid && seen.filter(x => x[0] === rid)[0];
+        if (hit) return json_(hit[1]);
+        const res = stockmove_(b);
+        if (rid && res && res.ok) {
+          seen.push([rid, res]); seen = seen.slice(-50);
+          while (seen.length > 1 && JSON.stringify(seen).length > 8500) seen.shift(); // a Script Property holds 9 KB
+          pr.setProperty('STK_RIDS', JSON.stringify(seen));
+        }
+        return json_(res);
+      } finally { lock.releaseLock(); }
     } catch (err) { return json_({ error: 'server', message: String(err) }); }
   }
   if (b.action === 'teamupdate' || b.action === 'teamfocus' || b.action === 'journalupdate' || b.action === 'inboxadd' || b.action === 'stockadd') {
@@ -125,6 +170,7 @@ function doPost(e) {
       // Never let an empty write wipe a tab that still has data (a safety copy is kept either way).
       const cur = ss_().getSheetByName(b.name);
       const had = cur ? Math.max(cur.getLastRow() - 1, 0) : 0;
+      if (typeof b.base === 'number' && had !== b.base) return json_({ error: 'stale' }); // the tab changed since the app read it
       if (!b.rows.length && had >= 2 && !b.force) return json_({ error: 'empty-refused', had: had });
       // Bao appends weigh-ins ("via Bao") straight into healthlog. If HQ saves from an older copy of the tab,
       // keep those rows instead of overwriting them.
@@ -175,7 +221,7 @@ function syncHabits() {
 }
 // Run once from the editor: asks for permissions and schedules syncHabits every hour.
 function setup() {
-  ScriptApp.getProjectTriggers().forEach(t => ScriptApp.deleteTrigger(t));
+  ScriptApp.getProjectTriggers().forEach(t => { if (t.getHandlerFunction() === 'syncHabits') ScriptApp.deleteTrigger(t); });
   ScriptApp.newTrigger('syncHabits').timeBased().everyHours(1).create();
   syncHabits();
 }
@@ -271,8 +317,11 @@ function teamupdate_(b) {
   for (let r = 1; r < vals.length; r++) if (String(vals[r][c.type]) === 'snap' && day_(vals[r][c.period]) === asof) old.push(r + 1);
   if (old.length && !b.replace) return { error: 'exists' };
   backup_('teamdata');
-  // same-day re-upload with new numbers: drop that day's snap rows first (bottom up), then reread
-  if (old.length) { old.reverse().forEach(r => t.deleteRow(r)); vals = t.getDataRange().getValues(); }
+  // same-day re-upload with new numbers: drop that day's snap rows, one deleteRows call per block of rows next to each other (bottom up), then reread
+  if (old.length) {
+    for (let i = old.length - 1; i >= 0;) { let j = i; while (j > 0 && old[j - 1] === old[j] - 1) j--; t.deleteRows(old[j], i - j + 1); i = j - 1; }
+    vals = t.getDataRange().getValues();
+  }
   const at = {};
   for (let r = 1; r < vals.length; r++) { const ty = String(vals[r][c.type]); if (ty === 'tov' || ty === 'pv') at[ty + '|' + day_(vals[r][c.period]).slice(0, 7) + '|' + vals[r][c.scope]] = r + 1; }
   const add = [], n = { tov: [0, 0], pv: [0, 0] };

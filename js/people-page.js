@@ -1,20 +1,6 @@
 
 /* ---------- People ---------- */
 function byNext(a,b){var x=a.next===null?999:a.next,y=b.next===null?999:b.next;return x-y||(a.n<b.n?-1:1)}
-function filterPeople(){
- var q=pq.trim().toLowerCase();
- if(q)return {mode:'search',list:people.filter(function(p){return (p.n+' '+p.note+' '+esc(p.st||'')+' '+(p.tags||'')).toLowerCase().indexOf(q)>-1}).sort(function(a,b){return a.n<b.n?-1:1})};
- var L;
- if(pview==='Follow-up')L=grpP().filter(function(p){return p.next!==null&&p.next<=7&&p.st!=='Not Now'}).sort(function(a,b){return a.next-b.next||a.last-b.last});
- else if(pview==='No next step')L=people.filter(noNext).sort(function(a,b){return b.last-a.last});
- else if(pview==='TRME')L=people.filter(function(p){return p.st==='TRME Active'}).sort(byNext);
- else if(pview==='Waiting')L=grpP().filter(isWait).sort(byNext);
- else if(pview.indexOf('L:')===0)L=[];
- else if(pview==='Pipeline')L=people.filter(function(p){return ['Relationship','Prospect','Closing'].indexOf(p.st)>-1}).sort(byNext);
- else if(pview==='Customers')L=people.filter(function(p){return p.st==='Customer'||p.st==='TRME Active'}).sort(function(a,b){var x=reoRel(a),y=reoRel(b);x=x===null?99999:x;y=y===null?99999:y;return x-y});
- else if(pview==='Promo')L=[];
- else L=grpP().sort(function(a,b){return a.n<b.n?-1:1});
- return {mode:pview,list:L}}
 function counts(){var c={};c['Follow-up']=grpP().filter(function(p){return p.next!==null&&p.next<=7&&p.st!=='Not Now'}).length;
  c['No next step']=people.filter(noNext).length;
  c.TRME=people.filter(function(p){return p.st==='TRME Active'}).length;

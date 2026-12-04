@@ -30,7 +30,9 @@ function bdParse(x){x=String(x||'').trim().toLowerCase();if(!x)return null;var m
  if(!(mo>=1&&mo<=12&&d>=1&&d<=31))return null;return {m:mo,d:d}}
 function bdIn(p){var b=p.raw&&bdParse(p.raw.birthday);if(!b)return null;var y=+isoOf(TD).slice(0,4),f=function(yy){return dn(yy+'-'+('0'+b.m).slice(-2)+'-'+('0'+b.d).slice(-2))},c=f(y);if(c==null)return null;if(c<TD)c=f(y+1);return c==null?null:c-TD}
 function supCycle(nm){nm=String(nm||'').toLowerCase();return /trme/.test(nm)?90:/duo|reset/.test(nm)?180:30}
-function supDue(p){var b=null,id=pid(p);PUR.forEach(function(x){if(x.pid===id&&(!b||x.date>b.date))b=x});if(!b)return null;var d0=dn(b.date);if(d0==null)return null;return d0+(Number(b.days)||supCycle(b.product)*(Number(b.qty)||1))}
+var PURK=null,PURA=null,PURN=-1;
+/* newest purchase per person, rebuilt when PUR is replaced or changes length */
+function supDue(p){if(PURA!==PUR||PURN!==PUR.length){PURA=PUR;PURN=PUR.length;PURK={};PUR.forEach(function(x){var o=PURK[x.pid];if(!o||x.date>o.date)PURK[x.pid]=x})}var b=PURK[pid(p)]||null;if(!b)return null;var d0=dn(b.date);if(d0==null)return null;return d0+(Number(b.days)||supCycle(b.product)*(Number(b.qty)||1))}
 function reoRel(p){if(p.st!=='Customer'&&p.st!=='TRME Active')return null;var due=supDue(p);if(due==null){if(p.ord==null)return null;due=TD-p.ord+30}return due-TD}
 function reo(p){var r=reoRel(p);return (r!==null&&r<=7&&r>=-365)?{rel:r}:null}
 function reorderList(){return people.filter(function(p){return !(p.next!==null&&p.next<=0)&&p.last!==0}).map(function(p){var r=reo(p);return r?{p:p,r:r}:null}).filter(Boolean).sort(function(a,b){return a.r.rel-b.r.rel})}

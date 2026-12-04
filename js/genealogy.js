@@ -39,7 +39,6 @@ function gShow(n){
  if(GPAST&&GTAB==='group'&&String(n.past)==='1'&&!gKids(n.id).some(gShow))return false;
  if(GVOL&&!gVol(n))return false;
  if(!GQ)return true;if(String(n.name).toLowerCase().indexOf(GQ)>=0)return true;return gKids(n.id).some(gShow)}
-function gMatch(n){return gShow(n)}
 function gPerson(n){return n.hq?byPid(n.hq):null}
 function gMon(v){var m=/(\d{4})-(\d{2})/.exec(String(v||''));return m?MON[+m[2]-1]+' '+m[1]:''}
 function gTitle(t){return t==='BR'?'Brand Representative':t==='Root'?'':(t||'')}

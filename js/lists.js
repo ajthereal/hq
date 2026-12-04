@@ -3,7 +3,6 @@ function isEv(l){return l.kind==='Convention'||l.kind==='Meeting'}
 function lById(id){return LISTS.filter(function(l){return l.id===id})[0]}
 function mOf(lid,pd){return LM.filter(function(m){return m.lid===lid&&m.pid===pd})[0]}
 function mDone(m){return String(m.done)==='1'}
-function lastTxt(p){return p.last>=9999?'never contacted':p.last===0?'contacted today':p.last===1?'contacted yesterday':'contacted '+p.last+' days ago'}
 function lmRow(l,m){var p=byPid(m.pid);if(!p)return '';var done=mDone(m),k=esc(l.id)+'|'+esc(m.pid);
  var chip=isEv(l)?'<button class="chip" data-lmst="'+k+'" aria-label="Status">'+esc(m.status||'Not yet')+'</button>':'';
  var act=(p.phone||p.ig)?'<button class="qb" data-lwa="'+k+'" aria-label="Message '+esc(p.n)+'">'+ic('chat',15)+(isEv(l)?'':' Message')+'</button>':'<button class="qb alt" data-edit="'+p.id+'">Add contact</button>';

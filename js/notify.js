@@ -28,7 +28,6 @@ function ntWhy(j){
  if(j.error==='server'&&/notifyAction_|hqNotify/.test(j.message||''))return 'Update the Apps Script first (notify.gs), then deploy a new version.';
  if(j.error==='push')return 'The push server said: '+String(j.message||'no reason').slice(0,140);
  return 'Apps Script error'+(j.message?': '+String(j.message).slice(0,120):'')+'.'}
-function ntPost(o){o.token=CFG.token;return fetch(CFG.url,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify(o)}).then(function(r){return r.json()})}
 function ntOn(){
  if(!CFG.url)return Promise.reject(new Error('Connect the Sheet first in Sync.'));
  return Notification.requestPermission().then(function(p){
@@ -36,10 +35,10 @@ function ntOn(){
   return navigator.serviceWorker.ready}).then(function(reg){
   return reg.pushManager.getSubscription().then(function(s){return s||reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:ntB64(NT_KEY)}).catch(function(e){throw new Error('This device could not sign up for notifications ('+String(e&&e.message||e).slice(0,90)+'). Try again, or reopen HQ from the Home Screen.')})})}).then(function(s){
   var j=s.toJSON();
-  return ntPost({action:'pushsub',op:'add',sub:{endpoint:j.endpoint,keys:j.keys},device:ntDevice()}).then(function(r){if(!r||!r.ok)throw new Error(ntWhy(r));ntSetWas(j.endpoint)})})}
+  return postAct({action:'pushsub',op:'add',sub:{endpoint:j.endpoint,keys:j.keys},device:ntDevice()}).then(function(r){if(!r||!r.ok)throw new Error(ntWhy(r));ntSetWas(j.endpoint)})})}
 function ntOff(){
  return ntGetSub().then(function(s){if(!s){ntSetWas('');return}var ep=s.endpoint;
-  return s.unsubscribe().then(function(){ntSetWas('');if(!CFG.url)return;return ntPost({action:'pushsub',op:'remove',sub:{endpoint:ep}}).then(function(r){if(!r||!r.ok)throw new Error('Off on this device, but the Sheet still lists it: '+ntWhy(r))})})})}
+  return s.unsubscribe().then(function(){ntSetWas('');if(!CFG.url)return;return postAct({action:'pushsub',op:'remove',sub:{endpoint:ep}}).then(function(r){if(!r||!r.ok)throw new Error('Off on this device, but the Sheet still lists it: '+ntWhy(r))})})})}
 function ntRows(){return CFG.url?getTab('notifs').then(function(j){if(j.error)throw new Error(ntWhy(j));return (j.rows||[]).filter(function(r){return r.time}).slice(-20).reverse()}):Promise.resolve([])}
 function ntGo(u){var m=/[?&]go=([^&#]+)/.exec(u||'');return m?decodeURIComponent(m[1]):''}
 function ntList(rows){
@@ -73,7 +72,7 @@ function ntSheet(){
   if(v){var want=v.dataset.ntsetV;v.disabled=true;msg='';
    (want==='on'?ntOn():ntOff()).then(function(){haptic(true);toast(want==='on'?'Notifications are on':'Notifications are off')}).catch(function(err){msg=String(err&&err.message||err);toast('Notifications: '+msg.slice(0,80))}).then(function(){paint();ntTile()});return}
   if(t){t.disabled=true;t.textContent='Sending…';msg='';
-   ntPost({action:'pushtest'}).then(function(j){if(!j||!j.ok)throw new Error(ntWhy(j));if(!j.sent)throw new Error('The test reached no device'+(j.errors&&j.errors.length?': '+j.errors[0]:'.')+' Turn Off and On again.');toast('Test sent. It should arrive in a few seconds.')}).catch(function(err){msg=String(err&&err.message||err);toast('Test not sent')}).then(function(){paint()})}});
+   postAct({action:'pushtest'}).then(function(j){if(!j||!j.ok)throw new Error(ntWhy(j));if(!j.sent)throw new Error('The test reached no device'+(j.errors&&j.errors.length?': '+j.errors[0]:'.')+' Turn Off and On again.');toast('Test sent. It should arrive in a few seconds.')}).catch(function(err){msg=String(err&&err.message||err);toast('Test not sent')}).then(function(){paint()})}});
  paint()}
 function ntTile(){var t=document.querySelector('[data-ntset] small');if(t)t.textContent=ntSub()}
 document.addEventListener('click',function(e){if(e.target.closest('[data-ntset]'))ntSheet()});

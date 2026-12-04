@@ -38,6 +38,14 @@ Until then the app uses sample data and keeps tasks on the device.
 | `js/notify.js` | Notifications sheet (More > Settings), push sign-up on this device, deep links `?go=today`, `?go=monitoring`, `?go=person:<id>` |
 | `js/boot.js` | start-up, new day reload, new version notice |
 
+## Tests
+
+`node tests/run.js` (no dependencies) runs `tests/*.test.js`: the merge guard `mgMerge` in `js/sync.js` (loaded into a vm with stubbed globals), the stock logic between `STK-LOGIC-START` and `STK-LOGIC-END` in `js/stock.js`, and `normPhone` in `js/people.js`. Run it before pushing a change to those files.
+
+## Sync notes
+
+Open and resume read the whole tabs with one request (`?names=a,b,c&days=90`, `batchRead` in `js/sync.js`); an Apps Script without it answers without `tabs`, and HQ then reads each tab on its own for the rest of the session. `pullTasks()` skips if the last pull began under 30 s ago, `pullTasks(1)` forces it. Merge writes send `base` (rows read before the merge); a `stale` answer re-runs read, merge and write once. Sheet reads give up after 15 s, writes are never aborted. The device copy of `teamdata` keeps snaps of the last 60 days only.
+
 ## Stock
 
 Every Nu Skin item is in one place: rack (mine), owed (a customer paid), lent (a team member uses it first), onway (ordered, not picked up). The stock Sheet (`STOCK_SHEET` in `apps-script.gs`) has tabs `Products` (Name, Group, Kind, Contents, Swap, Active) and `Moves` (append only: Logged at, Date, Batch, Action, Product, Qty, Expiry, From, To, Person, Place, Ref, Photo link, Notes). Balances are never stored, `stkBal()` adds up Moves. Apps Script: GET `stockv2` returns both tabs, POST `stockmove` validates and appends one batch (kinds order, arrived, give, lend, return, change, count, product). The old `Log` tab is read-only history (`stocklog`). After pasting a new `apps-script.gs`, redeploy.

@@ -8,7 +8,6 @@ function pullTrips(){if(!CFG.url)return;Promise.all([getTab('trips'),getTab('tri
  n.trips.sort(function(x,y){return x.start<y.start?-1:1});TR=n;if(TKD)postTab('tripticks',TK.map(function(x){return {id:x}})).then(function(j){if(j.ok)TKD=0}).catch(function(){});else TK=a[1].rows.map(function(r){return r.id});
  try{localStorage.setItem('hq-trips',JSON.stringify(TR));localStorage.setItem('hq-tticks',JSON.stringify(TK))}catch(e){}
  if(!document.querySelector('.sheet-bg')&&tab==='trips')render(true)}).catch(function(){})}
-function tripSub(){if(!CFG.url||!TR.trips.length)return 'No trips yet';var t=upTrips()[0];return t?t.name+', '+fmtShort(t.start)+' to '+fmtShort(t.end):'No upcoming trips'}
 function tzDate(d){return new Date(d.length===10?d+'T00:00:00+07:00':d)}
 function upTrips(){var now=Date.now();return TR.trips.filter(function(t){return tzDate(t.end).getTime()+864e5>now})}
 function fmtShort(d){var x=new Date(d.slice(0,10)+'T12:00:00Z');return WD[x.getUTCDay()].slice(0,3)+' '+x.getUTCDate()+' '+MON[x.getUTCMonth()]}

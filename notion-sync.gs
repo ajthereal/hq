@@ -9,18 +9,18 @@ const NOTION_VER = '2022-06-28';
 const PL_STATUSES = ['Script Ready', 'Recorded', 'Editing', 'Scheduled', 'Posted'];
 const PL_COLS = ['id', 't', 'st', 'pub', 'fmt', 'hook', 'cta', 'pillar', 'structure', 'week', 'batch', 'views', 'saves', 'leads', 'url', 'edited'];
 
-// AJ runs this once. It replaces any old trigger and then syncs every minute without Claude.
+// AJ runs this once. It replaces any old trigger and then syncs every 5 minutes without Claude.
 function setupNotionSync() {
   ScriptApp.getProjectTriggers().forEach(function (t) {
     if (t.getHandlerFunction() === 'syncNotion') ScriptApp.deleteTrigger(t);
   });
-  ScriptApp.newTrigger('syncNotion').timeBased().everyMinutes(1).create();
+  ScriptApp.newTrigger('syncNotion').timeBased().everyMinutes(5).create();
   syncNotion();
 }
 
 function syncNotion() {
   const lock = LockService.getScriptLock();
-  if (!lock.tryLock(3000)) return; // busy, the next minute will do it
+  if (!lock.tryLock(3000)) return; // busy, the next run will do it
   let message = '';
   try {
     if (!NOTION_TOKEN || NOTION_TOKEN.indexOf('PASTE-') === 0) throw nerr_(0, 'Notion token is not set in the Apps Script');
@@ -33,7 +33,11 @@ function syncNotion() {
     message = plReason_(e);
   } finally {
     try {
-      write_('pipelinestatus', [{ ok: message ? '0' : '1', at: Utilities.formatDate(new Date(), 'Asia/Jakarta', 'yyyy-MM-dd HH:mm'), message: message }]);
+      // Written only when ok or message changed, or every ~10 minutes as a heartbeat (HQ shows "sync stopped" when "at" is older than 15 minutes).
+      const prev = read_('pipelinestatus')[0] || {}, ok = message ? '0' : '1';
+      const stamp = Utilities.formatDate(new Date(), 'Asia/Jakarta', 'yyyy-MM-dd HH:mm');
+      const age = Date.now() - new Date(String(prev.at || '').replace(' ', 'T') + ':00+07:00').getTime();
+      if (prev.ok !== ok || (prev.message || '') !== message || !(age < 9 * 60000)) write_('pipelinestatus', [{ ok: ok, at: stamp, message: message }]);
     } catch (e2) { /* nothing more we can do */ }
     lock.releaseLock();
   }

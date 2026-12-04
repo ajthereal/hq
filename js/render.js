@@ -12,9 +12,9 @@ function render(keep){
   try{console.error(e)}catch(_){}
   $('#app').innerHTML='<div class="missed"><b>This screen did not load</b><p class="meta" style="margin:6px 0 0">Something in the data did not look right ('+esc(String(e&&e.message||e).slice(0,90))+'). Nothing was lost. Try another tab, or reopen HQ.</p><button class="btn" data-tab="today">Back to Today</button></div>';
   try{renderNav()}catch(_){}}}
-var RBP=0;
+var RBP=0,RBT=0;
 /* background syncs must not rebuild the screen while a field is being typed in */
-function renderBg(){var a=document.activeElement;if(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)&&$('#app').contains(a)){RBP=1;return}render(true)}
+function renderBg(){if(RBT)return;RBT=setTimeout(function(){RBT=0;var a=document.activeElement;if(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)&&$('#app').contains(a)){RBP=1;return}render(true)},120)}
 document.addEventListener('focusout',function(){if(!RBP)return;setTimeout(function(){if(!RBP)return;var a=document.activeElement;if(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)&&$('#app').contains(a))return;RBP=0;if(!document.querySelector('.sheet-bg'))render(true)},350)});
 function renderInner(keep){
  if(tab==='gen'){tab='team';teamTab='Genealogy'}

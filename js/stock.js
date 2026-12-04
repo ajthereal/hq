@@ -115,7 +115,7 @@ try{var _s2=JSON.parse(localStorage.getItem('hq-stock2')||'null');if(_s2&&_s2.pr
 try{var _sk=JSON.parse(localStorage.getItem('hq-stock')||'null');if(_sk&&_sk.length)STK.old=_sk}catch(e){}
 function stkRebuild(){STK.bal=stkBal(STK.moves)}
 stkRebuild();
-function stkSave(){try{localStorage.setItem('hq-stock2',JSON.stringify({products:STK.prods,moves:STK.moves.slice(-4000)}))}catch(e){}}
+function stkSave(){try{localStorage.setItem('hq-stock2',JSON.stringify({products:STK.prods,moves:STK.moves}))}catch(e){lsFull()}}
 var STKOLD='Apps Script is out of date, so the new stock could not be read. Paste the latest apps-script.gs, then Deploy, Manage deployments, Edit, New version.';
 function stkPull(force){if(!CFG.url)return;if(!force&&Date.now()-STK.t<45000)return;STK.t=Date.now();
  getTab('stockv2').then(function(j){
@@ -181,6 +181,8 @@ function stkErr(j){if(!j)return 'No answer from the Sheet. Nothing was saved.';
 var STKNET='Could not reach the Sheet. It may not have been saved. Check History before you try again.';
 /* Sends one stockmove, adds the new rows to the local list on success */
 function stkSend(body,s,btn,err,label){
+ /* one rid per Save sheet, kept if he taps Save again after a failure, so the script can tell a repeat from a new move */
+ if(!s._rid)s._rid=Date.now().toString(36)+Math.random().toString(36).slice(2,10);body.rid=s._rid;
  btn.disabled=true;btn.textContent=body.photo?'Saving with photo...':'Saving...';
  postAct(body).then(function(j){
   if(j&&j.ok){s.remove();toast('Saved '+(j.batch||''));haptic(true);(j.rows||[]).forEach(function(r){STK.moves.push(r)});stkRebuild();stkSave();if(tab==='stock')render(true);stkPull(true)}

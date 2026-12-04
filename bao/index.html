@@ -1468,8 +1468,8 @@ function demoInit(){
   });
   DM={logs:logs,usual:[{id:'u1',name:'TRME shake',kcal:'0',protein:'0',icon:'shake',order:'1',void:'',need:'1'},{id:'u2',name:'Kopi susu',kcal:'150',protein:'3',icon:'coffee',order:'2',void:'',need:''},
     {id:'u3',name:'Nasi putih (1 centong)',kcal:'180',protein:'3',icon:'rice',order:'3',void:'',need:''},{id:'u4',name:'Air putih',kcal:'0',protein:'0',icon:'water',order:'4',void:'',need:''}],
-    state:{start:addDays(t,-31),onboarded:'1'},health:health,profile:{who:'cynthia',name:'Cynthia',sex:'f',dob:'1984-07-05',height:153}};
-  if(qs.get('who')==='aj'){DM.profile={who:'aj',name:'Ivan',sex:'m',dob:'1985-11-24',height:null};DM.health=[]}
+    state:{start:addDays(t,-31),onboarded:'1'},health:health,profile:{who:'cynthia',name:'Cynthia',sex:'f',dob:'1990-01-01',height:160}};
+  if(qs.get('who')==='aj'){DM.profile={who:'aj',name:'Ivan',sex:'m',dob:'1990-01-01',height:null};DM.health=[]}
   if(qs.get('char'))DM.state.character=qs.get('char');if(qs.get('theme'))DM.state.theme=qs.get('theme');
   if(qs.get('day'))DM.state.start=addDays(t,-(+qs.get('day')-1));if(qs.get('xp'))DM.state.xp=qs.get('xp');if(qs.get('logdays'))DM.state.logdays=qs.get('logdays');
   if(qs.get('fresh')==='1'){var td=addDays(t,0);DM.logs=DM.logs.filter(function(l){return l.date===td});DM.health=[];DM.state.start=td}

@@ -36,11 +36,11 @@ function syncBanner(){var m=syncMsg(),b=document.getElementById('syncbar');syncM
  if(inGrace())return;
  if(m===SBSEEN)return;
  SBSEEN=m;
- if(!b){b=document.createElement('button');b.id='syncbar';b.type='button';b.setAttribute('style','position:absolute;left:12px;right:12px;top:calc(env(safe-area-inset-top,0px) + 8px);z-index:45;padding:10px 14px;border:0;border-radius:14px;background:var(--btn);color:var(--btn-ink);font:600 13px/1.35 inherit;text-align:center');b.onclick=function(){clearTimeout(SBT);b.remove();pullTasks()};(typeof FR!=='undefined'&&FR?FR:document.body).appendChild(b)}
+ if(!b){b=document.createElement('button');b.id='syncbar';b.type='button';b.setAttribute('style','position:absolute;left:12px;right:12px;top:calc(env(safe-area-inset-top,0px) + 8px);z-index:45;padding:10px 14px;border:0;border-radius:14px;background:var(--btn);color:var(--btn-ink);font:600 13px/1.35 inherit;text-align:center');b.onclick=function(){clearTimeout(SBT);b.remove();pullTasks(1)};(typeof FR!=='undefined'&&FR?FR:document.body).appendChild(b)}
  b.textContent=m+' Tap to try again.';
  clearTimeout(SBT);SBT=setTimeout(function(){var x=document.getElementById('syncbar');if(x)x.remove()},5000)}
-window.addEventListener('online',function(){if(CFG.url)pullTasks()});
-[6000,14000].forEach(function(ms){setTimeout(function(){if(CFG.url&&INFL===0&&inGrace()&&(syncMsg()||Object.keys(PEND).some(function(k){return PEND[k]===true})))pullTasks()},ms)});
+window.addEventListener('online',function(){if(CFG.url)pullTasks(1)});
+[6000,14000].forEach(function(ms){setTimeout(function(){if(CFG.url&&INFL===0&&inGrace()&&(syncMsg()||Object.keys(PEND).some(function(k){return PEND[k]===true})))pullTasks(1)},ms)});
 setTimeout(function(){syncBanner();computeSync()},Math.max(0,GRACEAT+20000-Date.now())+100);
 /* coming back from another app: iOS resumes the page before the network is ready, so the grace window starts again (only if the page was hidden for more than 3 s) */
 var HIDAT=0,RESUMET=[];
@@ -51,19 +51,35 @@ function appResumed(){
  var b=document.getElementById('syncbar');if(b)b.remove();clearTimeout(SBT);SBSEEN='';
  computeSync();
  if(CFG.url)pullTasks();
- [6000,14000].forEach(function(ms){RESUMET.push(setTimeout(function(){if(CFG.url&&INFL===0&&inGrace()&&pendingSync())pullTasks()},ms))});
+ [6000,14000].forEach(function(ms){RESUMET.push(setTimeout(function(){if(CFG.url&&INFL===0&&inGrace()&&pendingSync())pullTasks(1)},ms))});
  RESUMET.push(setTimeout(function(){syncBanner();computeSync()},20100))}
 document.addEventListener('visibilitychange',function(){
  if(document.visibilityState==='hidden'){HIDAT=Date.now();return}
  if(document.visibilityState==='visible'&&HIDAT&&Date.now()-HIDAT>3000){HIDAT=0;appResumed()}});
 window.addEventListener('pageshow',function(e){if(e.persisted&&HIDAT&&Date.now()-HIDAT>3000){HIDAT=0;appResumed()}});
-function syncReason(j){if(!j||!j.error)return '';if(j.error==='token')return 'Secret code does not match, data is not synced.';if(j.error==='empty-refused')return 'The Sheet refused an empty save, your data in the Sheet is safe.';if(j.error==='bad-request')return 'Apps Script refused the data. Update the Apps Script from the HQ repo.';if(j.error==='not-loaded')return 'Data has not loaded from the Sheet, so saving is on hold.';return 'Sheet error'+(j.message?(': '+String(j.message).slice(0,60)):'')+'.'}
+function syncReason(j){if(!j||!j.error)return '';if(j.error==='token')return 'Secret code does not match, data is not synced.';if(j.error==='empty-refused')return 'The Sheet refused an empty save, your data in the Sheet is safe.';if(j.error==='bad-request')return 'Apps Script refused the data. Update the Apps Script from the HQ repo.';if(j.error==='not-loaded')return 'Data has not loaded from the Sheet, so saving is on hold.';if(j.error==='stale')return 'The Sheet changed while saving. HQ will try again.';return 'Sheet error'+(j.message?(': '+String(j.message).slice(0,60)):'')+'.'}
 var FLUSH={tasks:function(){pushTasks()},people:function(){savePeople()},habitlog:function(){saveHlog()},content:function(){saveCt()},top3:function(){saveTop3()},tripticks:function(){postTab('tripticks',TK.map(function(x){return {id:x}})).then(function(j){setSync(j.ok?'ok':'err')}).catch(function(){setSync('err')})}};
-var _fetch=window.fetch.bind(window);
+var _fetch0=window.fetch.bind(window);
+/* Sheet reads give up after 15 s (they count as a failure, so retries and the sync light do not hang). Writes and file parts are never aborted. */
+function _fetch(u,init){if(!CFG.url||String(u).indexOf(CFG.url)!==0||(init&&init.method&&init.method!=='GET')||/[?&]name=_file/.test(String(u)))return _fetch0(u,init);
+ var ac=window.AbortController?new AbortController():null;if(!ac)return _fetch0(u,init);
+ var t=setTimeout(function(){ac.abort()},15000),o=Object.assign({},init||{},{signal:ac.signal});
+ return _fetch0(u,o).then(function(r){clearTimeout(t);return r},function(e){clearTimeout(t);throw e})}
+/* one request for many whole-tab reads. Old Apps Script: the answer has no tabs, so BATCH=false for this session and every tab is read on its own.
+   Each tab is then handed to the normal read path below (window.fetch) through PRE, so the sync checks run the same for both. */
+var BATCH=null,PRE={};
+function batchRead(names){if(!CFG.url||BATCH===false)return Promise.resolve();
+ INFL++;computeSync();var fin=function(){INFL=Math.max(0,INFL-1);computeSync()};
+ return _fetch(CFG.url+'?token='+encodeURIComponent(CFG.token)+'&name=tasks&names='+names.join(',')+'&days=400').then(function(r){return r.json().then(function(j){
+  if(!j||!j.tabs){BATCH=false;return}
+  BATCH=true;names.forEach(function(n){var t=j.tabs[n];if(t&&!t.error&&Array.isArray(t.rows))PRE[n]=t})},function(){BATCH=false})},
+  function(){names.forEach(function(n){PRE[n]={netfail:1}})}).then(fin,fin)}
 /* ---- merge on save: other tools (the journal, the quiz-leads sync, Claude) add rows to the same Sheet tabs. A save never
    overwrites the tab blindly: HQ reads the Sheet again, keeps every row added or changed there since HQ last read it,
    applies only the changes made on this device, then writes. Rows that came from elsewhere also show up here right away. ---- */
 var MGBASE={};
+/* one toast per app session when the device refuses to store more */
+var FULLTOLD=0;function lsFull(){if(FULLTOLD)return;FULLTOLD=1;toast('Device storage is full. Recent changes may not be saved.')}
 function mgCanon(r){if(!r||typeof r!=='object')return String(r);var k=Object.keys(r).sort(),o=[];k.forEach(function(x){var v=r[x];if(v==null||v==='')return;if(typeof v==='object')v=JSON.stringify(v);o.push(x+'\u0001'+String(v))});return o.join('\u0002')}
 function mgStr(r){var o={};Object.keys(r).forEach(function(k){var v=r[k];o[k]=v==null?'':(typeof v==='object'?JSON.stringify(v):String(v))});return o}
 function mgId(r){return r&&r.id!=null&&r.id!==''?'id:'+r.id:'row:'+mgCanon(r)}
@@ -80,7 +96,7 @@ function mgCfg(n){var c=MG[n];if(!c&&XT[n])c=MG[n]={};if(!c)return null;
  if(XT[n]){if(!c.arr)c.arr=XT[n][1];if(!c.cache)c.cache=XT[n][0]}
  if(!c.key)c.key=mgId;if(!c.from)c.from=function(r){return r};if(!c.to)c.to=function(x){return x};return c}
 function mgBase(n){if(MGBASE[n])return MGBASE[n];try{var b=JSON.parse(localStorage.getItem('hq-base-'+n)||'null');if(b)MGBASE[n]=b;return b}catch(e){return null}}
-function mgSetBase(n,rows){MGBASE[n]=rows.map(mgStr);try{localStorage.setItem('hq-base-'+n,JSON.stringify(MGBASE[n]))}catch(e){}}
+function mgSetBase(n,rows){MGBASE[n]=rows.map(mgStr);try{localStorage.setItem('hq-base-'+n,JSON.stringify(MGBASE[n]))}catch(e){lsFull()}}
 /* three-way merge: base = the Sheet as HQ last read it, local = this device now, remote = the Sheet now */
 function mgMerge(n,base,localEls,remote){var c=mgCfg(n),K=c.key,cmpS=function(r){return mgCanon(mgStr(c.to(c.from(r))))},cmpL=function(x){return mgCanon(mgStr(c.to(x)))};
  var local=localEls.map(function(x){return c.to(x)});
@@ -112,14 +128,14 @@ function mgApply(n,ext){if(!ext.length)return;var c=mgCfg(n),A=c.arr(),K=c.key,b
  if(!document.querySelector('.sheet-bg'))setTimeout(function(){try{renderBg()}catch(e){}},0)}
 var MGQ={};
 function mgWrite(n,init){var body;try{body=JSON.parse(init.body)}catch(e){return _fetch(CFG.url,init)}
- var run=function(){var c=mgCfg(n),els=c.arr().slice(),base=mgBase(n);
+ var run=function(again){var c=mgCfg(n),els=c.arr().slice(),base=mgBase(n);
   return _fetch(CFG.url+'?token='+encodeURIComponent(CFG.token)+'&name='+encodeURIComponent(n)).then(function(r){return r.json()}).then(function(j){
    if(!j||j.error||!Array.isArray(j.rows))return new Response(JSON.stringify(j&&j.error?j:{error:'server',message:'could not read the Sheet before saving'}),{status:200});
-   var m=mgMerge(n,base,els,j.rows);body.rows=m.rows;
+   var m=mgMerge(n,base,els,j.rows);body.rows=m.rows;body.base=j.rows.length;
    if(!m.rows.length&&j.rows.length>=2)return new Response(JSON.stringify({error:'empty-refused'}),{status:200});
    return _fetch(CFG.url,{method:'POST',headers:init.headers||{'Content-Type':'text/plain'},body:JSON.stringify(body)}).then(function(r){
-    return r.clone().json().then(function(k){if(k&&k.ok){mgSetBase(n,m.rows);mgApply(n,m.ext)}return r},function(){return r})})})};
- var p=(MGQ[n]||Promise.resolve()).catch(function(){}).then(run);MGQ[n]=p;return p}
+    return r.clone().json().then(function(k){if(k&&k.ok){mgSetBase(n,m.rows);mgApply(n,m.ext)}else if(k&&k.error==='stale'&&!again)return run(true);return r},function(){return r})})})};
+ var p=(MGQ[n]||Promise.resolve()).catch(function(){}).then(function(){return run()});MGQ[n]=p;return p}
 function tabOf(u,init){if(!CFG.url||String(u).indexOf(CFG.url)!==0)return null;
  if(init&&init.method==='POST'){try{var b=JSON.parse(init.body);return b.action?null:{k:'w',n:b.name}}catch(e){return null}}
  var m=/[?&]name=([^&]+)/.exec(String(u));return m?{k:'r',n:decodeURIComponent(m[1])}:null}
@@ -129,7 +145,8 @@ window.fetch=function(u,init){var t=tabOf(u,init);if(!t)return _fetch(u,init);va
   return Promise.resolve(new Response(JSON.stringify({error:'not-loaded'}),{status:200}))}
  INFL++;computeSync();
  var fin=function(){INFL=Math.max(0,INFL-1);computeSync()},rq;
- try{rq=(t.k==='w'&&mgCfg(n)?mgWrite(n,init):_fetch(u,init))}catch(e){fin();throw e}
+ try{var pre=t.k==='r'&&PRE[n];if(pre)delete PRE[n];
+  rq=pre?(pre.netfail?Promise.reject(new TypeError('offline')):Promise.resolve(new Response(JSON.stringify(pre),{status:200}))):(t.k==='w'&&mgCfg(n)?mgWrite(n,init):_fetch(u,init))}catch(e){fin();throw e}
  var out=rq.then(function(r){
   return r.clone().json().then(function(j){
    if(t.k==='w'){if(j&&j.ok){PEND[n]=false;SERR[n]='';LASTOK=Date.now()}else{SERR[n]=syncReason(j);PEND[n]=(j&&j.error==='empty-refused')?false:true}syncBanner();return r}

@@ -17,7 +17,7 @@ function parseNameLines(txt){
   out.push({name:name,phone:phone,note:note})});
  out.bad=bad;return out}
 function normIg(s){var v=String(s||'').trim().replace(/^https?:\/\//i,'').replace(/^www\./i,'').replace(/^instagram\.com\//i,'').replace(/[?#].*$/,'').replace(/^@+/,'').replace(/\/+$/,'');return v.replace(/[^A-Za-z0-9._]/g,'')}
-function normPhone(s){var d=String(s||'').replace(/[^0-9]/g,'');if(d.indexOf('620')===0)d='62'+d.slice(3);else if(d.indexOf('0')===0)d='62'+d.slice(1);else if(d.indexOf('8')===0)d='62'+d;return d}
+function normPhone(s){var d=String(s||'').replace(/[^0-9]/g,'');if(d.length===8)return '65'+d;if(d.indexOf('620')===0)return '62'+d.slice(3);if(d.indexOf('0')===0)return '62'+d.slice(1);if(d.indexOf('8')===0)return '62'+d;return d}
 function sparkN(){var t=isoOf(TD);return TLOG.filter(function(x){return dIso(x.date)===t}).length}
 function toastU(m,fn){var d=document.createElement('div');d.className='toast';d.appendChild(document.createTextNode(m));var b=document.createElement('button');b.className='un';b.textContent='Undo';d.appendChild(b);FR.appendChild(d);var t=setTimeout(function(){d.remove()},5200);b.onclick=function(){clearTimeout(t);d.remove();fn();haptic()}}
 function contactDone(p,o){o=o||{};var r=p.raw;if(!r){toast('Connect the Sheet first so the contact is saved');return null}

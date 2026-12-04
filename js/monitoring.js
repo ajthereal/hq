@@ -3,7 +3,9 @@
 var TDATA=[];try{TDATA=JSON.parse(localStorage.getItem('hq-team')||'[]')}catch(e){}buildLead();
 var THIST=[],histSel='ORG TOV';try{THIST=JSON.parse(localStorage.getItem('hq-thist')||'[]')}catch(e){}
 var TERR=0;
-function pullTeam(){if(!CFG.url)return;getTab('teamdata').then(function(j){if(j.error||!j.rows){TERR=1;if(tab==='team'&&!document.querySelector('.sheet-bg'))renderBg();return}TERR=0;TDATA=j.rows.filter(function(r){return r.type});buildLead();try{localStorage.setItem('hq-team',JSON.stringify(TDATA))}catch(e){}if(!document.querySelector('.sheet-bg'))renderBg()}).catch(function(){TERR=1;if(tab==='team'&&!document.querySelector('.sheet-bg'))renderBg()})}
+/* the device copy keeps every row except snaps older than 60 days (the Sheet has them) */
+function teamSave(){var c=isoOf(TD-60);try{localStorage.setItem('hq-team',JSON.stringify(TDATA.filter(function(r){return r.type!=='snap'||String(r.period||'').slice(0,10)>=c})))}catch(e){lsFull()}}
+function pullTeam(){if(!CFG.url)return;getTab('teamdata').then(function(j){if(j.error||!j.rows){TERR=1;if(tab==='team'&&!document.querySelector('.sheet-bg'))renderBg();return}TERR=0;TDATA=j.rows.filter(function(r){return r.type});buildLead();teamSave();if(!document.querySelector('.sheet-bg'))renderBg()}).catch(function(){TERR=1;if(tab==='team'&&!document.querySelector('.sheet-bg'))renderBg()})}
 function tErr(){return TERR&&CFG.url?'<div class="flag" style="margin:6px 0">Could not reach your Sheet. '+(TDATA.length?'These are the last numbers saved on this device.':'Check your connection and open Monitoring again.')+'</div>':''}
 var MONID=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 function nfp(s){s=String(s==null?'':s).trim().replace(/\s/g,'');if(s==='')return null;
@@ -56,15 +58,11 @@ function pvData(mo){
  Object.keys(o.m).forEach(function(k){var d=o.a[k];if(!d||dn(o.hi)-dn(d)>4)delete o.m[k];else if(!o.lo||d<o.lo)o.lo=d});
  if(!mo)LEAD.forEach(function(m){var x=o.m[LKEY[m.n]];if(x)m.v=x.g});
  return o}
-function pvSrc(P){return 'Genealogy data as of '+dLab(P.lo)+(P.hi>P.lo?', AJ per '+dLab(P.hi):'')}
 function pvPace(P){var y=+P.p.slice(0,4),mo=+P.p.slice(5,7),dim=new Date(y,mo,0).getDate(),t=isoOf(TD);
  if(t.slice(0,7)===P.p)return {pc:3000*(+t.slice(8,10))/dim,live:true};return {pc:3000,live:false}}
 function pvSt(m,pc,g){g=g||3000;if(m.v>=g)return 'reached';if(m.pan)return 'pan';if(m.v>=pc)return 'track';if(m.v>=pc*.6)return 'behind';return 'urgent'}
-function pvTree(P,fn){P.tree.sections.forEach(function(sc){fn.leg(sc);var walk=function(ns,d){ns.forEach(function(n){fn.node(n,d);if(n.children)walk(n.children,d+1)})};walk(sc.nodes,0)})}
 function fresh(P){if(!P)return '';var a=dn(P.hi),age=a==null?0:TD-a,cl=age>=4?'urgent':age>=2?'behind':'reached';
  return '<span class="cs '+cl+'">'+(age<=0?'Data is current':'Data is '+age+' day'+(age>1?'s':'')+' old')+'</span> <span class="meta">as of '+dLab(P.hi)+'</span>'}
-function leadRisk(P){var pp=pvPace(P),pc=pp.pc,rk={urgent:0,behind:1};
- return LEAD.filter(function(m){return !m.pan&&m.n!=='AJ'&&pvSt(m,pc)in rk}).sort(function(x,y){var a1=rk[pvSt(x,pc)],b1=rk[pvSt(y,pc)];return a1!==b1?a1-b1:x.v-y.v})}
 function convOpen(){var C=convData();if(!C||!C.meta||!C.meta.start)return null;var dd=dn(C.meta.start);if(dd==null)return null;var left=dd-TD;if(left<0)return null;var un=C.ppl.filter(function(p){return p.tr==='st26'&&!p.paid});return {C:C,left:left,un:un}}
 function histCard(){
  if(!THIST.length)return '';
@@ -337,7 +335,7 @@ function focPush(mo){
  postAct({action:'teamfocus',period:mo,names:names}).then(function(j){
   if(j&&j.ok){var cur=FOC.m[mo];if(cur&&cur.n.join('|')===names.join('|'))cur.s=1;FOC.err='';
    TDATA=TDATA.filter(function(r){return !(r.type==='focus'&&String(r.period||'').slice(0,7)===mo)});TDATA.push({type:'focus',period:mo,scope:mo,value:'',note:JSON.stringify(names)});
-   try{localStorage.setItem('hq-team',JSON.stringify(TDATA))}catch(e){}
+   teamSave();
    focStore();renderBg()}
   else focFail(actErr(j,'Your choice')+' It is kept on this device.')
  }).catch(function(){focFail('Could not reach the Sheet. Your choice was not saved there, it is kept on this device.')})}

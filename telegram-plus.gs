@@ -108,15 +108,7 @@ function tgpGoal_(st) {
     'Partner': 'plan the next 30 days'
   })[st] || 'get to know them';
 }
-function tgpWa_(phone) {
-  let d = String(phone || '').replace(/[^0-9]/g, '');
-  if (!d) return '';
-  if (d.length === 8) return '65' + d;
-  if (d.indexOf('620') === 0) return '62' + d.slice(3);
-  if (d.charAt(0) === '0') return '62' + d.slice(1);
-  if (d.charAt(0) === '8') return '62' + d;
-  return d;
-}
+function tgpWa_(phone) { return phone_(phone); } // phone_ lives in apps-script.gs (always deployed)
 // Full name inside the title wins (longest first). Otherwise one person whose first name appears as a word.
 function tgpMatch_(title, people) {
   const t = String(title).toLowerCase();

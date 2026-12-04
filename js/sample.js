@@ -26,15 +26,6 @@ var AVC=['#A9D7EA','#F7D3E8','#D3D6F7','#BDE8D1','#FBD7B8','#EADFB5'];
 function avc(p){return AVC[p.id%AVC.length]}
 var MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 function dueTxt(n){if(n===null)return '';if(n<0)return 'Overdue '+(-n)+'d';if(n===0)return 'Today';if(n===1)return 'Tomorrow';if(n<7)return WD[wdOf(TD+n)].slice(0,3);var d=dateOf(TD+n);return d.getUTCDate()+' '+MON[d.getUTCMonth()]}
-function msgFor(p,kind){var f=p.n.split(' ')[0];
- if(kind==='bd')return 'Happy birthday '+f+'! Wishing you good health and lots of energy. All the best for your year ahead.';
- if(kind==='reo')return 'Hi '+f+', I think your stock is running low. Want me to set up this month\'s order? I would also like to see your progress.';
- if(kind&&kind.indexOf('chk')===0)return 'Hi '+f+', it is day '+kind.slice(3)+'. What are your weight, body age and lean mass today? Send me a photo and I will log it.';
- if(p.st==='TRME Active')return 'Hi '+f+', how is today going? Are your meals and sleep okay? Send me a photo of your plate and I will take a look.';
- if(p.st==='Closing')return 'Hi '+f+', here are the details we talked about. Want me to help you start today?';
- if(p.st==='Customer')return 'Hi '+f+', I would like to see your progress this month. Do you have 10 minutes to chat?';
- if(p.st==='Prospect')return 'Hi '+f+', I would like to continue talking about your Prysm result. Do you have 10 minutes today?';
- return 'Hi '+f+', it has been a while. Free for coffee this week?'}
 
 /* ---------- team data ---------- */
 /* Leader list (display name, legal-name key, panelist flag) lives in the Sheet: teamdata rows with type "lead". Nothing about the team is stored in this repo. */

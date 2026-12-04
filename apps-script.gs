@@ -1,6 +1,7 @@
 // HQ sync. Paste into script.google.com, change TOKEN, deploy as Web app.
 // After pasting a new version of this file you MUST re-deploy: Deploy > Manage deployments > Edit (pencil) > Version: New version > Deploy.
-// Otherwise the web app keeps running the old code and new actions (teamupdate, teamfocus, journalupdate, inboxadd, stockadd) answer bad-request.
+// Otherwise the web app keeps running the old code and new actions (teamupdate, teamfocus, journalupdate, inboxadd, stockadd, stockmove) answer bad-request.
+// New for the Stock tab: GET stockv2 (Products and Moves tabs) and POST stockmove. Both need this version to be redeployed.
 // Stock needs one more thing: run authDrive once after pasting, so the script may open the stock Sheet and save photos to Drive.
 const TOKEN = 'CHANGE-THIS-TO-YOUR-SECRET-CODE';
 
@@ -74,6 +75,7 @@ function doGet(e) {
     if (e.parameter.name === '_waudio') return json_(waudio_());
     if (e.parameter.name === '_file') return json_(file_(e.parameter.id, Number(e.parameter.part) || 0));
     if (e.parameter.name === 'stocklog') return json_(stocklog_());
+    if (e.parameter.name === 'stockv2') return json_(stockv2_());
     if (e.parameter.name === 'events') return json_({ rows: events_(e.parameter.from, e.parameter.to) });
     // Reads never wait for the lock: saves overwrite in place, so a tab is never empty mid-save.
     return json_({ rows: read_(e.parameter.name) });
@@ -94,6 +96,13 @@ function doPost(e) {
     const st = new Date(b.date + 'T' + b.time + ':00+07:00');
     CalendarApp.getDefaultCalendar().createEvent(b.title, st, new Date(st.getTime() + (b.minutes || 120) * 60000));
     return json_({ ok: true });
+  }
+  // Stock moves: validated against the balances in the Moves tab, so it takes its own lock.
+  if (b.action === 'stockmove') {
+    try {
+      const lock = LockService.getScriptLock(); lock.waitLock(20000);
+      try { return json_(stockmove_(b)); } finally { lock.releaseLock(); }
+    } catch (err) { return json_({ error: 'server', message: String(err) }); }
   }
   if (b.action === 'teamupdate' || b.action === 'teamfocus' || b.action === 'journalupdate' || b.action === 'inboxadd' || b.action === 'stockadd') {
     try {
@@ -384,7 +393,7 @@ function stocktab_() {
   return t;
 }
 function stockcell_(v, k) {
-  if (v instanceof Date) return Utilities.formatDate(v, TZ_, k === 'Logged at' ? 'yyyy-MM-dd HH:mm' : 'yyyy-MM-dd');
+  if (v instanceof Date) return Utilities.formatDate(v, TZ_, k === 'Logged at' ? 'yyyy-MM-dd HH:mm' : k === 'Expiry' ? 'yyyy-MM' : 'yyyy-MM-dd');
   return String(v == null ? '' : v);
 }
 // GET name=stocklog: every row of the Log tab as an object keyed by the header names.
@@ -442,4 +451,113 @@ function stockadd_(b) {
   g.setNumberFormat('@'); g.setValues([row]);
   const o = {}; STOCK_HEAD.forEach(k => { o[k] = String(row[c[k]]); });
   return { ok: true, id: id, row: o };
+}
+
+// ---- Stock v2: where every item is. Tabs "Products" and "Moves" in the same stock Sheet. Moves is append-only, balances are always added up from it. ----
+const PRODUCTS_HEAD = ['Name', 'Group', 'Kind', 'Contents', 'Swap', 'Active'];
+const MOVES_HEAD = ['Logged at', 'Date', 'Batch', 'Action', 'Product', 'Qty', 'Expiry', 'From', 'To', 'Person', 'Place', 'Ref', 'Photo link', 'Notes'];
+const STOCK_KINDS = ['order', 'arrived', 'give', 'lend', 'return', 'change', 'count', 'product'];
+const STOCK_KEEP = ['rack', 'owed', 'lent', 'onway'];
+const STOCK_PLACES = STOCK_KEEP.concat(['nuskin', 'out', 'count', 'return']);
+function stocktab2_(name) {
+  const t = SpreadsheetApp.openById(STOCK_SHEET).getSheetByName(name);
+  if (!t) throw new Error('The stock Sheet has no tab called ' + name);
+  return t;
+}
+function stockrows_(t) {
+  const v = t.getDataRange().getValues();
+  if (v.length < 2) return [];
+  const h = v[0].map(x => String(x).trim());
+  return v.slice(1).filter(r => r.some(x => String(x).trim() !== '')).map(r => { const o = {}; h.forEach((k, i) => { if (k) o[k] = stockcell_(r[i], k); }); return o; });
+}
+// GET name=stockv2: { products, moves }, rows as objects keyed by the header names.
+function stockv2_() {
+  try { return { products: stockrows_(stocktab2_('Products')), moves: stockrows_(stocktab2_('Moves')) }; }
+  catch (err) { return { error: 'server', message: String(err && err.message ? err.message : err) }; }
+}
+function stockkey_(pl, product, person, expiry) {
+  return pl === 'rack' ? 'rack|' + product.toLowerCase() + '|' + expiry : pl + '|' + person.toLowerCase() + '|' + product.toLowerCase();
+}
+// POST stockmove: {kind, date, person, place, ref, notes, lines:[{product, qty, expiry, from, to, person?}], photo?:{name,mime,base64}}
+// kind 'product' adds a product instead: {kind:'product', group, lines:[{product:name}]}.
+function stockmove_(b) {
+  const bad = m => ({ error: 'bad-request', message: m });
+  const txt = (x, n) => String(x == null ? '' : x).trim().slice(0, n || 500);
+  const kind = txt(b.kind, 20).toLowerCase(), date = txt(b.date, 10);
+  if (STOCK_KINDS.indexOf(kind) < 0) return bad('Unknown stock action ' + kind);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return bad('The date is not valid');
+  const lines = Array.isArray(b.lines) ? b.lines : [];
+  if (lines.length < 1 || lines.length > 60) return bad('A move needs 1 to 60 lines');
+  let pt, mt;
+  try { pt = stocktab2_('Products'); mt = stocktab2_('Moves'); } catch (err) { return { error: 'server', message: String(err.message || err) }; }
+  const pv = pt.getDataRange().getValues(), pc = cols_(pv, PRODUCTS_HEAD);
+  if (Object.keys(pc).some(k => pc[k] < 0)) return { error: 'server', message: 'The Products tab needs the columns ' + PRODUCTS_HEAD.join(', ') };
+  const known = {};
+  for (let r = 1; r < pv.length; r++) {
+    const n = String(pv[r][pc['Name']]).trim();
+    if (n) known[n.toLowerCase()] = { name: n, active: String(pv[r][pc['Active']]).trim().toLowerCase() !== 'no' };
+  }
+  if (kind === 'product') {
+    const name = txt(lines[0] && lines[0].product || b.name, 120);
+    if (!name) return bad('Write the product name');
+    const group = ['TRME', 'Supplements', 'Skin', 'Other'].indexOf(txt(b.group, 20)) > -1 ? txt(b.group, 20) : 'Other';
+    if (known[name.toLowerCase()]) return { ok: true, batch: '', rows: [], existing: true };
+    const row = new Array(pv[0].length).fill('');
+    row[pc['Name']] = name; row[pc['Group']] = group; row[pc['Kind']] = 'item'; row[pc['Active']] = 'yes';
+    const g = pt.getRange(pt.getLastRow() + 1, 1, 1, pv[0].length);
+    g.setNumberFormat('@'); g.setValues([row]);
+    return { ok: true, batch: '', rows: [], product: { Name: name, Group: group, Kind: 'item', Contents: '', Swap: '', Active: 'yes' } };
+  }
+  const mv = mt.getDataRange().getValues(), mc = cols_(mv, MOVES_HEAD);
+  if (Object.keys(mc).some(k => mc[k] < 0)) return { error: 'server', message: 'The Moves tab needs the columns ' + MOVES_HEAD.join(', ') };
+  // Current balances and the next batch number, from the rows already in Moves
+  const bal = {}; let maxB = 0;
+  const bump = (pl, product, person, expiry, d) => { if (STOCK_KEEP.indexOf(pl) < 0) return; const k = stockkey_(pl, product, person, expiry); bal[k] = (bal[k] || 0) + d; };
+  for (let r = 1; r < mv.length; r++) {
+    const x = k => stockcell_(mv[r][mc[k]], k).trim();
+    const m = /^B-(\d+)$/.exec(x('Batch')); if (m) maxB = Math.max(maxB, Number(m[1]));
+    const q = parseInt(x('Qty'), 10) || 0, pr = x('Product'), pe = x('Person'), ex = x('Expiry').slice(0, 7);
+    bump(x('From').toLowerCase(), pr, pe, ex, -q); bump(x('To').toLowerCase(), pr, pe, ex, q);
+  }
+  const batch = 'B-' + ('000' + (maxB + 1)).slice(-4), when = now_('yyyy-MM-dd HH:mm');
+  let link = '';
+  const out = [];
+  for (let i = 0; i < lines.length; i++) {
+    const l = lines[i] || {};
+    const p = known[txt(l.product, 120).toLowerCase()];
+    if (!p || !p.active) return bad((txt(l.product, 120) || 'A product') + ' is not in the Products list');
+    const qs = String(l.qty == null ? '' : l.qty).trim(), qty = /^\d{1,3}$/.test(qs) ? Number(qs) : 0;
+    if (qty < 1 || qty > 999) return bad('Quantity for ' + p.name + ' must be a whole number from 1 to 999');
+    const expiry = txt(l.expiry, 7);
+    if (expiry && !/^\d{4}-(0[1-9]|1[0-2])$/.test(expiry)) return bad('The expiry of ' + p.name + ' must be a month like 2027-05');
+    const from = txt(l.from, 10).toLowerCase(), to = txt(l.to, 10).toLowerCase();
+    if (STOCK_PLACES.indexOf(from) < 0 || STOCK_PLACES.indexOf(to) < 0) return bad('Unknown place on the line for ' + p.name);
+    if (from === 'out' || to === 'nuskin' || to === 'return') return bad('That move is not allowed for ' + p.name + ': ' + from + ' to ' + to);
+    if (STOCK_KEEP.indexOf(from) < 0 && STOCK_KEEP.indexOf(to) < 0) return bad('The line for ' + p.name + ' does not move anything in or out of a place');
+    const person = txt(l.person != null ? l.person : b.person, 200);
+    const needs = from === 'owed' || from === 'lent' || to === 'owed' || to === 'lent' || (to === 'out' && (kind === 'give' || kind === 'lend'));
+    if (needs && !person) return bad('Write the person\'s name for ' + p.name);
+    if (STOCK_KEEP.indexOf(from) > -1) {
+      const k = stockkey_(from, p.name, person, expiry), have = bal[k] || 0;
+      if (have < qty) return bad('Only ' + Math.max(have, 0) + ' ' + p.name + ' left in ' + from);
+    }
+    bump(from, p.name, person, expiry, -qty); bump(to, p.name, person, expiry, qty);
+    out.push({ product: p.name, qty: qty, expiry: expiry, from: from, to: to, person: person });
+  }
+  if (b.photo && b.photo.base64) {
+    const safe = s => String(s).replace(/[\\/:*?"<>|]+/g, '-').trim();
+    const name = safe(b.photo.name || (date + ' ' + kind + ' ' + batch + '.jpg')).slice(0, 120);
+    const blob = Utilities.newBlob(Utilities.base64Decode(String(b.photo.base64)), String(b.photo.mime || 'image/jpeg'), name);
+    link = DriveApp.getFolderById(STOCK_FOLDER).createFile(blob).getUrl();
+  }
+  const ncol = mv[0].length, rows = [], objs = [];
+  out.forEach(l => {
+    const o = { 'Logged at': when, 'Date': date, 'Batch': batch, 'Action': kind, 'Product': l.product, 'Qty': String(l.qty), 'Expiry': l.expiry, 'From': l.from, 'To': l.to, 'Person': l.person,
+      'Place': txt(b.place, 200), 'Ref': txt(b.ref, 100), 'Photo link': link, 'Notes': txt(b.notes, 1000) };
+    const row = new Array(ncol).fill(''); MOVES_HEAD.forEach(k => { row[mc[k]] = o[k]; });
+    rows.push(row); objs.push(o);
+  });
+  const g = mt.getRange(mt.getLastRow() + 1, 1, rows.length, ncol);
+  g.setNumberFormat('@'); g.setValues(rows);
+  return { ok: true, batch: batch, rows: objs };
 }

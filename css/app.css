@@ -630,3 +630,4 @@ button.nt-row{cursor:pointer}.nt-row b{font-weight:600;font-size:14px}.nt-row sp
 .stk-st{display:flex;align-items:center;gap:6px}.stk-st b{min-width:30px;text-align:center;font-variant-numeric:tabular-nums}.stk-st .chip,.stk-ln>.chip{min-height:44px;min-width:44px;justify-content:center;padding:0}
 .sheet .stk-mo{width:150px;flex:none}
 .stk-pk{display:grid;gap:8px}
+.stk-tile .stk-sub{color:var(--mute);font-size:12px;font-weight:500;margin-top:-2px}

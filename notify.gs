@@ -7,7 +7,6 @@
 //
 // How it works: HQ saves each device's push address in the tab "pushsubs". hqNotify() sends one notification to every
 // device through a small Supabase function (hq-push) and logs it in the tab "notifs" (append only, never overwritten).
-// Quiet hours 22:00 to 07:00 (Jakarta): notifications are skipped (logged as skipped) unless they are urgent, like meeting briefs.
 
 const HQP_URL = 'PASTE-HQ-PUSH-URL';       // https://<project>.supabase.co/functions/v1/hq-push
 const HQP_SECRET = 'PASTE-HQ-PUSH-SECRET'; // never put this in GitHub
@@ -26,12 +25,11 @@ function notifySetup() {
 }
 
 // ---------- the one function everything calls ----------
-// opts: {urgent: true} sends even in quiet hours.
+// opts: {urgent: true} is accepted but no longer changes timing; notifications send at any hour.
 function hqNotify(title, body, url, tag, opts) {
   opts = opts || {};
   title = String(title || 'HQ').slice(0, 120); body = String(body || '').slice(0, 400); url = hqpUrl_(url); tag = String(tag || '');
   try {
-    if (!opts.urgent && hqpQuiet_()) { hqpLog_(title, body, url, 'skipped', 'quiet hours 22:00-07:00'); return { sent: 0, skipped: 'quiet' }; }
     if (HQP_URL.indexOf('PASTE') === 0) throw new Error('push URL is not set in notify.gs');
     const subs = hqpSubs_();
     if (!subs.length) { hqpLog_(title, body, url, 'failed', 'no device has notifications on'); return { sent: 0, error: 'no devices' }; }
@@ -94,7 +92,6 @@ function hqFollowupPush() {
 // ---------- helpers ----------
 function hqpUrl_(u) { u = String(u || ''); if (/^https?:\/\//.test(u)) return u; return HQP_APP + (u.charAt(0) === '?' ? u : (u ? '?' + u : '?go=today')); }
 function hqpNow_() { return Utilities.formatDate(new Date(), HQP_TZ, 'yyyy-MM-dd HH:mm'); }
-function hqpQuiet_() { const h = +Utilities.formatDate(new Date(), HQP_TZ, 'H'); return h >= 22 || h < 7; }
 function hqpSheet_(n) {
   const H = { pushsubs: ['id', 'endpoint', 'keys', 'device', 'added', 'lastOk'], notifs: ['time', 'title', 'body', 'url', 'status', 'reason'] }[n];
   const s = sh_(n);

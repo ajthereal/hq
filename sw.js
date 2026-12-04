@@ -1,4 +1,4 @@
-const V='hq-v34';
+const V='hq-v35';
 const SHELL=['./','manifest.webmanifest','css/app.css','js/core.js','js/kit.js','js/sync.js','js/tasks.js','js/data-who.js','js/health.js','js/people.js','js/lists.js','js/sample.js','js/content.js','js/today.js','js/people-page.js','js/monitoring.js','js/content-page.js','js/library.js','js/recordings.js','js/genealogy.js','js/render.js','js/trips.js','js/ui.js','js/gen-import.js','js/journal.js','js/stock.js','js/handlers.js','js/notify.js','js/boot.js','assets/fonts/gabarito-500.woff2','assets/fonts/gabarito-600.woff2','assets/fonts/gabarito-700.woff2','assets/pdfjs/pdf.min.js','assets/pdfjs/pdf.worker.min.js','icons/icon-192.png','icons/apple-touch-icon.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(V).then(c=>Promise.all(SHELL.map(u=>c.add(u).catch(()=>{})))));self.skipWaiting()});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==V).map(x=>caches.delete(x)))));self.clients.claim()});

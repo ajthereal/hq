@@ -48,7 +48,7 @@ function tgBriefCheck() {
     if (!p.getProperty(key)) {
       try { tgSendMarkup_('brief', m.text, m.markup); p.setProperty(key, '1'); } catch (e) { tgLog_('brief', 'failed', String(e.message || e)); }
     }
-    // HQ push (notify.gs). Urgent, so it also comes in quiet hours. Opens the person in HQ when the brief found one.
+    // HQ push (notify.gs). Opens the person in HQ when the brief found one.
     if (!p.getProperty(pkey) && typeof hqNotify === 'function') {
       const r = hqNotify(m.push.title, m.push.body, m.push.url, 'brief-' + ev.getStartTime().getTime(), { urgent: true });
       if (!r.error) p.setProperty(pkey, '1');

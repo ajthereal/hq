@@ -58,7 +58,7 @@ function ntSheet(){
   ntGetSub().then(function(sub){
    var was=ntWas(),on=!!sub&&!!was&&sub.endpoint===was,lost=!!was&&!on;
    var h=segc([['on','On'],['off','Off']],on?'on':'off','data-ntset-v','Notifications on this device');
-   h+='<p class="meta" style="margin:0">'+(on?'On on this device. Meeting briefs, follow-ups due today and Monitoring nudges. Quiet 22:00 to 07:00, except meeting briefs.':'Off on this device. Turn on to get meeting briefs, follow-ups due today and Monitoring nudges here.')+'</p>';
+   h+='<p class="meta" style="margin:0">'+(on?'On on this device. Meeting briefs, follow-ups due today and Monitoring nudges.':'Off on this device. Turn on to get meeting briefs, follow-ups due today and Monitoring nudges here.')+'</p>';
    if(lost)h+='<p class="meta nt-warn" style="margin:0">This device had notifications on, but the subscription is gone (iOS drops it sometimes). Tap On to turn them back on.</p>';
    if(msg)h+='<p class="meta nt-warn" style="margin:0" role="alert">'+esc(msg)+'</p>';
    if(on)h+='<button class="btn" data-nttest="1" style="margin-top:0">Send test</button>';

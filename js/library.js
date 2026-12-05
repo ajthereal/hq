@@ -542,7 +542,7 @@ function lbReader(b,buf){
  return lbParse(buf).then(function(bk){
   bk.b=b;
   var n=document.createElement('div');n.className='lb-read hide';n.id='lbr';
-  n.innerHTML='<div class="lb-head"><span id="lbh"></span></div><iframe class="lb-frame" sandbox="allow-same-origin" title="Book"></iframe><div class="lb-spine"></div><div class="lb-foot"><span id="lbf"></span><span id="lboff"></span><span id="lbp"></span></div>'+
+  n.innerHTML='<div class="lb-head"><span id="lbh"></span></div><iframe class="lb-frame" sandbox="allow-same-origin allow-scripts" title="Book"></iframe><div class="lb-spine"></div><div class="lb-foot"><span id="lbf"></span><span id="lboff"></span><span id="lbp"></span></div>'+
   '<div class="lb-top"><button class="lb-ib" data-lb-close="1" aria-label="Back to library">'+ic('left',18)+'<span style="margin-left:2px">Library</span></button><span class="lb-grow"></span>'+
   '<button class="lb-ib" data-ls="listen" id="lbls-btn" aria-label="Listen" aria-pressed="false">'+ic('headphones',20)+'</button><button class="lb-ib" data-lb-search="1" aria-label="Search in book">'+ic('search',20)+'</button><button class="lb-ib" data-lb-aa="1" aria-label="Themes and settings"><b style="font-family:ui-serif,Georgia,serif">Aa</b></button><button class="lb-ib" data-lb-toc="1" aria-label="Contents">'+ic('list',20)+'</button><button class="lb-ib" data-lb-bm="1" id="lbbm" aria-label="Bookmark">'+lbIc('bm')+'</button></div>'+
   '<div class="lb-bot"><div class="lb-sl-l" id="lbsl"></div><input class="lb-sl" id="lbsr" type="range" min="0" max="1000" value="0" aria-label="Position in book"></div>'+
@@ -565,11 +565,13 @@ function lbShow(i,pend){
  R.i=i;R.pend=pend||{pos:0};R.ok=false;R.doc=null;R.tn=null;R.raw=null;R.full=null;R.shown=false;R.off=null;R.page=0;R.pages=1;R.tk++;
  R.drag=0;
  lbPage(true).catch(function(e){lbMsg(R.bk.b.title,'This page could not be shown: '+lbWhy(e))})}
+/* The frame needs allow-scripts only so Safari runs HQ's own tap and swipe handlers inside it (Safari skips them in a no-script frame).
+   Scripts in the book itself stay blocked: the CSP tag goes first in the head, before anything in the book can run. */
 function lbInject(html){
- var st='<meta http-equiv="Content-Security-Policy" content="default-src blob: data:; script-src \'none\'; object-src \'none\'; style-src blob: data: \'unsafe-inline\'"/><style id="lbdyn"></style>';
- if(/<\/head>/i.test(html))return html.replace(/<\/head>/i,function(){return st+'</head>'});
- if(/<html\b[^>]*>/i.test(html))return html.replace(/<html\b[^>]*>/i,function(m){return m+'<head><meta charset="utf-8"/>'+st+'</head>'});
- return '<html xmlns="http://www.w3.org/1999/xhtml"><head><meta charset="utf-8"/>'+st+'</head><body>'+html+'</body></html>'}
+ var csp='<meta http-equiv="Content-Security-Policy" content="default-src blob: data:; script-src \'none\'; object-src \'none\'; style-src blob: data: \'unsafe-inline\'"/>',dyn='<style id="lbdyn"></style>';
+ if(/<head(?:\s[^>]*)?>/i.test(html)&&/<\/head>/i.test(html))return html.replace(/<head(?:\s[^>]*)?>/i,function(m){return m+csp}).replace(/<\/head>/i,function(){return dyn+'</head>'});
+ if(/<html\b[^>]*>/i.test(html))return html.replace(/<html\b[^>]*>/i,function(m){return m+'<head><meta charset="utf-8"/>'+csp+dyn+'</head>'});
+ return '<html xmlns="http://www.w3.org/1999/xhtml"><head><meta charset="utf-8"/>'+csp+dyn+'</head><body>'+html+'</body></html>'}
 function lbPage(xml){
  var R=LBR,tk=R.tk;
  return lbPrep(R.bk,R.bk.spine[R.i],xml).then(function(html){

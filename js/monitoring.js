@@ -366,6 +366,8 @@ function monNudges(){
  var goal=(P.tree.orgGoal||0)*1000;
  if(M&&goal&&T.live&&dd>=5){var o=M.rows[0],pace=goal*T.frac;
   if(o.c<pace*.9)add({k:'org',pri:4,t:'Org TOV is behind pace',d:'Pace '+Math.round(o.c/Math.max(1,pace)*100)+'%, '+num(o.c)+' of '+num(goal)+'. Needs '+num((goal-o.c)/Math.max(1,T.dim-T.dd))+' a day.',c:'peach',i:'chart'})}
+ if(mo===isoOf(TD).slice(0,7)){var me0=LEAD.filter(function(m){return m.n==='AJ'})[0],my0=me0?me0.v:0,nx=myDl(mo).filter(function(x){return !x.def&&my0<x.g&&dn(x.d)>=TD})[0];
+  if(nx){var s0=myDlState(my0,nx);add({k:'mine',pri:0,t:'Personal '+num(nx.g)+' by '+myDlLab(nx.d),d:num(my0)+' now, short by '+num(nx.g-my0)+'. '+(s0.left===1?'Last day':s0.left+' days left')+', need '+num((nx.g-my0)/s0.left)+' a day.',c:'peach',i:'chart'})}}
  if(age>=2)add({k:'stale',pri:5,t:'Team data is '+age+' days old',d:'Upload the latest Genealogy PDF',c:'sand',i:'chart'});
  out.sort(function(a,b){return a.pri-b.pri});
  return out}
@@ -379,6 +381,19 @@ function monNeeds(){
  if(rows.length>8)h+='<p class="meta" style="margin-top:8px">and '+(rows.length-8)+' more</p>';
  return h+'</div>'}
 
+/* ---- Personal deadlines: teamdata rows type pdl, period yyyy-mm-dd (deadline), value = personal GSV target. Without rows: 3,000 by month end. ---- */
+function myDlDay(v){v=String(v||'');if(/^\d{4}-\d\d-\d\d/.test(v))return v.slice(0,10);var d=new Date(v);return isNaN(d)?'':d.toLocaleDateString('en-CA',{timeZone:'Asia/Jakarta'})}
+function myDl(mo){var a=TDATA.filter(function(r){return r.type==='pdl'}).map(function(r){return {d:myDlDay(r.period),g:nf(r.value)}}).filter(function(x){return x.d.slice(0,7)===mo}).filter(function(x){return x.g>0}).sort(function(a,b){return a.d<b.d?-1:1});
+ if(!a.length){var y=+mo.slice(0,4),m=+mo.slice(5,7);a=[{d:mo+'-'+String(new Date(y,m,0).getDate()).padStart(2,'0'),g:3000,def:1}]}return a}
+function myDlLab(d){var x=new Date(d+'T00:00:00Z');return ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][x.getUTCDay()]+' '+x.getUTCDate()+' '+['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][x.getUTCMonth()]}
+function myDlState(mine,x){var left=dn(x.d)-TD+1;
+ if(mine>=x.g)return {k:'done',left:left,t:'reached'};
+ if(left<1)return {k:'miss',left:0,t:'missed by '+num(x.g-mine)};
+ return {k:'open',left:left,t:(left===1?'last day':left+' days left')+' · need '+num((x.g-mine)/left)+' a day'}}
+function myDlHtml(mine){var mo=monMonth(),L=myDl(mo),h='<div class="lt" style="margin-top:14px"><b>Personal</b><span class="meta">'+num(mine)+' now</span></div>';
+ L.forEach(function(x){var s=myDlState(mine,x);
+  h+='<div class="lt" style="margin-top:8px"><span>'+num(x.g)+' by '+myDlLab(x.d)+'</span><span class="meta">'+esc(s.t)+'</span></div><div class="trk'+(s.k==='done'?' reached':'')+'"><b style="width:'+Math.min(100,mine/x.g*100)+'%"></b></div>'});
+ return h}
 /* ---- Focus ---- */
 function monOrg(P,T){
  var M=teamModel(),goal=(P.tree.orgGoal||0)*1000,bn=badNums();
@@ -390,7 +405,7 @@ function monOrg(P,T){
    h+='<div class="meta" style="margin-top:6px">'+(T.live?(o.c>=goal?'Goal reached.':(T.dd>=4?'Pace '+pcnt+'%. ':'')+'Need '+num((goal-o.c)/left)+' per day for '+left+' days. '+(T.dd>=4?'Projected '+num(o.c/T.frac)+'.':'')):'Month is over.')+'</div>'}
   else h+='<div class="meta" style="margin-top:6px">No org goal in the Sheet yet.</div>'}
  var me=LEAD.filter(function(m){return m.n==='AJ'})[0],mine=me?me.v:0;
- h+='<div class="lt" style="margin-top:14px"><b>Personal</b><span class="meta">'+num(mine)+' / 3,000'+(mine<3000?' · short by '+num(3000-mine):' · reached')+'</span></div><div class="trk'+(mine>=3000?' reached':'')+'"><b style="width:'+Math.min(100,mine/3000*100)+'%"></b>'+(T.live?'<i style="left:calc('+(T.frac*100)+'% - 1px)"></i>':'')+'</div></div>';
+ h+=myDlHtml(mine)+'</div>';
  return h}
 function monFocus(P){
  if(!P)return [emptyCard('No team numbers yet',CFG.url?'Upload the Genealogy PDF and this page fills in.':'Connect the Sheet in Sync, then upload the Genealogy PDF.',CFG.url?genUpBtn(1):syncBtn())];

@@ -239,7 +239,7 @@ function stkSheet(o){
   (o.ref?'<div class="lbl">'+esc(o.ref)+'</div><input id="sr" type="text" autocomplete="off" placeholder="Invoice number">':'')+
   (o.extra||'')+
   (o.note?'<div class="lbl">'+(o.note==='req'?'Why':'Notes')+'</div><input id="sn" type="text" autocomplete="off" placeholder="'+esc(o.notePh||'Optional')+'">':'')+
-  (o.photo?'<div class="lbl">Photo (optional)</div><input id="sph" type="file" accept="image/*" capture="environment"><p class="meta" id="spm" style="margin:0"></p>':'')+
+  (o.photo?'<div class="lbl">Photo (optional)</div><input id="sph" type="file" accept="image/*"><p class="meta" id="spm" style="margin:0"></p>':'')+
   '<div class="flag stkerr" style="margin:0" hidden></div><button class="btn" id="ss" style="margin-top:0">Save</button><button class="btn alt" data-close="1" style="margin-top:0">Cancel</button>');
  var $s=function(q){return s.querySelector(q)},err=function(m){var e=$s('.stkerr');e.textContent=m;e.hidden=!m};
  var ed=stkEd($s('#sed'),{lines:o.lines,expiry:function(){return typeof o.expiry==='function'?o.expiry(st):o.expiry},sets:o.sets,picker:o.picker,flavour:o.flavour,hint:o.hint2,onChange:function(e){var f=$s('#sft');if(f)f.textContent=o.foot?o.foot(e,st):''}},err);

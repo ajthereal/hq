@@ -4,8 +4,8 @@ function gseg(){return segc([['work','Focus'],['people','My group'],['lists','Li
 function renderNav(){
  var late=lateTasks().length,n=$('#nav');
  if(wide()){
-  n.innerHTML='<div class="side"><div class="brand">HQ</div>'+SIDE.map(function(g){return '<div class="grp">'+g[0]+'</div>'+g[1].map(function(x){return '<button class="it" data-tab="'+x[0]+'"'+(navOn(x[0])?' aria-current="page"':'')+'>'+ic(x[1],20)+x[2]+(x[0]==='today'&&late?'<span class="bd">'+late+'</span>':'')+'</button>'}).join('')}).join('')+'<div class="foot" style="padding:12px 0 0"><button class="it" data-tab="more"'+(tab==='more'?' aria-current="page"':'')+'>'+ic('gear',20)+'Settings &amp; sync</button></div></div>';return}
- n.innerHTML='<div class="in"><div class="pillnav">'+NAV.map(function(x){return '<button data-tab="'+x[0]+'"'+(navOn(x[0])?' aria-current="page"':'')+'>'+ic(x[1],22)+x[2]+(x[0]==='today'&&late?'<span class="bd" aria-label="'+late+' overdue">'+late+'</span>':'')+'</button>'}).join('')+'</div></div>'}
+  n.innerHTML='<div class="side"><div class="brand">HQ</div>'+SIDE.map(function(g){return '<div class="grp">'+g[0]+'</div>'+g[1].map(function(x){return '<button class="it" data-tab="'+x[0]+'"'+(navOn(x[0])?' aria-current="page"':'')+'>'+ic(x[1],20)+x[2]+(x[0]==='today'&&late?'<span class="bd">'+late+'</span>':'')+(x[0]==='chat'&&chUnreadAll()?'<span class="bd">'+chUnreadAll()+'</span>':'')+'</button>'}).join('')}).join('')+'<div class="foot" style="padding:12px 0 0"><button class="it" data-tab="more"'+(tab==='more'?' aria-current="page"':'')+'>'+ic('gear',20)+'Settings &amp; sync</button></div></div>';return}
+ n.innerHTML='<div class="in"><div class="pillnav">'+NAV.map(function(x){return '<button data-tab="'+x[0]+'"'+(navOn(x[0])?' aria-current="page"':'')+'>'+ic(x[1],22)+x[2]+(x[0]==='today'&&late?'<span class="bd" aria-label="'+late+' overdue">'+late+'</span>':'')+(x[0]==='chat'&&chUnreadAll()?'<span class="bd" aria-label="'+chUnreadAll()+' unread">'+chUnreadAll()+'</span>':'')+'</button>'}).join('')+'</div></div>'}
 function render(keep){
  if(tab!=='team')MONPICK='';
  try{renderInner(keep)}catch(e){
@@ -22,7 +22,7 @@ function renderInner(keep){
  FR.classList.toggle('wide',wide());
  renderNav();
  var y=SC.scrollTop;
- $('#app').innerHTML={today:today,work:work_,people:people_,team:team,trips:tripsPage,health:healthPage,stock:stockPage,lists:listsPage,content:content,library:libraryPage,recordings:recordingsPage,more:more}[tab]();
+ $('#app').innerHTML={today:today,work:work_,people:people_,team:team,trips:tripsPage,health:healthPage,stock:stockPage,chat:chatPage,lists:listsPage,content:content,library:libraryPage,recordings:recordingsPage,more:more}[tab]();
  $('#rail').hidden=true;
  if(PGRP.indexOf(tab)>-1){var hr=document.querySelector('#app .hrow');if(hr){var h1=hr.querySelector('h1');if(h1)h1.textContent='People';var col=wide()&&document.querySelector('#app .pwide>div');if(col)col.insertAdjacentHTML('afterbegin',gseg());else hr.insertAdjacentHTML('afterend',gseg())}}
  if(tab==='people')renderPeopleBody();

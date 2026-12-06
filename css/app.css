@@ -631,3 +631,21 @@ button.nt-row{cursor:pointer}.nt-row b{font-weight:600;font-size:14px}.nt-row sp
 .sheet .stk-mo{width:150px;flex:none}
 .stk-pk{display:grid;gap:8px}
 .stk-tile .stk-sub{color:var(--mute);font-size:12px;font-weight:500;margin-top:-2px}
+/* Chat */
+.ch-list{padding:4px 14px}
+.ch-t{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:none;border-left:0;border-right:0;border-bottom:0;color:var(--ink);font:inherit;cursor:pointer;min-height:56px}
+.ch-ic{width:38px;height:38px;border-radius:50%;background:var(--card2);display:grid;place-items:center;flex:none;color:var(--ink)}
+.ch-m{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}.ch-m b{font-weight:600;font-size:15px}
+.ch-m span{font-size:13px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ch-r{display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex:none}
+.ch-bd{position:static}
+.ch-note{margin:10px 4px 0}
+.ch-th{display:flex;flex-direction:column;gap:8px;margin-top:12px;padding-bottom:16px}
+.ch-day{text-align:center;margin:10px 0 2px}.ch-day span{font-size:12px;font-weight:600;color:var(--mute);background:var(--card);border:1px solid var(--line);border-radius:99px;padding:3px 10px}
+.ch-b{align-self:flex-start;max-width:min(88%,520px);background:var(--card);border:1px solid var(--line);border-radius:18px 18px 18px 6px;padding:10px 13px;display:flex;flex-direction:column;gap:3px;min-width:0}
+.ch-b b{font-weight:600;font-size:14px}.ch-b span{font-size:13.5px;line-height:1.45;overflow-wrap:anywhere}
+.ch-b.bad{border-color:var(--late-bg)}
+.ch-why{color:var(--late-ink);background:var(--late-bg);border-radius:10px;padding:5px 9px;font-size:12.5px;line-height:1.4;margin-top:2px}
+.ch-act{margin-top:6px}
+.ch-time{align-self:flex-end;display:flex;align-items:center;gap:4px;font-size:11.5px}
+.ch-bell{display:inline-flex;font-style:normal}

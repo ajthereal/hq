@@ -47,7 +47,7 @@ function chkCard(){if(!CFG.url)return '';var L=chkList();if(!L.length)return '';
 function funnel(){var c=function(f){return people.filter(f).length},st=function(){var a=arguments;return c(function(p){return Array.prototype.indexOf.call(a,p.st)>-1})};
  var steps=[['Prospects',st('Namelist','Relationship','Prospect','Warming Partner','Closing','Customer','TRME Active','Partner')],['Closing',st('Closing','Customer','TRME Active','Partner')],['Customer',st('Customer','TRME Active','Partner')],['Results (TRME)',st('TRME Active','Partner')],['Builder',st('Partner')]];
  return steps.map(function(x,i){var pc=i&&steps[i-1][1]?Math.round(x[1]/steps[i-1][1]*100)+'% of '+steps[i-1][0]:'';return '<div class="lt" style="margin-top:8px"><b>'+x[0]+'</b><span class="meta">'+x[1]+(pc?' · '+pc:'')+'</span></div>'}).join('')}
-function isWaiting(p){return !!(p&&p.raw&&/^\s*waiting/i.test(String(p.raw.nextAction||'')))}
+function isWaiting(p){return !!(p&&p.raw&&/^\s*(waiting|on hold)/i.test(String(p.raw.nextAction||'')))}
 function scoreP(p){if(p.st==='Not Now'||p.last===0||isWaiting(p))return null;var W={'Closing':50,'Prospect':35,'Warming Partner':30,'TRME Active':28,'Partner':20,'Customer':15,'Namelist':10,'Relationship':5},sc=W[p.st]||0,why=[],kind='',ft='Follow-up';
  if(p.next!==null&&p.next<=0){sc+=20+Math.min(-p.next,14)*2;why.push(p.next<0?'overdue '+(-p.next)+(p.next===-1?' day':' days'):'follow-up today')}
  var ck=chkDue(p);if(ck){sc+=35;why.push('check-in day '+ck.day);kind='chk'+ck.day;ft='Check-in day '+ck.day}
@@ -166,16 +166,6 @@ function schedule(D){
  var oh=due.filter(function(x){return !hp.morning||['morning','noon','evening'].indexOf(habPart(x))<0});
  if(oh.length)h+=gp('habother','nod','flame','Other habits',oh.length)+(collapsed.habother?'':'<div class="list">'+oh.map(function(x){return habRow(x,D)}).join('')+'</div>');
  return h}
-/* Needs you: at most 3 things, picks first, then team and system items, then the quietest people */
-function needsCard(){if(!CFG.url)return '';
- var rows=[],t=top3Today(),seen={};
- t.forEach(function(x){seen[pid(x.p)]=1;if(!x.done&&rows.length<3)rows.push(t3Row(x))});
- needToKnow().forEach(function(b){if(rows.length<3)rows.push(bsRow(b))});
- var rc=reconnectList().filter(function(p){return !seen[pid(p)]});
- rc.forEach(function(p){if(rows.length<3)rows.push(reconRow(p))});
- if(!rows.length)return '';
- var all=reconnectList().length;
- return gp('needs','late','spark','Needs you',rows.length)+(collapsed.needs?'':'<div class="list">'+rows.join('')+'</div>'+(all?'<div class="chips" style="margin-top:8px"><button class="chip" data-act="rcn">All '+all+' in Relationship Reconnect</button></div>':''))}
 /* Quick capture: one line, parsed into a task */
 var QMON={jan:1,feb:2,mar:3,apr:4,may:5,mei:5,jun:6,jul:7,aug:8,agu:8,agt:8,sep:9,oct:10,okt:10,nov:11,dec:12,des:12};
 var QWD={sun:0,sunday:0,minggu:0,mon:1,monday:1,senin:1,tue:2,tues:2,tuesday:2,selasa:2,wed:3,wednesday:3,rabu:3,thu:4,thur:4,thurs:4,thursday:4,kamis:4,fri:5,friday:5,jumat:5,sat:6,saturday:6,sabtu:6};
@@ -217,7 +207,7 @@ function dayBody(D){
  if(D===TD){
   h+=quickBox();
   if(late.length)h+=gp('late','late','alert','Overdue',late.length)+(collapsed.late?'':'<div class="list">'+late.map(taskRow).join('')+'</div>');
-  h+=needsCard()+schedule(D)+chkCard()+jrCard();
+  h+=schedule(D)+chkCard()+jrCard();
   h+=bdCard();
   var tp=[];upTrips().forEach(function(t){(t.prep||[]).forEach(function(p){if(TK.indexOf(t.id+':'+p.id)>-1)return;var du=pDue(p);if(du.n<=3&&du.n>=-30&&!(p.opens&&dUntil(p.opens.slice(0,10))>0))tp.push({id:t.id+':'+p.id,t:p.label,w:t.name+' · '+du.t})})});
   if(tp.length)h+=gp('trp','nod','clock','Trip',tp.length)+(collapsed.trp?'':'<div class="list">'+tp.map(function(x){return '<div class="task"><div class="ic sky">'+ic('clock',17)+'</div><div class="tb"><b>'+esc(x.t)+'</b><small>'+esc(x.w)+'</small></div><button class="ck" data-ttick="'+esc(x.id)+'" aria-label="Done"><i>'+ic('check',14)+'</i></button></div>'}).join('')+'</div>');

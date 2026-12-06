@@ -49,7 +49,7 @@ function automationsSetup() {
   daily('devotion', 6, 14);
   daily('instagramNudge', 11, 45);
   daily('teamNudge', 9, 30);
-  tgSend_('auto', 'Automations are on: ' + AU_JOBS.length + ' jobs scheduled. Quiz leads sync every 30 minutes.');
+  au_chat_('auto', 'system', 'Automations are on', 'Automations are on: ' + AU_JOBS.length + ' jobs scheduled. Quiz leads sync every 30 minutes.', false);
 }
 
 // ---------- shared helpers ----------
@@ -57,8 +57,14 @@ function au_run_(name, fn) {
   try { fn(); }
   catch (e) {
     const why = String((e && e.message) || e).slice(0, 300);
-    try { tgSend_('auto', tgEsc_(name + ' failed: ' + why)); } catch (e2) { Logger.log(name + ' failed: ' + why + ' (and Telegram failed: ' + e2 + ')'); }
+    try { au_chat_('auto', 'system', name + ' failed', tgEsc_(name + ' failed: ' + why), true, '?go=chat'); } catch (e2) { Logger.log(name + ' failed: ' + why + ' (and the message failed: ' + e2 + ')'); }
   }
+}
+// One door for outbound messages. HQ Chat (chat.gs) when it is pasted in, the old Telegram message until then.
+// text is Telegram HTML (hqChat strips the tags). push true buzzes the phone.
+function au_chat_(tgKind, kind, title, text, push, url) {
+  if (typeof hqChat === 'function') { hqChat(kind, title, text, url || '?go=chat:' + kind, !!push); return; }
+  tgSend_(tgKind, text);
 }
 function au_fmt_(d, p) { return Utilities.formatDate(d, AU_TZ, p); }
 function au_today_() { return au_fmt_(new Date(), 'yyyy-MM-dd'); }
@@ -105,7 +111,7 @@ function au_quizLeadsSync_() {
     const r = data[i];
     if (String(r[2]).trim().toLowerCase() !== 'lead masuk' || String(r[24]).trim() !== '') continue;
     const coach = String(r[3]).trim(), c = coach.toLowerCase();
-    const lead = { row: i + 1, r: r, coach: coach };
+    const lead = { row: i + 1, r: r, coach: coach, id: '' };
     (c === 'aj' || c.indexOf('jonathan') > -1 ? own : team).push(lead);
   }
   if (!own.length && !team.length) return;
@@ -135,7 +141,7 @@ function au_quizLeadsSync_() {
             if (email && col('email') > -1 && !String(dup.v[col('email')]).trim()) set('email', au_one_(r[7]));
             if (wa && !String(dup.v[col('phone')]).trim()) set('phone', '+' + wa);
             if (['not now', 'namelist', 'relationship'].indexOf(String(dup.v[col('stage')]).trim().toLowerCase()) > -1) set('stage', 'Prospect');
-            L.state = 'sudah ada, diupdate';
+            L.state = 'sudah ada, diupdate'; L.id = String(dup.v[col('id')] || '');
           } else {
             let id = au_one_(nama).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'lead';
             if (ids[id]) { const ch = 'abcdefghijklmnopqrstuvwxyz0123456789'; let x = ''; for (let k = 0; k < 4; k++) x += ch.charAt(Math.floor(Math.random() * ch.length)); id = id + '-' + x; }
@@ -148,10 +154,11 @@ function au_quizLeadsSync_() {
             const nr = ps.getLastRow() + 1;
             ps.getRange(nr, 1, 1, out.length).setNumberFormat('@').setValues([out]);
             ppl.push({ row: nr, v: out });
-            L.state = 'baru';
+            L.state = 'baru'; L.id = id;
           }
           au_setCell_(qs, L.row, 25, 'Ya ' + today); // only after the HQ write worked
           ownLines.push('• ' + tgEsc_(nama) + ' (coach ' + tgEsc_(L.coach) + ') — skor ' + tgEsc_(total) + '/100, mau ' + tgEsc_(mau) + ' — ' + L.state);
+          L.nama = nama; L.total = total; L.mau = mau; L.saved = true;
         } catch (e) { errs.push(nama + ': ' + ((e && e.message) || e)); }
       });
     } finally { lock.releaseLock(); }
@@ -160,10 +167,21 @@ function au_quizLeadsSync_() {
     const r = L.r;
     teamLines.push('• ' + tgEsc_(au_one_(r[5]) || 'Tanpa nama') + ' — coach ' + tgEsc_(L.coach || 'belum ditentukan') + ', skor ' + tgEsc_(au_one_(r[10])) + '/100, mau ' + tgEsc_(au_one_(r[9])));
   });
-  const parts = [];
-  if (ownLines.length) parts.push('<b>Leads kamu (masuk CRM)</b>\n' + ownLines.join('\n'));
-  if (teamLines.length) parts.push('<b>Leads tim (info saja)</b>\n' + teamLines.join('\n'));
-  if (parts.length) tgSend_('leads', parts.join('\n\n'));
+  if (typeof hqChat === 'function') {
+    // one live push per new lead of mine, the coach is always in the text
+    own.filter(L => L.saved).forEach(L => {
+      const coach = L.coach || 'not set';
+      hqChat('leads', 'New lead: ' + L.nama, 'Coach ' + coach + ' · score ' + L.total + '/100 · wants ' + L.mau + (L.state ? ' · ' + L.state : ''),
+        L.id ? '?go=person:' + encodeURIComponent(L.id) : '?go=people', true);
+    });
+    // other coaches' leads: one quiet message, coach named on every line
+    if (teamLines.length) hqChat('leads', 'Team leads', teamLines.length + (teamLines.length === 1 ? ' lead' : ' leads') + ' for other coaches (info only)\n' + teamLines.join('\n'), '?go=chat:leads', false);
+  } else {
+    const parts = [];
+    if (ownLines.length) parts.push('<b>Leads kamu (masuk CRM)</b>\n' + ownLines.join('\n'));
+    if (teamLines.length) parts.push('<b>Leads tim (info saja)</b>\n' + teamLines.join('\n'));
+    if (parts.length) tgSend_('leads', parts.join('\n\n'));
+  }
   team.forEach(L => { au_setCell_(qs, L.row, 25, 'Lewati (coach lain)'); }); // after the message went out
   if (errs.length) throw new Error(errs.length + ' lead(s) not saved: ' + errs.join('; '));
 }
@@ -194,7 +212,7 @@ function au_quizLeadsDigest_() {
     ls.forEach(l => lines.push('• ' + tgEsc_(l.name) + ', score ' + tgEsc_(l.score) + ', ' + l.dow));
   });
   if (!coaches.length) lines.push('No quiz activity last week.');
-  tgSend_('digest', lines.join('\n'));
+  au_chat_('digest', 'leads', 'Quiz leads last week', lines.join('\n'), false, '?go=chat:leads');
 }
 
 // ---------- 3. card statements ----------
@@ -212,7 +230,7 @@ function au_statementWatch_() {
     found.push({ id: id, bank: b ? b[1] : (String(m.getFrom()).replace(/<.*>/, '').replace(/"/g, '').trim() || 'Unknown sender'), subj: subj, date: au_fmt_(m.getDate(), 'd MMM') });
   }));
   if (!found.length) return;
-  tgSend_('statement', found.map(f => 'Card statements: ' + tgEsc_(f.bank) + ' — ' + tgEsc_(f.subj) + ' (' + f.date + ')').join('\n') + '\nScreenshot the summary page and send it to Claude. The PDF is password locked, so it was not opened.');
+  au_chat_('statement', 'daily', 'Card statements', found.map(f => 'Card statements: ' + tgEsc_(f.bank) + ' — ' + tgEsc_(f.subj) + ' (' + f.date + ')').join('\n') + '\nScreenshot the summary page and send it to Claude. The PDF is password locked, so it was not opened.', false, '?go=chat:daily');
   found.forEach(f => seen.push(f.id));
   p.setProperty('AU_STMT_SEEN', JSON.stringify(seen.slice(-300)));
 }
@@ -281,7 +299,7 @@ function au_pscCoach_() {
     lines.push((i + 1) + '. ' + tgEsc_(String(p.name || '').trim()) + ' (' + bits.join(', ') + ')' + (p.nextAction ? ' - ' + tgEsc_(p.nextAction) : ''));
   });
   if (age >= 2) lines.push('Team data is ' + age + ' days old — upload today\'s Genealogy PDF in HQ');
-  tgSend_('psv', lines.join('\n'));
+  au_chat_('psv', 'daily', 'PSV coach', lines.join('\n'), false, '?go=chat:daily');
 }
 
 // ---------- 5. journal draft ----------
@@ -318,7 +336,7 @@ function au_journalDraft_() {
     const row = hd.map(k => k === 'date' ? today : k === 'status' ? 'draft' : k === 'draft' ? draft : k === 'updated' ? stamp : '');
     js.getRange(js.getLastRow() + 1, 1, 1, row.length).setNumberFormat('@').setValues([row]);
   } finally { lock.releaseLock(); }
-  tgSend_('journal', 'Your journal draft is ready in HQ\n' + AU_URL);
+  au_chat_('journal', 'daily', 'Journal ready', 'Your journal draft is ready in HQ\n' + AU_URL, false, '?go=chat:daily');
 }
 
 // ---------- 6. inbox to Brain ----------
@@ -330,7 +348,7 @@ function au_inboxToBrain_() {
   if (cs < 0 || ct == null) throw new Error('inbox tab needs a status column and a text (or note) column');
   const todo = []; for (let i = 1; i < v.length; i++) if (String(v[i][cs]).trim().toLowerCase() === 'new' && String(v[i][ct]).trim()) todo.push(i);
   if (!todo.length) return;
-  if (!au_token_()) { tgSend_('inbox', 'Inbox sync is waiting for a GitHub token. Open script.google.com, your HQ project, Project Settings, Script Properties, and add GITHUB_TOKEN.'); return; }
+  if (!au_token_()) { au_chat_('inbox', 'system', 'Inbox sync is stuck', 'Inbox sync is waiting for a GitHub token. Open script.google.com, your HQ project, Project Settings, Script Properties, and add GITHUB_TOKEN.', true, '?go=chat:system'); return; }
   const now = au_fmt_(new Date(), 'yyyy-MM-dd HH:mm');
   const add = todo.map(i => { const raw = cd != null ? v[i][cd] : ''; const stamp = raw instanceof Date ? au_fmt_(raw, 'yyyy-MM-dd HH:mm') : (String(raw).trim() || now); return '- ' + stamp.slice(0, 16) + ' ' + au_one_(v[i][ct]); }).join('\n');
   const url = 'https://api.github.com/repos/ajthereal/Brain/contents/inbox/inbox.md';
@@ -343,13 +361,13 @@ function au_inboxToBrain_() {
   const put = au_gh_(url, { method: 'put', contentType: 'application/json', payload: JSON.stringify(payload) });
   if (put.getResponseCode() !== 200 && put.getResponseCode() !== 201) throw new Error('GitHub write failed (HTTP ' + put.getResponseCode() + '). Notes stay "new" and will be retried.');
   todo.forEach(i => au_setCell_(is, i + 1, cs + 1, 'done'));
-  tgSend_('inbox', todo.length + (todo.length === 1 ? ' inbox note' : ' inbox notes') + ' saved to your Brain.');
+  au_chat_('inbox', 'daily', 'Inbox', todo.length + (todo.length === 1 ? ' inbox note' : ' inbox notes') + ' saved to your Brain.', false, '?go=chat:daily');
 }
 
 // ---------- 7. Brain backup ----------
 function brainBackup() { au_run_('brainBackup', au_brainBackup_); }
 function au_brainBackup_() {
-  if (!au_token_()) { tgSend_('backup', 'Brain backup is waiting for a GitHub token. Open script.google.com, your HQ project, Project Settings, Script Properties, and add GITHUB_TOKEN.'); return; }
+  if (!au_token_()) { au_chat_('backup', 'system', 'Brain backup is stuck', 'Brain backup is waiting for a GitHub token. Open script.google.com, your HQ project, Project Settings, Script Properties, and add GITHUB_TOKEN.', true, '?go=chat:system'); return; }
   const it = DriveApp.getFoldersByName('Brain backups'), folder = it.hasNext() ? it.next() : DriveApp.createFolder('Brain backups');
   const today = au_today_(), ok = [], bad = [];
   ['Brain', 'brain-private', 'ST-Kit'].forEach(repo => {
@@ -363,7 +381,7 @@ function au_brainBackup_() {
       ok.push(repo);
     } catch (e) { bad.push(repo + ' (' + ((e && e.message) || e) + ')'); }
   });
-  tgSend_('backup', 'Brain backup ' + today + ': ' + (ok.length ? 'saved ' + ok.join(', ') : 'nothing saved') + (bad.length ? '. Failed: ' + tgEsc_(bad.join('; ')) : '.'));
+  au_chat_('backup', 'system', bad.length ? 'Brain backup failed' : 'Brain backup', 'Brain backup ' + today + ': ' + (ok.length ? 'saved ' + ok.join(', ') : 'nothing saved') + (bad.length ? '. Failed: ' + tgEsc_(bad.join('; ')) : '.'), bad.length > 0, '?go=chat:system');
 }
 
 // ---------- 8. devotion ----------
@@ -408,7 +426,7 @@ function devotion() { au_run_('devotion', au_devotion_); }
 function au_devotion_() {
   const d = au_devotionFor_(au_today_());
   const url = 'https://www.biblegateway.com/passage/?search=' + d.entry.q + '&version=WEB';
-  tgSend_('devotion', '<b>Day ' + d.day + ', ' + d.entry.label + '</b>\n<a href="' + url + '">Read it in the World English Bible</a>\n\nReflect: ' + tgEsc_(d.reflect) + '\nPray: ' + tgEsc_(d.prayer));
+  au_chat_('devotion', 'daily', 'Devotion', '<b>Day ' + d.day + ', ' + d.entry.label + '</b>\n<a href="' + url + '">Read it in the World English Bible</a>\n\nReflect: ' + tgEsc_(d.reflect) + '\nPray: ' + tgEsc_(d.prayer), false, '?go=chat:daily');
 }
 
 // ---------- 9. Instagram nudge ----------
@@ -438,7 +456,7 @@ function au_instagram_send_() {
   const lines = ['<b>Your Instagram nudge: Story' + (n.reel ? ' and Reel' : '') + '</b>', 'Story: ' + tgEsc_(n.story[0]), tgEsc_(n.story[1])];
   if (n.reel) lines.push('\nReel: ' + n.reel.structure + ' structure, topic "' + tgEsc_(n.reel.topic) + '"');
   lines.push('\nBranding: #transformwithST first, the product only as secondary text.');
-  tgSend_('instagram', lines.join('\n'));
+  au_chat_('instagram', 'daily', 'Instagram', lines.join('\n'), false, '?go=chat:daily');
 }
 
 // ---------- 10. morning extra ----------
@@ -516,10 +534,13 @@ function au_teamNudge_() {
   if (age >= 2) lines.push('Team data is ' + age + ' days old. Upload the Genealogy PDF in HQ.');
   if (!lines.length) return;
   const cap = lines.slice(0, 8);
-  // HQ push (notify.gs): one notification per item, at most 5, each opens Monitoring. Sent before Telegram so a Telegram failure does not stop it.
-  if (typeof hqNotify === 'function') lines.slice(0, 5).forEach((l, i) => {
-    const t = String(l).replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
-    hqNotify('Monitoring', t, '?go=monitoring', 'mon-' + today + '-' + i);
-  });
-  tgSend_('teamnudge', '<b>Monitoring: ' + lines.length + (lines.length === 1 ? ' thing needs' : ' things need') + ' you</b>\n' + cap.join('\n') + (lines.length > cap.length ? '\nand ' + (lines.length - cap.length) + ' more in HQ, Monitoring, Focus' : ''));
+  if (typeof hqChat === 'function') {
+    // live push only for stale team data, everything else lands quietly in HQ Chat as one message
+    const plain = x => String(x).replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+    const stale = lines.filter(l => /^Team data is \d+ days old/.test(plain(l))), rest = lines.filter(l => stale.indexOf(l) < 0);
+    if (rest.length) hqChat('monitoring', 'Monitoring', rest.join('\n'), '?go=monitoring', false);
+    stale.forEach(l => hqChat('monitoring', 'Monitoring', plain(l), '?go=monitoring', true));
+  } else {
+    tgSend_('teamnudge', '<b>Monitoring: ' + lines.length + (lines.length === 1 ? ' thing needs' : ' things need') + ' you</b>\n' + cap.join('\n') + (lines.length > cap.length ? '\nand ' + (lines.length - cap.length) + ' more in HQ, Monitoring, Focus' : ''));
+  }
 }

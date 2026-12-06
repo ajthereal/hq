@@ -31,7 +31,8 @@ function undoContact(u){u.r.lastContact=u.prev.lc;u.r.nextDate=u.prev.nd;TLOG=TL
 /* ---------- Waiting + log step ----------
    Tap Message = person is marked Sent and goes to Waiting (follow-up date in WAIT_DAYS). When they reply, Log asks what happened. */
 var WAIT_DAYS=2,OUTC=['Replied','Ordered','No reply','Meeting set','Said yes','Not now'],METH=['Message','Call','Met in person'];
-function isWait(p){return !!(p.raw&&String(p.raw.waiting)==='1')}
+function isOnHold(p){return !!(p.raw&&/^\s*on hold/i.test(String(p.raw.nextAction||'')))}
+function isWait(p){return !!(p.raw&&(String(p.raw.waiting)==='1'||isOnHold(p)))}
 function sentAgo(p){var d=dn(p.raw&&p.raw.sentDate);if(d==null)return '';var n=TD-d;return n<=0?'today':n===1?'yesterday':n+' days ago'}
 function grpOK(p){return p.st!=='Partner'}
 function grpP(){return people.filter(grpOK)}
@@ -60,7 +61,7 @@ function pcounts(){var q=computeQueue();return {Queue:q.chk.length+q.fu.length,W
 function qrow(p,m){var r=p.raw||{},ex=Number(r.exposures)||0,d=dueTxt(p.next),late=p.next!==null&&p.next<0,sub=esc(p.st||'');
  if(m==='chk'){var cd=chkDue(p);sub+=' · Day '+(cd?cd.day:'')+' check-in due'}
  else if(m==='reo'){sub+=' · reorder '+dueTxt(reoRel(p)).toLowerCase()}
- else if(isWait(p))sub+=' · sent '+sentAgo(p);
+ else if(isWait(p))sub+=sentAgo(p)&&!isOnHold(p)?' · sent '+sentAgo(p):(r.nextAction?' · '+esc(r.nextAction):'');
  else if(r.nextAction)sub+=' · '+esc(r.nextAction);
  var act='';
  if(m==='chk'){var cdd=chkDue(p);act=cdd?'<button class="qb" data-chkin="'+p.id+'|'+cdd.day+'">Log results</button>':''}
@@ -97,7 +98,7 @@ function qlSave(p){var r=p.raw,q=qlSt(p);if(!r)return;
  toastU(msg,function(){r.lastContact=prev.lc;r.nextDate=prev.nd;r.waiting=prev.w;r.sentDate=prev.sa;r.stage=prev.st;r.exposures=prev.ex;r.interest=prev.it;r.trmeStart=prev.ts;TLOG=TLOG.filter(function(x){return x.id!==e.id});savePeople();saveX('touchlog');render(true)})}
 function openLog(p,out){if(!p||!p.raw){toast('Connect the Sheet first so the log is saved');return}
  var q=qlSt(p);if(out&&!q.out){q.out=out;q.nd=isoOf(TD+(PRE[out]||3))}
- sheet('<h3>'+esc(p.n)+'</h3>'+(isWait(p)?'<p class="meta" style="margin:0">Sent '+esc(sentAgo(p))+', waiting for a reply</p>':'')+qlogHtml(p)+'<button class="btn alt" data-close="1" style="margin-top:0">Close</button>')}
+ sheet('<h3>'+esc(p.n)+'</h3>'+(isOnHold(p)?'<p class="meta" style="margin:0">On hold</p>':isWait(p)?'<p class="meta" style="margin:0">Sent '+esc(sentAgo(p))+', waiting for a reply</p>':'')+qlogHtml(p)+'<button class="btn alt" data-close="1" style="margin-top:0">Close</button>')}
 function openFix(){var L=grpP().filter(noNext).map(pid);if(!L.length){toast('Everyone has a next step');return}FIX={ids:L,i:0};sheet('<div id="fxb"></div>');fixDraw()}
 function fixDraw(){var b=document.querySelector('#fxb');if(!b)return;
  if(FIX.i>=FIX.ids.length){document.querySelectorAll('.sheet-bg').forEach(function(x){x.remove()});render(true);toast('All set. Everyone has a next step');haptic(true);return}

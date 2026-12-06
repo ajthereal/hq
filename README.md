@@ -35,6 +35,7 @@ Until then the app uses sample data and keeps tasks on the device.
 | `js/journal.js` | journal card |
 | `js/stock.js` | Stock tab: balances, rack, forms (pure logic sits between `STK-LOGIC-START` and `STK-LOGIC-END` so node can test it) |
 | `js/handlers.js` | main click and key handlers |
+| `js/chat.js` | Chat tab: threads (Leads, Meetings, Monitoring, System, Daily) read from the `notifs` tab, unread badge on the nav, Open and WhatsApp buttons |
 | `js/notify.js` | Notifications sheet (More > Settings), push sign-up on this device, deep links `?go=today`, `?go=monitoring`, `?go=person:<id>` |
 | `js/boot.js` | start-up, new day reload, new version notice |
 
@@ -52,4 +53,8 @@ Every Nu Skin item is in one place: rack (mine), owed (a customer paid), lent (a
 
 ## Notifications
 
-`notify.gs` (Apps Script) keeps the devices in the `pushsubs` tab, logs every notification in `notifs` (append only) and sends through the Supabase edge function `hq-push` (project transformwithst, source in `supabase/hq-push/index.ts`). The push secret is the VAPID private key; it lives only in the Apps Script copy, never in this repo. Sources: meeting briefs (telegram-plus.gs), Monitoring nudges (automations.gs teamNudge), follow-ups due today (hqFollowupPush, 09:00, at most 5). Run `notifySetup` once after pasting.
+`notify.gs` (Apps Script) keeps the devices in the `pushsubs` tab, logs every notification in `notifs` (append only) and sends through the Supabase edge function `hq-push` (project transformwithst, source in `supabase/hq-push/index.ts`). The push secret is the VAPID private key; it lives only in the Apps Script copy, never in this repo. Run `notifySetup` once after pasting.
+
+## Chat
+
+`chat.gs` (Apps Script, paste as a new file `chat`, then run `chatSetup` once) holds `hqChat(kind, title, body, url, push)`. Every outbound message goes through it and lands in the `notifs` tab with a 7th column `kind` (leads, meetings, monitoring, system, daily); HQ shows them in the Chat tab (`js/chat.js`). Only these buzz the phone: new quiz leads, meeting briefs, failures, and the Monitoring line about stale team data. Everything else is quiet (status `chat`). `chatSetup` removes the daily follow-up push and the three Telegram digests; follow-ups live in People, Relationship Reconnect. Telegram stays only for inbound (text to task). `notify.gs` and `telegram.gs` are not changed. `automations.gs` and `telegram-plus.gs` fall back to the old Telegram message while `hqChat` does not exist yet. A person whose next step starts with ON HOLD counts as waiting.

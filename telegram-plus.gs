@@ -20,7 +20,8 @@ function tgPlusSetup() {
     const up = tgApi_('getUpdates', { timeout: 0 }).result || [];
     if (up.length) p.setProperty('TG_OFFSET', String(up[up.length - 1].update_id + 1));
   } catch (e) { tgLog_('inbox', 'failed', 'setup: ' + (e.message || e)); }
-  tgSend_('setup', 'Meeting briefs and the task inbox are on.\nI send a brief about 15 minutes before each calendar event. Send me any text and it becomes a task, like: call Rina tomorrow 3pm');
+  if (typeof hqChat === 'function') hqChat('meetings', 'Meeting briefs are on', 'I send a brief about 15 minutes before each calendar event.', '?go=chat:meetings', false);
+  else tgSend_('setup', 'Meeting briefs and the task inbox are on.\nI send a brief about 15 minutes before each calendar event. Send me any text and it becomes a task, like: call Rina tomorrow 3pm');
 }
 
 // ---------- meeting brief ----------
@@ -45,10 +46,18 @@ function tgBriefCheck() {
     const mins = Math.max(1, Math.round((ev.getStartTime().getTime() - now.getTime()) / 60000));
     let m;
     try { m = tgpBrief_(ev, mins, td, now, people, buys); } catch (e) { tgLog_('brief', 'failed', String(e.message || e)); return; }
+    if (typeof hqChat === 'function') {
+      // HQ Chat replaces the Telegram copy. One live push, and the key stops it from repeating every 5 minutes.
+      if (!p.getProperty(pkey)) {
+        const ok = hqChat('meetings', m.push.title, m.push.body, m.push.url, true);
+        if (ok !== false) { p.setProperty(pkey, '1'); p.setProperty(key, '1'); }
+      }
+      return;
+    }
+    // Old path until chat.gs is pasted: Telegram brief plus the HQ push.
     if (!p.getProperty(key)) {
       try { tgSendMarkup_('brief', m.text, m.markup); p.setProperty(key, '1'); } catch (e) { tgLog_('brief', 'failed', String(e.message || e)); }
     }
-    // HQ push (notify.gs). Opens the person in HQ when the brief found one.
     if (!p.getProperty(pkey) && typeof hqNotify === 'function') {
       const r = hqNotify(m.push.title, m.push.body, m.push.url, 'brief-' + ev.getStartTime().getTime(), { urgent: true });
       if (!r.error) p.setProperty(pkey, '1');

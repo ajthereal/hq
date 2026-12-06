@@ -57,7 +57,7 @@ function ntSheet(){
   ntGetSub().then(function(sub){
    var was=ntWas(),on=!!sub&&!!was&&sub.endpoint===was,lost=!!was&&!on;
    var h=segc([['on','On'],['off','Off']],on?'on':'off','data-ntset-v','Notifications on this device');
-   h+='<p class="meta" style="margin:0">'+(on?'On on this device. Meeting briefs, follow-ups due today and Monitoring nudges.':'Off on this device. Turn on to get meeting briefs, follow-ups due today and Monitoring nudges here.')+'</p>';
+   h+='<p class="meta" style="margin:0">'+(on?'On on this device. Meeting briefs, new quiz leads, failures and the team data reminder.':'Off on this device. Turn on to get meeting briefs, new quiz leads, failures and the team data reminder here.')+'</p>';
    if(lost)h+='<p class="meta nt-warn" style="margin:0">This device had notifications on, but the subscription is gone (iOS drops it sometimes). Tap On to turn them back on.</p>';
    if(msg)h+='<p class="meta nt-warn" style="margin:0" role="alert">'+esc(msg)+'</p>';
    if(on)h+='<button class="btn" data-nttest="1" style="margin-top:0">Send test</button>';
@@ -82,6 +82,8 @@ function ntOpen(go){
  go=String(go||'');
  document.querySelectorAll('.sheet-bg').forEach(function(x){x.remove()});
  if(go==='monitoring'){tab='team';teamTab='Focus';render();return}
+ if(go==='people'){tab='work';render();return}
+ if(go==='chat'||go.indexOf('chat:')===0){tab='chat';CH.open=go.length>5?go.slice(5):'';if(typeof chMarkOpen==='function')chMarkOpen();render();if(typeof chPull==='function')chPull();return}
  if(go.indexOf('person:')===0){var id=go.slice(7),tries=0;
   (function find(){
    var i=-1;people.forEach(function(p,k){if(i<0&&p.raw&&String(p.raw.id)===id)i=k});

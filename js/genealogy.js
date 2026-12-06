@@ -1,7 +1,7 @@
 
 /* ---------- shell ---------- */
-var NAV=[['today','tasks','Today'],['work','users','People'],['team','chart','Monitoring'],['library','book','Library'],['more','dots','More']];
-var SIDE=[['Every day',[['today','tasks','Today'],['work','users','People'],['team','chart','Monitoring'],['stock','inbox','Stock']]],['Make',[['content','video','Content']]],['Personal',[['library','book','Library'],['recordings','headphones','Recordings'],['trips','plane','Trips'],['health','heart','Health']]]];
+var NAV=[['today','tasks','Today'],['work','users','People'],['team','chart','Monitoring'],['chat','chat','Chat'],['library','book','Library'],['more','dots','More']];
+var SIDE=[['Every day',[['today','tasks','Today'],['work','users','People'],['team','chart','Monitoring'],['chat','chat','Chat'],['stock','inbox','Stock']]],['Make',[['content','video','Content']]],['Personal',[['library','book','Library'],['recordings','headphones','Recordings'],['trips','plane','Trips'],['health','heart','Health']]]];
 /* ---------- genealogy: read-only view of the Genealogy page (Sheet tab treenodes, newest snapshot). Laid out like Nu Skin's Group and Team reports ---------- */
 var GENALL=[],GEN=[],GTAB='team',GOPEN={},GQ='',GVOL=false,GPAST=false;
 try{GEN=JSON.parse(localStorage.getItem('hq-gen')||'[]')}catch(e){}

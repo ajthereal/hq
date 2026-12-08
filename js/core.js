@@ -51,9 +51,10 @@ function toast(m){var d=document.createElement('div');d.className='toast';d.setA
 function sheet(html){var b=document.createElement('div');b.className='sheet-bg';b.innerHTML='<div class="sheet" role="dialog" aria-modal="true">'+html+'</div>';b.addEventListener('click',function(e){if(e.target===b||e.target.closest('[data-close]'))b.remove()});FR.appendChild(b);return b}
 function copy(text,msg){var done=function(){toast(msg||'Copied')};if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(text).then(done,function(){toast('Press and hold the text, then copy')})}else toast('Press and hold the text, then copy')}
 
-/* haptics: Vibration API on Android; on iPhone Safari a hidden switch control gives a light tick */
-function haptic(big){try{if(navigator.vibrate)navigator.vibrate(big?[14,40,22]:12)}catch(e){}
- try{var l=$('#hapt');l.click();if(big)setTimeout(function(){l.click()},90)}catch(e){}}
+/* haptics: haptic() one tick, haptic(true) or 'success' two ticks, 'warn' three. Vibration API on Android; on iPhone Safari a hidden switch control gives a light tick */
+function haptic(k){var n=(k==='warn')?3:((k===true||k==='success')?2:1);window.HAPT_T=Date.now();
+ try{if(navigator.vibrate)navigator.vibrate(n===3?[14,40,14,40,22]:n===2?[14,40,22]:12)}catch(e){}
+ try{var l=$('#hapt');l.click();if(n>1)setTimeout(function(){l.click()},90);if(n>2)setTimeout(function(){l.click()},180)}catch(e){}}
 var BCOL=['#7ED3A6','#F2A15F','#9FD3E8','#C9A0FF','#F7D3E8'];
 function burst(host,big){if(REDUCE||!host)return;var n=big?18:10,r0=document.createElement('span');r0.className='ring';host.appendChild(r0);setTimeout(function(){r0.remove()},700);
  for(var i=0;i<n;i++){var s=document.createElement('span'),a=(i/n)*6.283+Math.random()*.5,r=(big?46:30)+Math.random()*14;s.className='pt';s.style.setProperty('--dx',(Math.cos(a)*r).toFixed(1)+'px');s.style.setProperty('--dy',(Math.sin(a)*r).toFixed(1)+'px');s.style.background=BCOL[i%BCOL.length];host.appendChild(s);setTimeout(function(x){return function(){x.remove()}}(s),700)}}

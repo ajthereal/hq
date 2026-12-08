@@ -146,7 +146,7 @@ h1{font-family:var(--display);font-weight:700;font-size:36px;line-height:1.02;ma
 .rb{position:relative;width:36px;height:36px;border-radius:50%;background:var(--card2);display:grid;place-items:center;color:var(--mute)}
 .list{display:grid;gap:7px}
 .task{display:flex;align-items:center;gap:11px;padding:9px 4px 9px 10px;border-radius:16px;background:var(--card);border:1px solid transparent;min-height:60px;transition:transform .35s ease,opacity .3s ease,max-height .35s ease,padding .35s ease,margin .35s ease,border-width .35s ease;max-height:90px;position:relative}
-.task:active{transform:scale(.985)}
+.task:active{transform:none}
 .task.leave{transform:translateX(34px);opacity:0;max-height:0;padding-block:0;margin-top:0;margin-bottom:-7px;border-width:0;overflow:hidden}
 .ic{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;flex:none;color:#1E2430}
 .ic.sky{background:#A9D7EA}.ic.pink{background:#F7D3E8}.ic.lav{background:#D3D6F7}.ic.mint{background:#BDE8D1}.ic.peach{background:#FBD7B8}.ic.sand{background:#EADFB5}
@@ -512,7 +512,7 @@ a.chip{color:inherit;text-decoration:none}
 .rc-bar i{display:block;height:100%;width:0;background:var(--ok);border-radius:4px;transition:width .3s}
 .rc-go{flex:none;width:44px;height:44px;border-radius:50%;background:var(--btn);color:var(--btn-ink);display:grid;place-items:center;margin-right:2px;transition:transform .15s}
 .rc-go.dim{background:var(--card2);color:var(--ink)}
-.rc-go:active,.rc-sk:active,.rc-pp:active,.rc-ib:active{transform:scale(.93)}
+.rc-go:active,.rc-sk:active,.rc-pp:active,.rc-ib:active{transform:none}
 .rc-go span{font-size:11.5px;font-weight:700;font-variant-numeric:tabular-nums}
 .rc-more{flex:none;width:42px;height:60px;display:grid;place-items:center;color:var(--mute)}
 .rc-cont{display:flex;align-items:center;gap:14px;background:var(--card);border:1px solid var(--line);border-radius:24px;padding:14px;margin-top:6px;width:100%;text-align:left}
@@ -576,7 +576,7 @@ a.chip{color:inherit;text-decoration:none}
 .rc-spd{margin-top:0}
 .rc-sph{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .rc-rb{width:48px;height:48px;border-radius:50%;background:var(--card2);display:grid;place-items:center;font-size:22px;font-weight:500;line-height:1;transition:transform .15s}
-.rc-rb:active{transform:scale(.93)}
+.rc-rb:active{transform:none}
 .rc-sv{flex:1;text-align:center;font-family:var(--display);font-size:38px;font-weight:500;line-height:1;font-variant-numeric:tabular-nums;padding:6px 0}
 .rc-sv small{display:block;font-family:var(--body);font-size:11px;color:var(--mute);font-weight:600;letter-spacing:.06em;margin-top:4px}
 .rc-spd .chips{margin-top:12px;justify-content:center}
@@ -649,3 +649,20 @@ button.nt-row{cursor:pointer}.nt-row b{font-weight:600;font-size:14px}.nt-row sp
 .ch-act{margin-top:6px}
 .ch-time{align-self:flex-end;display:flex;align-items:center;gap:4px;font-size:11.5px}
 .ch-bell{display:inline-flex;font-style:normal}
+
+/* Press kit (js/press.js): soft dip, tint from the theme, spring back. Uses the scale property so it never fights an element's own transform. */
+:root{--pd:1.14;--pds:1.07;--pb:.8}
+@media (prefers-color-scheme:light){:root:not([data-theme="dark"]){--pd:.93;--pds:.965;--pb:1.7}}
+:root[data-theme="light"]{--pd:.93;--pds:.965;--pb:1.7}
+:root[data-theme="dark"]{--pd:1.14;--pds:1.07;--pb:.8}
+.is-pressed{scale:.965;filter:brightness(var(--pd));transition:scale .07s ease-out,filter .07s ease-out,background-color .07s ease-out!important}
+.is-pressed.pr-soft{scale:.985;filter:brightness(var(--pds))}
+.pr-rel{transition:scale .24s cubic-bezier(.34,1.56,.64,1),filter .24s ease,background-color .24s ease!important}
+.btn:not(.alt).is-pressed{scale:.96;filter:brightness(var(--pb))}
+.pillnav button.is-pressed,.side button.it.is-pressed,.seg button.is-pressed,.seg2 button.is-pressed,.segc button.is-pressed,.rtab.is-pressed{scale:.97}
+.pillnav button svg,.side button.it svg{transition:scale .24s cubic-bezier(.34,1.56,.64,1)}
+.pillnav button.is-pressed svg,.side button.it.is-pressed svg{scale:.8;transition-duration:.07s}
+.rc-go.is-pressed,.rc-sk.is-pressed,.rc-pp.is-pressed,.rc-ib.is-pressed,.rc-rb.is-pressed{scale:.93}
+.lb-ib.is-pressed{scale:.9}
+.toast .un.is-pressed{scale:.94}
+@media (prefers-reduced-motion:reduce){.is-pressed,.is-pressed.pr-soft,.btn:not(.alt).is-pressed,.pillnav button.is-pressed svg,.side button.it.is-pressed svg,.rc-go.is-pressed,.rc-sk.is-pressed,.rc-pp.is-pressed,.rc-ib.is-pressed,.rc-rb.is-pressed,.lb-ib.is-pressed{scale:1}.pr-rel{transition:filter .15s ease!important}}

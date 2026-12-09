@@ -1,5 +1,5 @@
-/* Link to AJ's Claude Project "Log" (placeholder until the real project link is set) */
-const LOG_URL='https://claude.ai/projects';
+/* Link to AJ's Claude Project "Log" */
+const LOG_URL='https://claude.ai/code/project/chan_01FiUoQ8sJweNmxrqjrNv38j';
 var PGRP=['work','people','lists'];
 function navOn(k){return tab===k||(k==='work'&&PGRP.indexOf(tab)>-1)||(k==='more'&&!wide()&&['content','trips','health','recordings','stock'].indexOf(tab)>-1)}
 function gseg(){return segc([['work','Focus'],['people','My group'],['lists','Lists']],tab,'data-tab','People views')}

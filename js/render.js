@@ -1,3 +1,5 @@
+/* Link to AJ's Claude Project "Log" (placeholder until the real project link is set) */
+const LOG_URL='https://claude.ai/projects';
 var PGRP=['work','people','lists'];
 function navOn(k){return tab===k||(k==='work'&&PGRP.indexOf(tab)>-1)||(k==='more'&&!wide()&&['content','trips','health','recordings','stock'].indexOf(tab)>-1)}
 function gseg(){return segc([['work','Focus'],['people','My group'],['lists','Lists']],tab,'data-tab','People views')}
@@ -24,7 +26,7 @@ function renderInner(keep){
  var y=SC.scrollTop;
  $('#app').innerHTML={today:today,work:work_,people:people_,team:team,trips:tripsPage,health:healthPage,stock:stockPage,chat:chatPage,lists:listsPage,content:content,library:libraryPage,recordings:recordingsPage,more:more}[tab]();
  $('#rail').hidden=true;
- if(PGRP.indexOf(tab)>-1){var hr=document.querySelector('#app .hrow');if(hr){var h1=hr.querySelector('h1');if(h1)h1.textContent='People';var col=wide()&&document.querySelector('#app .pwide>div');if(col)col.insertAdjacentHTML('afterbegin',gseg());else hr.insertAdjacentHTML('afterend',gseg())}}
+ if(PGRP.indexOf(tab)>-1){var hr=document.querySelector('#app .hrow');if(hr){var h1=hr.querySelector('h1');if(h1)h1.textContent='People';hr.insertAdjacentHTML('beforeend','<a class="chip" href="'+LOG_URL+'" target="_blank" rel="noopener" style="color:inherit;text-decoration:none">'+ic('chat',16)+'Log</a>');var col=wide()&&document.querySelector('#app .pwide>div');if(col)col.insertAdjacentHTML('afterbegin',gseg());else hr.insertAdjacentHTML('afterend',gseg())}}
  if(tab==='people')renderPeopleBody();
  if(tab==='work'||tab==='lists')workPane();
  if(tab==='recordings')rcShown();

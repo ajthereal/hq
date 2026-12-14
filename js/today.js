@@ -76,7 +76,7 @@ function reorderCard(){if(!CFG.url)return '';var L=reorderList();if(!L.length)re
  return gp('reo','nod','chat','Reorder',L.length)+(collapsed.reo?'':'<div class="list">'+L.slice(0,10).map(function(o){return actRow(o.p,(o.r.rel<0?(-o.r.rel)+' days past reorder date':'Reorder '+dueTxt(o.r.rel).toLowerCase())+(o.p.ord!=null?' · last order '+o.p.ord+' days ago':''),'reo','Reorder')}).join('')+(L.length>10?'<p class="meta" style="margin:6px 4px">+'+(L.length-10)+' more in People, Customers</p>':'')+'</div>')}
 function bdCard(){if(!CFG.url)return '';var L=birthdayList();if(!L.length)return '';
  return gp('bday','nod','spark','Birthday',L.length)+(collapsed.bday?'':'<div class="list">'+L.map(function(o){return actRow(o.p,o.d===0?'Today':o.d===1?'Tomorrow':o.d+' days','bd','Birthday')}).join('')+'</div>')}
-function numStrip(){if(!CFG.url)return '';var P=null,M=null;try{P=pvData();M=teamModel()}catch(e){}
+function numStrip(){if(!CFG.url)return '';var P=null,M=null;try{P=pvData();M=teamModel()}catch(e){pvWarn(e)}
  if(!P||!M)return '<div class="missed" data-goto="team:Focus"><b>No numbers for this month yet</b><p class="meta" style="margin:6px 0 0">Open Monitoring and upload the Genealogy PDF. Your personal PV and org volume show up here.</p></div>';
  var pp=pvPace(P),me=LEAD.filter(function(m){return m.n==='AJ'})[0],mine=me?me.v:0,org=M.rows[0].c,goal=(P.tree.orgGoal||0)*1000;
  var y=+P.p.slice(0,4),mo=+P.p.slice(5,7),dim=new Date(y,mo,0).getDate(),left=pp.live?Math.max(1,dim-(+isoOf(TD).slice(8,10))+1):0;
@@ -103,10 +103,12 @@ function reconWin(st){return RECON_WIN[st]||30}
 function reconnectList(){return grpP().filter(function(p){return p.st!=='Not Now'&&p.st!=='Namelist'&&!isWaiting(p)&&p.next===null&&p.last>=reconWin(p.st)}).sort(function(a,b){return b.last/reconWin(b.st)-a.last/reconWin(a.st)})}
 function reconSub(p){return (p.st||'No stage')+' · '+(p.last>=9999?'never contacted':'quiet '+p.last+(p.last===1?' day':' days'))}
 function reconRow(p){return actRow(p,reconSub(p),'','Reconnect')}
+/* a bad teamdata row must not hide team numbers silently: say it once per session */
+var PVWARN=0;function pvWarn(e){try{console.error(e)}catch(_){}if(PVWARN)return;PVWARN=1;toast('Some team numbers could not be read')}
 /* Need to know: things about the system and the team, not about one person */
 function needToKnow(){
  var out=[];
- if(CFG.url){var PVb=null;try{PVb=pvData()}catch(e){}
+ if(CFG.url){var PVb=null;try{PVb=pvData()}catch(e){pvWarn(e);out.push({t:'Some team numbers could not be read',d:'Team nudges are hidden until the team data reads cleanly. Open Monitoring to check.',go:'team:Focus',c:'sand',i:'chart'})}
   if(PVb){var nn=monNudges(),cut=nn.length>3?2:3;
    nn.slice(0,cut).forEach(function(n){out.push({t:n.t,d:n.d,go:'team:Focus',c:n.c,i:n.i})});
    if(nn.length>3)out.push({t:(nn.length-2)+' more in Monitoring',d:'Open Focus to see all of them',go:'team:Focus',c:'sand',i:'chart'});

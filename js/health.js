@@ -23,7 +23,8 @@ function hxVax(p){
 var HKINDS={m:['Voice change','Wet dream','Morning erection','Body hair','Growth spurt','Other'],f:['Breast development','Body hair','First period','Growth spurt','Other']};
 var HM={height:['Height','cm'],weight:['Weight','kg'],waist:['Waist','cm'],bodyfat:['Body fat','%'],muscle:['Skeletal muscle','%'],visceral:['Visceral fat','level'],rm:['Resting metabolism','kcal'],bodyage:['Body age','years'],bpsys:['Blood pressure, top','mmHg'],bpdia:['Blood pressure, bottom','mmHg'],pulse:['Pulse','bpm'],glucose:['Fasting glucose','mg/dL'],hba1c:['HbA1c','%'],tc:['Total cholesterol','mg/dL'],ldl:['LDL cholesterol','mg/dL'],hdl:['HDL cholesterol','mg/dL'],tg:['Triglycerides','mg/dL'],vitd:['Vitamin D','ng/mL'],testis:['Testicular volume','ml']};
 var HRANGE={height:[50,230],weight:[5,250],waist:[30,200],bodyfat:[3,60],muscle:[5,70],visceral:[0.5,59],rm:[300,4000],bodyage:[6,99],bpsys:[60,260],bpdia:[30,160],pulse:[30,220],glucose:[30,600],hba1c:[3,18],tc:[50,500],ldl:[20,400],hdl:[10,150],tg:[20,2000],vitd:[2,200],testis:[1,30]};
-function hxToday(){var d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
+/* Jakarta day, like the rest of HQ (not the phone's own date, which differs abroad) */
+function hxToday(){return isoOf(TD)}
 function hxParts(s){var a=String(s).split('-');return [+a[0],+a[1],+a[2]]}
 function hxMonths(dob,on){var a=hxParts(dob),b=hxParts(on);return (b[0]-a[0])*12+(b[1]-a[1])+(b[2]-a[2])/30.4375}
 function hxAgeY(dob,on){return Math.floor(hxMonths(dob,on)/12+1e-9)}

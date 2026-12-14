@@ -73,7 +73,7 @@ function histCard(){
  var sel=histSel,isOrg=sel==='ORG TOV';
  var val=function(d){var r=THIST.filter(function(x){return x.date===d&&x.name===sel})[0];return r?nf(r.gsv):0};
  var pts=days.map(function(d){return {d:+d.slice(8,10),v:val(d)}});
- var goal=0;try{var T=pvData();goal=T?(T.tree.orgGoal||0)*1000:0}catch(e){}
+ var goal=0;try{var T=pvData();goal=T?(T.tree.orgGoal||0)*1000:0}catch(e){pvWarn(e)}
  var top=Math.max.apply(null,pts.map(function(p){return p.v}).concat([isOrg?goal:3000])),ym=Math.ceil(top*1.08/(isOrg?10000:1000))*(isOrg?10000:1000);
  var W=340,H=200,L=44,R=12,T0=14,B=26,X=function(d){return L+(d-1)/(dim-1)*(W-L-R)},Y=function(v){return T0+(1-Math.min(v,ym)/ym)*(H-T0-B)};
  var sv='<svg class="chart" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Daily movement">';
@@ -348,7 +348,7 @@ function focPick(){
 
 /* ---- Nudges. Fixed checkpoints of the team habit: 3,000 before the 12th, 10K for each leader every month. automations.gs teamNudge uses the same rules. ---- */
 function monNudges(){
- var out=[],P=null;try{P=pvData()}catch(e){}
+ var out=[],P=null;try{P=pvData()}catch(e){pvWarn(e)}
  if(!P)return out;
  var T=monT(P),mo=monMonth(),dd=+isoOf(TD).slice(8,10),I=monInfo(P),sel=monSel(mo)||[],seen={},age=dn(P.hi)!=null?TD-dn(P.hi):0;
  var add=function(o){if(o.n){if(seen[o.n])return;seen[o.n]=1}out.push(o)};

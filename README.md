@@ -1,7 +1,7 @@
 # HQ
 
 Personal work app for AJ. Plain HTML, no build step, no server.
-Hosted on GitHub Pages. Data lives in a Google Sheet through `apps-script.gs`. Without it the app starts empty (no sample data) and keeps tasks on the device only.
+Hosted on GitHub Pages. Data lives in a Google Sheet through `apps-script.gs`. Without it the app starts empty (no sample data) and keeps tasks on the device only. Secret values (HQ secret code, push link and secret) go only in a `keys` file in the Apps Script project; `keys.gs` here is the template with placeholders, so pasting the other files never overwrites them.
 `?preview` in the URL shows the iPhone/iPad/Mac preview switch.
 
 ## Files

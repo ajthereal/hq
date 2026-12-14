@@ -398,7 +398,7 @@ function au_speedLine_(s, e) {
 
 // ---------- 3. card statements ----------
 // Card issuers: [sender address, name shown, optional subject word the mail must have]. Kept out of the public repo.
-const AU_CARDS = []; // filled in the copy Claude sends you
+const AU_CARDS = [['kartukreditbca@bca.co.id', 'BCA'], ['creditcard.estatement@cimbniaga.co.id', 'CIMB Niaga'], ['uobicard@e-statement.id', 'UOB'], ['estatement@kartukredit.bri.co.id', 'BRI']];
 function statementWatch() { au_run_('statementWatch', au_statementWatch_); }
 function au_statementWatch_() {
   const banks = AU_CARDS;

@@ -1,6 +1,6 @@
 // HQ notifications: Web Push to HQ on your iPhone and iPad (HQ must be added to the Home Screen).
 // 1. In your Apps Script project add a new file, name it notify (next to apps-script, telegram, telegram-plus, automations).
-// 2. Paste this whole file in and save. The two constants below come filled in the copy Claude sends you.
+// 2. Paste this whole file in and save. The push link and secret go in the keys file (HQP_URL, HQP_SECRET).
 // 3. Choose notifySetup in the function menu and press Run once. It tests the push server (it schedules nothing).
 // 4. Deploy > Manage deployments > Edit (pencil) > Version: New version > Deploy, so HQ can save this device.
 // Then in HQ: More > Settings > Notifications > Turn on, and Send test.
@@ -9,12 +9,11 @@
 // device through a small Supabase function (hq-push) and logs it in the tab "notifs" (append only, never overwritten).
 // Quiet hours 22:00 to 07:00 (Jakarta): notifications are skipped (logged as skipped) unless they are urgent, like meeting briefs.
 
-const HQP_URL = 'PASTE-HQ-PUSH-URL';       // https://<project>.supabase.co/functions/v1/hq-push
-const HQP_SECRET = 'PASTE-HQ-PUSH-SECRET'; // never put this in GitHub
+// HQP_URL and HQP_SECRET (the push link and its secret) live in the keys file.
 const HQP_TZ = 'Asia/Jakarta', HQP_APP = 'https://hq.alvacy.com/';
 
 function notifySetup() {
-  if (HQP_URL.indexOf('PASTE') === 0 || HQP_SECRET.indexOf('PASTE') === 0) throw new Error('The push URL and secret at the top of notify.gs are still empty. Paste the filled copy Claude sent you.');
+  if (HQP_URL.indexOf('PASTE') === 0 || HQP_SECRET.indexOf('PASTE') === 0) throw new Error('The push URL and secret in the keys file are still empty. Fill in HQP_URL and HQP_SECRET there.');
   hqpSheet_('pushsubs'); hqpSheet_('notifs');
   const r = hqpCall_([], 'test', '', '', '');
   if (r.error) throw new Error('Push server did not answer right: ' + r.error);
@@ -27,7 +26,7 @@ function hqNotify(title, body, url, tag, opts) {
   opts = opts || {};
   title = String(title || 'HQ').slice(0, 120); body = String(body || '').slice(0, 400); url = hqpUrl_(url); tag = String(tag || '');
   try {
-    if (HQP_URL.indexOf('PASTE') === 0) throw new Error('push URL is not set in notify.gs');
+    if (HQP_URL.indexOf('PASTE') === 0) throw new Error('push URL is not set in the keys file');
     const subs = hqpSubs_();
     if (!subs.length) { hqpLog_(title, body, url, 'failed', 'no device has notifications on'); return { sent: 0, error: 'no devices' }; }
     const r = hqpCall_(subs.map(s => ({ endpoint: s.endpoint, keys: s.keys })), title, body, url, tag);

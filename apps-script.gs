@@ -1,9 +1,9 @@
-// HQ sync. Paste into script.google.com, change TOKEN, deploy as Web app.
+// HQ sync. Paste into script.google.com, set TOKEN in the keys file, deploy as Web app.
 // After pasting a new version of this file you MUST re-deploy: Deploy > Manage deployments > Edit (pencil) > Version: New version > Deploy.
 // Otherwise the web app keeps running the old code and new actions (teamupdate, teamfocus, journalupdate, inboxadd, stockmove) answer bad-request.
 // New for the Stock tab: GET stockv2 (Products and Moves tabs) and POST stockmove. Both need this version to be redeployed.
 // Stock needs one more thing: run authDrive once after pasting, so the script may open the stock Sheet and save photos to Drive.
-const TOKEN = 'CHANGE-THIS-TO-YOUR-SECRET-CODE';
+// TOKEN (your secret code) lives in the keys file, so pasting a new version of this file never touches it.
 
 function ss_() {
   const p = PropertiesService.getScriptProperties();

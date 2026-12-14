@@ -24,7 +24,7 @@ Hosted on GitHub Pages. Data lives in a Google Sheet through `apps-script.gs`. W
 | `js/monitoring.js` | Monitoring tab: team model, rhythm, meetings, report, nudges, focus |
 | `js/more.js` | More (settings) page |
 | `js/recordings.js` | Recordings tab and player |
-| `js/genealogy.js` | nav lists (NAV, SIDE) with the Library and Studio app links (LIB_URL, STUDIO_URL), and the Genealogy view |
+| `js/genealogy.js` | nav lists (NAV, SIDE) and the Genealogy view |
 | `js/render.js` | renderNav, render, renderInner, add sheet |
 | `js/trips.js` | Trips tab |
 | `js/ui.js` | screen fit, theme, input handlers, complete task |
@@ -36,7 +36,7 @@ Hosted on GitHub Pages. Data lives in a Google Sheet through `apps-script.gs`. W
 | `js/notify.js` | Notifications sheet (More > Settings), push sign-up on this device, deep links `?go=today`, `?go=monitoring`, `?go=person:<id>` |
 | `js/boot.js` | start-up, new day reload, new version notice |
 
-Library and Content (Studio) moved to their own apps, ajthereal/Library and ajthereal/studio; HQ links to them from the menu. Their Sheet tabs (books, bookprog, booknotes, bookshelf, pipeline, pipelinestatus, studio) and the Apps Script parts they use stay.
+Library and Content (Studio) moved to their own apps, ajthereal/Library and ajthereal/studio. Their Sheet tabs (books, bookprog, booknotes, bookshelf, pipeline, pipelinestatus, studio) and the Apps Script parts they use stay.
 
 ## Tests
 

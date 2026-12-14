@@ -1,9 +1,7 @@
 
 /* ---------- shell ---------- */
-/* Library and Studio are their own apps now: these menu items open them */
-var LIB_URL='https://ajthereal.github.io/Library/',STUDIO_URL='https://ajthereal.github.io/studio/';
-var NAV=[['today','tasks','Today'],['work','users','People'],['team','chart','Monitoring'],['chat','chat','Chat'],['library','book','Library',LIB_URL],['more','dots','More']];
-var SIDE=[['Every day',[['today','tasks','Today'],['work','users','People'],['team','chart','Monitoring'],['chat','chat','Chat'],['stock','inbox','Stock']]],['Make',[['studio','video','Studio',STUDIO_URL]]],['Personal',[['library','book','Library',LIB_URL],['recordings','headphones','Recordings'],['trips','plane','Trips'],['health','heart','Health']]]];
+var NAV=[['today','tasks','Today'],['work','users','People'],['team','chart','Monitoring'],['chat','chat','Chat'],['more','dots','More']];
+var SIDE=[['Every day',[['today','tasks','Today'],['work','users','People'],['team','chart','Monitoring'],['chat','chat','Chat'],['stock','inbox','Stock']]],['Personal',[['recordings','headphones','Recordings'],['trips','plane','Trips'],['health','heart','Health']]]];
 /* ---------- genealogy: read-only view of the Genealogy page (Sheet tab treenodes, newest snapshot). Laid out like Nu Skin's Group and Team reports ---------- */
 var GENALL=[],GEN=[],GTAB='team',GOPEN={},GQ='',GVOL=false,GPAST=false;
 try{GEN=JSON.parse(localStorage.getItem('hq-gen')||'[]')}catch(e){}

@@ -1,8 +1,7 @@
 # HQ
 
 Personal work app for AJ. Plain HTML, no build step, no server.
-Hosted on GitHub Pages. Data lives in a Google Sheet through `apps-script.gs`. Without it the app keeps tasks on the device only.
-Until then the app uses sample data and keeps tasks on the device.
+Hosted on GitHub Pages. Data lives in a Google Sheet through `apps-script.gs`. Without it the app starts empty (no sample data) and keeps tasks on the device only.
 `?preview` in the URL shows the iPhone/iPad/Mac preview switch.
 
 ## Files
@@ -11,7 +10,7 @@ Until then the app uses sample data and keeps tasks on the device.
 
 | File | Holds |
 |---|---|
-| `js/core.js` | icons, helpers (ic, esc, toast, sheet, haptic), app state, sample tasks |
+| `js/core.js` | icons, helpers (ic, esc, toast, sheet, haptic), app state (tasks start empty, filled from the Sheet) |
 | `js/kit.js` | shared UI pieces: header pill with sync dot, top bar and back link, empty card, segmented control, scroll edge fade |
 | `js/sync.js` | Google Sheet sync: CFG, sync status and banner, merge guard (MG*), fetch wrapper |
 | `js/tasks.js` | tasks, events, habits push/pull, getTab/postTab, people and top 3 store, extra tabs (XT) |
@@ -19,7 +18,7 @@ Until then the app uses sample data and keeps tasks on the device.
 | `js/health.js` | Health tab (hx*) |
 | `js/people.js` | people helpers, follow-up queue, contact log, WhatsApp/IG openers |
 | `js/lists.js` | Lists (Namelist) tab, promo finder |
-| `js/sample.js` | sample people data, lead and pace |
+| `js/sample.js` | people helpers (`people` starts empty, filled by `buildPeople`), dates, lead and pace |
 | `js/content.js` | content and Notion pipeline data (CT, PL*) |
 | `js/today.js` | Today tab: rows, cards, schedule, quick add, day swipe |
 | `js/people-page.js` | People (Focus / My group) tab |
@@ -41,11 +40,11 @@ Until then the app uses sample data and keeps tasks on the device.
 
 ## Tests
 
-`node tests/run.js` (no dependencies) runs `tests/*.test.js`: the merge guard `mgMerge` in `js/sync.js` (loaded into a vm with stubbed globals), the stock logic between `STK-LOGIC-START` and `STK-LOGIC-END` in `js/stock.js`, and `normPhone` in `js/people.js`. Run it before pushing a change to those files.
+`node tests/run.js` (no dependencies) runs `tests/*.test.js`: the merge guard `mgMerge` and where its base is kept (`mgbase.test.js`) in `js/sync.js` (loaded into a vm with stubbed globals), the stock logic between `STK-LOGIC-START` and `STK-LOGIC-END` in `js/stock.js`, and `normPhone` in `js/people.js`. Run it before pushing a change to those files.
 
 ## Sync notes
 
-Open and resume read the whole tabs with one request (`?names=a,b,c&days=90`, `batchRead` in `js/sync.js`); an Apps Script without it answers without `tabs`, and HQ then reads each tab on its own for the rest of the session. `pullTasks()` skips if the last pull began under 30 s ago, `pullTasks(1)` forces it. Merge writes send `base` (rows read before the merge); a `stale` answer re-runs read, merge and write once. Sheet reads give up after 15 s, writes are never aborted. The device copy of `teamdata` keeps snaps of the last 60 days only.
+Open and resume read the whole tabs with one request (`?names=a,b,c&days=90`, `batchRead` in `js/sync.js`); an Apps Script without it answers without `tabs`, and HQ then reads each tab on its own for the rest of the session. A batch answer that is not JSON (a Google error or quota page) counts as a failed read for those tabs; batch stays on. `pullTasks()` (resume) skips if the last pull began under 2 min ago, `pullTasks(1)` (open, online, retry) forces it. A read that began before that tab's last save started or ended, or while a save runs, is ignored, so an older read never replaces a fresh edit on screen. Merge writes send `base` (rows read before the merge). The merge base (the tab as HQ last read it) is kept in memory and saved on the device as `hq-base-<tab>` only while a save for that tab waits (PEND or DIRTY), so a save queued before a reload still finds it; a `stale` answer re-runs read, merge and write once. Sheet reads give up after 15 s, writes are never aborted. The service worker (`sw.js`) serves cached files with no background refresh and installs each version (`V`) as one full set or not at all; bump `V` on every deploy. The device copy of `teamdata` keeps snaps of the last 60 days only.
 
 ## Stock
 
@@ -57,4 +56,4 @@ Every Nu Skin item is in one place: rack (mine), owed (a customer paid), lent (a
 
 ## Chat
 
-`chat.gs` (Apps Script, paste as a new file `chat`, then run `chatSetup` once) holds `hqChat(kind, title, body, url, push)`. Every outbound message goes through it and lands in the `notifs` tab with a 7th column `kind` (leads, meetings, monitoring, system, daily); HQ shows them in the Chat tab (`js/chat.js`). Only these buzz the phone: new quiz leads, meeting briefs, failures, and the Monitoring line about stale team data. Everything else is quiet (status `chat`). `chatSetup` removes the daily follow-up push and the three Telegram digests; follow-ups live in People, Relationship Reconnect. Telegram stays only for inbound (text to task). `notify.gs` and `telegram.gs` are not changed. `automations.gs` and `telegram-plus.gs` fall back to the old Telegram message while `hqChat` does not exist yet. A person whose next step starts with ON HOLD counts as waiting.
+`chat.gs` (Apps Script, paste as a new file `chat`, then run `chatSetup` once) holds `hqChat(kind, title, body, url, push)`. Every outbound message goes through it and lands in the `notifs` tab with a 7th column `kind` (leads, meetings, monitoring, system, daily); HQ shows them in the Chat tab (`js/chat.js`), reading the tab with `tail=400` (last 400 rows; an Apps Script without `tail` sends the whole tab and HQ keeps the last 400). Old follow-up pushes (title Follow up) are not shown. Only these buzz the phone: new quiz leads, meeting briefs, failures, and the Monitoring line about stale team data. Everything else is quiet (status `chat`). `chatSetup` removes the daily follow-up push and the three Telegram digests; follow-ups live in People, Relationship Reconnect. Telegram stays only for inbound (text to task); HQ itself no longer reads `tglog` or shows a Telegram tile in More. `notify.gs` and `telegram.gs` are not changed. `automations.gs` and `telegram-plus.gs` fall back to the old Telegram message while `hqChat` does not exist yet. A person whose next step starts with ON HOLD counts as waiting.

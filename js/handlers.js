@@ -1,8 +1,9 @@
 document.addEventListener('click',function(e){var el=e.target.closest('[data-stk]');if(!el)return;stkAct(el.dataset.stk,el)});
 document.addEventListener('keydown',function(e){if(e.key==='Enter'&&e.target&&e.target.id==='qcap'){e.preventDefault();quickAdd()}});
 document.addEventListener('click',function(e){
- var el=e.target.closest('[data-genup],[data-jr],[data-brain],[data-gall],[data-gvol],[data-gpast],[data-gtog],[data-gwa],[data-gt],[data-today],[data-tab],[data-done],[data-fold],[data-day],[data-add],[data-open],[data-act],[data-pv],[data-ptoggle],[data-msg],[data-igm],[data-log],[data-next],[data-pdet],[data-jump],[data-tt],[data-mpick],[data-fpick],[data-fp],[data-fretry],[data-rs],[data-rm],[data-rmo],[data-rop],[data-copy],[data-wa],[data-addp],[data-goto],[data-ct],[data-cmove],[data-cv],[data-idea],[data-mode],[data-theme-set],[data-gotab],[data-sync],[data-impor],[data-hab],[data-hx],[data-ttick],[data-tcopy],[data-fudone],[data-evdone],[data-pprod],[data-promo],[data-newlist],[data-laddm],[data-lmenu],[data-lmst],[data-lmprod],[data-lmtick],[data-buy],[data-edit],[data-hs],[data-fwa],[data-lwa],[data-score],[data-rwa],[data-bdwa],[data-chkin],[data-chkwa],[data-bulk],[data-tmove],[data-nbwa],[data-pstage],[data-qopen],[data-qmsg],[data-reply],[data-unsent],[data-fix],[data-fresh],[data-gv],[data-qo],[data-qpath],[data-qn],[data-qmore],[data-qm],[data-qi],[data-qsave],[data-fx],[data-qcap]');if(!el)return;
+ var el=e.target.closest('[data-genup],[data-jr],[data-brain],[data-gall],[data-gvol],[data-gpast],[data-gtog],[data-gwa],[data-gt],[data-today],[data-app],[data-tab],[data-done],[data-fold],[data-day],[data-add],[data-open],[data-act],[data-pv],[data-ptoggle],[data-msg],[data-igm],[data-log],[data-next],[data-pdet],[data-jump],[data-tt],[data-mpick],[data-fpick],[data-fp],[data-fretry],[data-rs],[data-rm],[data-rmo],[data-rop],[data-copy],[data-wa],[data-addp],[data-goto],[data-mode],[data-theme-set],[data-gotab],[data-sync],[data-impor],[data-hab],[data-hx],[data-ttick],[data-tcopy],[data-fudone],[data-evdone],[data-pprod],[data-promo],[data-newlist],[data-laddm],[data-lmenu],[data-lmst],[data-lmprod],[data-lmtick],[data-buy],[data-edit],[data-hs],[data-fwa],[data-lwa],[data-score],[data-rwa],[data-bdwa],[data-chkin],[data-chkwa],[data-bulk],[data-tmove],[data-nbwa],[data-pstage],[data-qopen],[data-qmsg],[data-reply],[data-unsent],[data-fix],[data-fresh],[data-gv],[data-qo],[data-qpath],[data-qn],[data-qmore],[data-qm],[data-qi],[data-qsave],[data-fx],[data-qcap]');if(!el)return;
  var d=el.dataset;
+ if(d.app){var w=window.open(d.app,'_blank','noopener');if(!w)location.href=d.app;return}
  if(d.genup){genPick();return}
  if(d.jr){if(d.jr==='ok'){var jr0=jrCur();if(jr0)jrSave(jr0,jr0.draft)}else jrEdit();return}
  if(d.brain){brainSheet();return}
@@ -43,7 +44,7 @@ document.addEventListener('click',function(e){
   var sx=sb.querySelector('#sx');if(sx)sx.onclick=function(){CFG={url:'',token:''};try{localStorage.removeItem('hq-sync');localStorage.removeItem('hq-tasks2')}catch(e){}sb.remove();location.reload()};return}
  if(d.mode){setMode(d.mode);return}
  if(d.themeSet){setTheme(d.themeSet);return}
- if(d.tab){tab=d.tab;if(tab==='content')pullPipeline();render();return}
+ if(d.tab){tab=d.tab;render();return}
  if(d.hx){hxAct(d.hx);return}
  if(d.ttick){var trw=el.closest('.task'),tid=d.ttick;if(trw&&TK.indexOf(tid)<0){if(trw.classList.contains('pop'))return;trw.classList.add('done','pop');var tci=trw.querySelector('.ck i');tci&&burst(tci,false);haptic(false);if(tab==='today')setTimeout(function(){trw.classList.add('leave')},REDUCE?0:380);setTimeout(function(){tickTrip(tid)},REDUCE?0:(tab==='today'?760:300))}else tickTrip(tid);return}
  if(d.tcopy){try{navigator.clipboard.writeText(d.tcopy);toast('Copied')}catch(e){toast(d.tcopy)}return}
@@ -173,10 +174,6 @@ document.addEventListener('click',function(e){
  if(d.rop){RH.open=RH.open===d.rop?'':d.rop;render(true);return}
  if(d.copy){var rt=reportText();if(rt.indexOf('No data yet')===0){toast('No team volume yet, report not copied');return}copy(rt,'Copied. Open WhatsApp and paste.');return}
  if(d.wa){var wq=String(d.wa).toLowerCase(),wp=people.filter(function(x){return String(x.n||'').toLowerCase().indexOf(wq)>=0&&x.phone&&x.phone.length>=9})[0];if(wp){var wl=document.createElement('a');wl.href='https://wa.me/'+wp.phone+'?text='+encodeURIComponent(greetFor(wp));wl.target='_blank';wl.rel='noopener';document.body.appendChild(wl);wl.click();wl.remove()}else toast('WhatsApp number for '+d.wa+' is not in the People tab');return}
- if(d.ct){ctSel=+d.ct;plSel='';render(true);if(wide())ctSheet();return}
- if(d.cmove){var c=ctById(ctSel);c.st=d.cmove;saveCt();haptic();render(true);if(document.querySelector('.ctsheet'))ctSheet();toast('Moved to '+d.cmove);return}
- if(d.cv){ctView=d.cv;render();return}
- if(d.idea){var v=$('#idea').value.trim();if(!v){toast('Write the idea first');return}if(CFG.url){CT.push({id:Date.now(),t:v,type:'Reel',pillar:'',st:'Idea'});saveCt();render(true);toast('Idea saved')}else{toast('Not connected to the Sheet, idea not saved');return}haptic();if($('#idea'))$('#idea').value='';return}
- if(d.gotab){tab=d.gotab;if(tab==='content')pullPipeline();render();return}
+ if(d.gotab){tab=d.gotab;render();return}
  if(d.act==='menu'){var si=syncInfo();var sm=sheet('<h3>Settings</h3><div class="syrow" data-s="'+si.s+'"><i></i><span>'+esc(si.t)+'</span></div>'+(si.s==='err'?'<button class="btn alt" id="syretry" style="margin-top:6px">Try again</button>':'')+(si.code?'<button class="btn alt" data-close="1" data-sync="1" style="margin-top:6px">Re-enter secret code</button>':'')+'<div class="lbl">Appearance</div><div class="chips"><button class="chip" data-theme-set="auto">Auto</button><button class="chip" data-theme-set="light">Light</button><button class="chip" data-theme-set="dark">Dark</button></div><div class="lbl">Sync</div><button class="btn alt" data-close="1" data-sync="1" style="margin-top:10px">'+(CFG.url?'Set up sync':'Connect Google Sheet')+'</button>');sm.querySelectorAll('[data-theme-set]').forEach(function(b){b.setAttribute('aria-pressed',b.dataset.themeSet===theme)});var sr=sm.querySelector('#syretry');if(sr)sr.onclick=function(){sm.remove();toast('Trying again...');pullTasks()};return}
 });

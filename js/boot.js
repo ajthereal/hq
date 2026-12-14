@@ -4,11 +4,13 @@ var saved='auto';try{saved=localStorage.getItem('hq-theme')||'auto'}catch(e){}
 setTheme(saved);
 mode='auto';document.querySelectorAll('[data-mode]').forEach(function(b){b.setAttribute('aria-pressed',b.dataset.mode===mode)});
 if('serviceWorker' in navigator&&location.protocol.indexOf('http')===0)navigator.serviceWorker.register("sw.js").catch(function(){});
-buildPeople();fit();render();lbStart();
+buildPeople();fit();render();
+/* Library and Content moved to their own apps (14 Dec 2026): clear what they kept on this device */
+try{var lbnd=localStorage.getItem('hq-lbnd');['hq-books','hq-bookprog','hq-booknotes','hq-lb-set','hq-lb-tts','hq-content','hq-pipeline','hq-plstat','hq-plcmd'].forEach(function(k){if(!(lbnd&&k==='hq-booknotes'))localStorage.removeItem(k)});if(window.indexedDB&&!lbnd)indexedDB.deleteDatabase('hq-lib');if(PEND.content)PEND.content=false;localStorage.removeItem('hq-base-content')}catch(e){}
 pullTasks(1);setTimeout(askLog,1200);
-document.addEventListener('visibilitychange',function(){if(document.hidden)return;if(Math.floor((Date.now()+7*36e5)/864e5)!==TD&&!rcPlaying()&&!document.querySelector('.sheet-bg')&&!LBR&&!RC.open){location.reload();return}setTimeout(askLog,500)});
+document.addEventListener('visibilitychange',function(){if(document.hidden)return;if(Math.floor((Date.now()+7*36e5)/864e5)!==TD&&!rcPlaying()&&!document.querySelector('.sheet-bg')&&!RC.open){location.reload();return}setTimeout(askLog,500)});
 /* a new day starts while the app stays open (an iPad left on the desk): reload once nothing is in progress */
-setInterval(function(){if(Math.floor((Date.now()+7*36e5)/864e5)!==TD&&!rcPlaying()&&!document.querySelector('.sheet-bg')&&!LBR&&!RC.open)location.reload()},60000);
+setInterval(function(){if(Math.floor((Date.now()+7*36e5)/864e5)!==TD&&!rcPlaying()&&!document.querySelector('.sheet-bg')&&!RC.open)location.reload()},60000);
 /* tell him when a new version of HQ was published */
 var BUILD='',NEWV=0;
 function newVer(){if(NEWV)return;NEWV=1;toastBtn('A new version of HQ is ready.','Reload',function(){location.reload()},20000)}

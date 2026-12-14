@@ -8,7 +8,7 @@ function pick(t){
  for(var el=t;el&&el!==document.body&&el!==document.documentElement;el=el.parentElement){
   if(el.id==='scroller'||el.id==='app'||el.id==='frame'||el.id==='stage'||el.id==='hapt'||el.classList.contains('sheet')||el.classList.contains('sheet-bg'))return null;
   var btn=el.matches(PRESS);
-  if(!btn&&!(hasData(el)&&!el.closest('.lb-frame')))continue;
+  if(!btn&&!hasData(el))continue;
   if(el.matches('[disabled],[aria-disabled=true],textarea,select,input[type=range],input[type=text],input[type=search],input[type=number],input[type=email],input[type=tel],input[type=url],input[type=password],input[type=date],input[type=time]'))return null;
   if(el.tagName==='LABEL'&&el.querySelector('textarea,select,input:not([type=checkbox]):not([type=radio])'))return null;
   var r=el.getBoundingClientRect();
@@ -43,11 +43,10 @@ document.addEventListener('scroll',function(){if(cur)release(true)},{passive:tru
 document.addEventListener('contextmenu',function(){if(cur)release(true)});
 
 /* haptics on commit (click), never on pointerdown, so a cancelled scroll never buzzes */
-var TICK='[data-tab],.pillnav button,.side button.it,.seg button,.seg2 button,.segc button,.rtab,[role=tab],[role=switch],.chip,.pill,.lb-bot button,.lb-top button,.toast .un,input[type=checkbox],input[type=radio],.btn';
+var TICK='[data-tab],.pillnav button,.side button.it,.seg button,.seg2 button,.segc button,.rtab,[role=tab],[role=switch],.chip,.pill,.toast .un,input[type=checkbox],input[type=radio],.btn';
 document.addEventListener('click',function(e){
  var t=e.target&&e.target.closest?e.target.closest('[data-hap],'+TICK):null;
  if(!t||t.matches('[disabled],[aria-disabled=true]'))return;
- if(t.closest('.lb-frame'))return;
  var k=t.getAttribute('data-hap');
  if(!k){if(t.matches('.btn')&&/^\s*(delete|remove|replace|clear|reset|discard|sign out|disconnect)/i.test(t.textContent||''))k='warn';else k='light'}
  if(k==='none')return;

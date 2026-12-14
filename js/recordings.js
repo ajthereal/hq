@@ -1,4 +1,7 @@
 
+/* base64 to bytes, and a plain message sheet (both came from the old Library tab) */
+function lbB64(s){var a=atob(s),u=new Uint8Array(a.length);for(var i=0;i<a.length;i++)u[i]=a.charCodeAt(i);return u}
+function lbMsg(title,text){var s=sheet('<h3>'+esc(title)+'</h3><p class="meta" style="margin:0;font-size:13.5px;line-height:1.5;color:var(--ink)">'+esc(text)+'</p><button class="btn alt" data-close="1">Close</button>');return s}
 /* ---------- Recordings (meeting audio: the Drive folder "Meeting Recordings" is listed through Apps Script, files are saved on this device in pieces so a broken download can resume, played with speed control, loop, bookmarks and lock screen controls) ---------- */
 var RC={items:[],prog:{},have:{},dl:{},q:'',f:'All',cur:null,live:0,open:0,speed:2,gs:2,vid:0,fs:0,vt:0,prev:2,loop:null,rep:0,scrub:0,v:0,err:'',folder:'',pt:0,sv:0,busy:0,url:''};
 try{RC.items=JSON.parse(localStorage.getItem('hq-reclist')||'[]');RC.prog=JSON.parse(localStorage.getItem('hq-recprog')||'{}');RC.speed=+localStorage.getItem('hq-recspeed')||2;RC.gs=RC.speed;RC.folder=localStorage.getItem('hq-recfolder')||'';RC.v=+localStorage.getItem('hq-recv')||0}catch(e){}
@@ -430,7 +433,7 @@ function rcConfirmRemove(id){
    rcSave();rcRefresh();toast('Removed from this device')}).catch(function(e){toast(rcWhy(e))})}}
 /* ---------- UI: mini player ---------- */
 function rcMini(){
- var el=document.getElementById('rcmini'),it=RC.cur&&rcItem(RC.cur),show=!!it&&!RC.open&&!LBR;
+ var el=document.getElementById('rcmini'),it=RC.cur&&rcItem(RC.cur),show=!!it&&!RC.open;
  if(!el){el=document.createElement('div');el.id='rcmini';el.className='rc-mini';el.hidden=true;FR.appendChild(el)}
  FR.classList.toggle('hasmini',show);
  if(!show){el.hidden=true;return}
@@ -565,7 +568,7 @@ document.addEventListener('input',function(e){
  if(t.id==='rcq'){RC.q=t.value;rcDraw();return}
  if((t.id==='rcsc'||t.id==='rcsc2')&&RC.live){RC.scrub=Date.now();RA.currentTime=+t.value;if(t.id==='rcsc2')rcFsPing();rcTick(0)}});
 document.addEventListener('keydown',function(e){
- if(!RC.open||LBR)return;
+ if(!RC.open)return;
  var t=e.target;if(t&&(t.tagName==='INPUT'&&t.type!=='range'||t.tagName==='TEXTAREA'))return;
  if(document.querySelector('.sheet-bg'))return;
  if(e.key===' '){if(t&&t.tagName==='BUTTON')return;e.preventDefault();rcToggle()}

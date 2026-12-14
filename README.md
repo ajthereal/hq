@@ -19,14 +19,12 @@ Hosted on GitHub Pages. Data lives in a Google Sheet through `apps-script.gs`. W
 | `js/people.js` | people helpers, follow-up queue, contact log, WhatsApp/IG openers |
 | `js/lists.js` | Lists (Namelist) tab, promo finder |
 | `js/sample.js` | people helpers (`people` starts empty, filled by `buildPeople`), dates, lead and pace |
-| `js/content.js` | content and Notion pipeline data (CT, PL*) |
 | `js/today.js` | Today tab: rows, cards, schedule, quick add, day swipe |
 | `js/people-page.js` | People (Focus / My group) tab |
 | `js/monitoring.js` | Monitoring tab: team model, rhythm, meetings, report, nudges, focus |
-| `js/content-page.js` | Content tab, More (settings) page |
-| `js/library.js` | Library tab: EPUB/PDF reader, notes, read-aloud |
+| `js/more.js` | More (settings) page |
 | `js/recordings.js` | Recordings tab and player |
-| `js/genealogy.js` | nav lists (NAV, SIDE) and the Genealogy view |
+| `js/genealogy.js` | nav lists (NAV, SIDE) with the Library and Studio app links (LIB_URL, STUDIO_URL), and the Genealogy view |
 | `js/render.js` | renderNav, render, renderInner, add sheet |
 | `js/trips.js` | Trips tab |
 | `js/ui.js` | screen fit, theme, input handlers, complete task |
@@ -37,6 +35,8 @@ Hosted on GitHub Pages. Data lives in a Google Sheet through `apps-script.gs`. W
 | `js/chat.js` | Chat tab: threads (Leads, Meetings, Monitoring, System, Daily) read from the `notifs` tab, unread badge on the nav, Open and WhatsApp buttons |
 | `js/notify.js` | Notifications sheet (More > Settings), push sign-up on this device, deep links `?go=today`, `?go=monitoring`, `?go=person:<id>` |
 | `js/boot.js` | start-up, new day reload, new version notice |
+
+Library and Content (Studio) moved to their own apps, ajthereal/Library and ajthereal/studio; HQ links to them from the menu. Their Sheet tabs (books, bookprog, booknotes, bookshelf, pipeline, pipelinestatus, studio) and the Apps Script parts they use stay.
 
 ## Tests
 

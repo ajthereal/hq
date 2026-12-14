@@ -12,7 +12,7 @@ function syncDotSet(s){var d=document.getElementById('sdot');if(!d)return;d.data
 function cap(extra,quiet){return '<div class="capsule">'+syncDot(quiet)+'<button data-act="menu" aria-label="Menu">'+ic('dots',20)+'</button>'+(extra||'')+'</div>'}
 function capAdd(attr,label){return '<button '+attr+' aria-label="'+label+'">'+ic('plus',22)+'</button>'}
 /* top bar: left side is the back link (iPhone pages opened from More) or a quiet meta line */
-function fromMore(){return !wide()&&['content','trips','health','recordings','stock'].indexOf(tab)>-1}
+function fromMore(){return !wide()&&['trips','health','recordings','stock'].indexOf(tab)>-1}
 function metaTxt(t){return t||''}
 function topBar(meta,extra){var m=metaTxt(meta);
  var left=fromMore()?'<button class="backl" data-tab="more">'+ic('left',18)+'More</button>':'<div class="stats">'+(m?'<span class="meta-l">'+m+'</span>':'')+'</div>';

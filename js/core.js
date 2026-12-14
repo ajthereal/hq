@@ -61,5 +61,5 @@ function burst(host,big){if(REDUCE||!host)return;var n=big?18:10,r0=document.cre
 
 /* ---------- state ---------- */
 var TD=Math.floor((Date.now()+7*36e5)/864e5);
-var tab='today',sel=TD,collapsed={},teamTab='Focus',pview='Queue',pq='',pprod='',selPid=-1,ctSel=0,ctView='Board',mode='auto',theme='auto';
+var tab='today',sel=TD,collapsed={},teamTab='Focus',pview='Queue',pq='',pprod='',selPid=-1,mode='auto',theme='auto';
 var tasks=[];

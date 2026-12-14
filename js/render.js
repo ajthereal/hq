@@ -1,13 +1,13 @@
 /* Link to AJ's Claude Project "Log" */
 const LOG_URL='https://claude.ai/code/project/chan_01FiUoQ8sJweNmxrqjrNv38j';
 var PGRP=['work','people','lists'];
-function navOn(k){return tab===k||(k==='work'&&PGRP.indexOf(tab)>-1)||(k==='more'&&!wide()&&['content','trips','health','recordings','stock'].indexOf(tab)>-1)}
+function navOn(k){return tab===k||(k==='work'&&PGRP.indexOf(tab)>-1)||(k==='more'&&!wide()&&['trips','health','recordings','stock'].indexOf(tab)>-1)}
 function gseg(){return segc([['work','Focus'],['people','My group'],['lists','Lists']],tab,'data-tab','People views')}
 function renderNav(){
  var late=lateTasks().length,n=$('#nav');
  if(wide()){
-  n.innerHTML='<div class="side"><div class="brand">HQ</div>'+SIDE.map(function(g){return '<div class="grp">'+g[0]+'</div>'+g[1].map(function(x){return '<button class="it" data-tab="'+x[0]+'"'+(navOn(x[0])?' aria-current="page"':'')+'>'+ic(x[1],20)+x[2]+(x[0]==='today'&&late?'<span class="bd">'+late+'</span>':'')+(x[0]==='chat'&&chUnreadAll()?'<span class="bd">'+chUnreadAll()+'</span>':'')+'</button>'}).join('')}).join('')+'<div class="foot" style="padding:12px 0 0"><button class="it" data-tab="more"'+(tab==='more'?' aria-current="page"':'')+'>'+ic('gear',20)+'Settings &amp; sync</button></div></div>';return}
- n.innerHTML='<div class="in"><div class="pillnav">'+NAV.map(function(x){return '<button data-tab="'+x[0]+'"'+(navOn(x[0])?' aria-current="page"':'')+'>'+ic(x[1],22)+x[2]+(x[0]==='today'&&late?'<span class="bd" aria-label="'+late+' overdue">'+late+'</span>':'')+(x[0]==='chat'&&chUnreadAll()?'<span class="bd" aria-label="'+chUnreadAll()+' unread">'+chUnreadAll()+'</span>':'')+'</button>'}).join('')+'</div></div>'}
+  n.innerHTML='<div class="side"><div class="brand">HQ</div>'+SIDE.map(function(g){return '<div class="grp">'+g[0]+'</div>'+g[1].map(function(x){return '<button class="it" '+(x[3]?'data-app="'+x[3]+'" aria-label="Open the '+x[2]+' app"':'data-tab="'+x[0]+'"'+(navOn(x[0])?' aria-current="page"':''))+'>'+ic(x[1],20)+x[2]+(x[0]==='today'&&late?'<span class="bd">'+late+'</span>':'')+(x[0]==='chat'&&chUnreadAll()?'<span class="bd">'+chUnreadAll()+'</span>':'')+'</button>'}).join('')}).join('')+'<div class="foot" style="padding:12px 0 0"><button class="it" data-tab="more"'+(tab==='more'?' aria-current="page"':'')+'>'+ic('gear',20)+'Settings &amp; sync</button></div></div>';return}
+ n.innerHTML='<div class="in"><div class="pillnav">'+NAV.map(function(x){return '<button '+(x[3]?'data-app="'+x[3]+'" aria-label="Open the '+x[2]+' app"':'data-tab="'+x[0]+'"'+(navOn(x[0])?' aria-current="page"':''))+'>'+ic(x[1],22)+x[2]+(x[0]==='today'&&late?'<span class="bd" aria-label="'+late+' overdue">'+late+'</span>':'')+(x[0]==='chat'&&chUnreadAll()?'<span class="bd" aria-label="'+chUnreadAll()+' unread">'+chUnreadAll()+'</span>':'')+'</button>'}).join('')+'</div></div>'}
 function render(keep){
  if(tab!=='team')MONPICK='';
  try{renderInner(keep)}catch(e){
@@ -24,10 +24,9 @@ function renderInner(keep){
  FR.classList.toggle('wide',wide());
  renderNav();
  var y=SC.scrollTop;
- /* Library and Recordings read the device store the first time their tab is shown (each runs once) */
- if(tab==='library')lbInit();
+ /* Recordings reads the device store the first time its tab is shown (runs once) */
  if(tab==='recordings')rcInit();
- $('#app').innerHTML={today:today,work:work_,people:people_,team:team,trips:tripsPage,health:healthPage,stock:stockPage,chat:chatPage,lists:listsPage,content:content,library:libraryPage,recordings:recordingsPage,more:more}[tab]();
+ $('#app').innerHTML={today:today,work:work_,people:people_,team:team,trips:tripsPage,health:healthPage,stock:stockPage,chat:chatPage,lists:listsPage,recordings:recordingsPage,more:more}[tab]();
  $('#rail').hidden=true;
  if(PGRP.indexOf(tab)>-1){var hr=document.querySelector('#app .hrow');if(hr){var h1=hr.querySelector('h1');if(h1)h1.textContent='People';hr.insertAdjacentHTML('beforeend','<a class="chip" href="'+LOG_URL+'" target="_blank" rel="noopener" style="color:inherit;text-decoration:none">'+ic('chat',16)+'Log</a>');var col=wide()&&document.querySelector('#app .pwide>div');if(col)col.insertAdjacentHTML('afterbegin',gseg());else hr.insertAdjacentHTML('afterend',gseg())}}
  if(tab==='people')renderPeopleBody();

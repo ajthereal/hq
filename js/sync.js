@@ -7,7 +7,7 @@ function persisted(key,on){var o={};try{o=JSON.parse(localStorage.getItem(key)||
 var SYNCOK={},PEND=persisted('hq-pend',mgKeep),SERR={};
 /* WAT: when the last write of each tab started or ended, WIN: writes still running. A read that began before WAT, or while a write runs, is older than the save and is ignored */
 var WAT={},WIN={};
-var GUARDKEY={tasks:'hq-tasks2',people:'hq-people',habitlog:'hq-hlog',content:'hq-content',tripticks:'hq-tticks',top3:'hq-top3'};
+var GUARDKEY={tasks:'hq-tasks2',people:'hq-people',habitlog:'hq-hlog',tripticks:'hq-tticks',top3:'hq-top3'};
 var HASCACHE={};Object.keys(GUARDKEY).forEach(function(n){try{HASCACHE[n]=localStorage.getItem(GUARDKEY[n])!==null}catch(e){HASCACHE[n]=false}});
 /* the sync message shows once (5 s, tap to retry), then steps aside; the small sync dot and the reader footer keep a quiet Offline mark */
 var SBSEEN='',SBT=null;
@@ -60,7 +60,7 @@ document.addEventListener('visibilitychange',function(){
  if(document.visibilityState==='visible'&&HIDAT&&Date.now()-HIDAT>3000){HIDAT=0;appResumed()}});
 window.addEventListener('pageshow',function(e){if(e.persisted&&HIDAT&&Date.now()-HIDAT>3000){HIDAT=0;appResumed()}});
 function syncReason(j){if(!j||!j.error)return '';if(j.error==='token')return 'Secret code does not match, data is not synced.';if(j.error==='empty-refused')return 'The Sheet refused an empty save, your data in the Sheet is safe.';if(j.error==='bad-request')return 'Apps Script refused the data. Update the Apps Script from the HQ repo.';if(j.error==='not-loaded')return 'Data has not loaded from the Sheet, so saving is on hold.';if(j.error==='stale')return 'The Sheet changed while saving. HQ will try again.';return 'Sheet error'+(j.message?(': '+String(j.message).slice(0,60)):'')+'.'}
-var FLUSH={tasks:function(){pushTasks()},people:function(){savePeople()},habitlog:function(){saveHlog()},content:function(){saveCt()},top3:function(){saveTop3()},tripticks:function(){postTab('tripticks',TK.map(function(x){return {id:x}})).then(function(j){setSync(j.ok?'ok':'err')}).catch(function(){setSync('err')})}};
+var FLUSH={tasks:function(){pushTasks()},people:function(){savePeople()},habitlog:function(){saveHlog()},top3:function(){saveTop3()},tripticks:function(){postTab('tripticks',TK.map(function(x){return {id:x}})).then(function(j){setSync(j.ok?'ok':'err')}).catch(function(){setSync('err')})}};
 var _fetch0=window.fetch.bind(window);
 /* Sheet reads give up after 15 s (they count as a failure, so retries and the sync light do not hang). Writes and file parts are never aborted. */
 function _fetch(u,init){if(!CFG.url||String(u).indexOf(CFG.url)!==0||(init&&init.method&&init.method!=='GET')||/[?&]name=_file/.test(String(u)))return _fetch0(u,init);
@@ -91,7 +91,6 @@ var MG={
  people:{arr:function(){return RAW},cache:'hq-people',after:function(){buildPeople()},key:function(r){return r.id?'id:'+r.id:'nm:'+String(r.name||'').trim().toLowerCase()}},
  habitlog:{arr:function(){return HLOG},cache:'hq-hlog',key:function(r){return r.hid?'h:'+r.date+'|'+r.hid:mgId(r)}},
  top3:{arr:function(){return T3},cache:'hq-top3',key:function(r){return 't:'+r.date+'|'+r.pid}},
- content:{arr:function(){return CT},from:function(r,i){return normCt(r,i||0)},cache:'hq-content'},
  tripticks:{arr:function(){return TK},from:function(r){return r.id},to:function(x){return {id:x}},cache:'hq-tticks',key:function(r){return 'id:'+r.id}},
  listmembers:{key:function(r){return 'm:'+r.lid+'|'+r.pid}}
 };

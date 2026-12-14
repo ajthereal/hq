@@ -2,9 +2,11 @@
 var CFG={url:'',token:''};try{CFG=JSON.parse(localStorage.getItem('hq-sync')||'null')||CFG}catch(e){}
 var syncState=CFG.url?'idle':'off',pushT=null;
 /* ---- sync safety: never overwrite the Sheet with data that was not loaded from it, and say plainly when sync fails ---- */
-function persisted(key){var o={};try{o=JSON.parse(localStorage.getItem(key)||'{}')||{}}catch(e){}return new Proxy(o,{set:function(t,k,v){t[k]=v;try{localStorage.setItem(key,JSON.stringify(t))}catch(e){}return true}})}
+function persisted(key,on){var o={};try{o=JSON.parse(localStorage.getItem(key)||'{}')||{}}catch(e){}return new Proxy(o,{set:function(t,k,v){t[k]=v;try{localStorage.setItem(key,JSON.stringify(t))}catch(e){}if(on)on(k);return true}})}
 /* PEND and DIRTY are kept on the device, so an edit that was not sent yet (offline, or the app was closed too soon) is sent on the next start instead of being overwritten by the older Sheet copy */
-var SYNCOK={},PEND=persisted('hq-pend'),SERR={};
+var SYNCOK={},PEND=persisted('hq-pend',mgKeep),SERR={};
+/* WAT: when the last write of each tab started or ended, WIN: writes still running. A read that began before WAT, or while a write runs, is older than the save and is ignored */
+var WAT={},WIN={};
 var GUARDKEY={tasks:'hq-tasks2',people:'hq-people',habitlog:'hq-hlog',content:'hq-content',tripticks:'hq-tticks',top3:'hq-top3'};
 var HASCACHE={};Object.keys(GUARDKEY).forEach(function(n){try{HASCACHE[n]=localStorage.getItem(GUARDKEY[n])!==null}catch(e){HASCACHE[n]=false}});
 /* the sync message shows once (5 s, tap to retry), then steps aside; the small sync dot and the reader footer keep a quiet Offline mark */
@@ -65,15 +67,16 @@ function _fetch(u,init){if(!CFG.url||String(u).indexOf(CFG.url)!==0||(init&&init
  var ac=window.AbortController?new AbortController():null;if(!ac)return _fetch0(u,init);
  var t=setTimeout(function(){ac.abort()},15000),o=Object.assign({},init||{},{signal:ac.signal});
  return _fetch0(u,o).then(function(r){clearTimeout(t);return r},function(e){clearTimeout(t);throw e})}
-/* one request for many whole-tab reads. Old Apps Script: the answer has no tabs, so BATCH=false for this session and every tab is read on its own.
-   Each tab is then handed to the normal read path below (window.fetch) through PRE, so the sync checks run the same for both. */
-var BATCH=null,PRE={};
+/* one request for many whole-tab reads. Old Apps Script: the answer is JSON with no tabs, so BATCH=false for this session and every tab is read on its own.
+   An answer that is not JSON (a Google error or quota page) counts as a failed read for those tabs, batch stays on.
+   Each tab is then handed to the normal read path below (window.fetch) through PREB, so the sync checks run the same for both. PREBAT is when the batch read began. */
+var BATCH=null,PREB={},PREBAT=0;
 function batchRead(names){if(!CFG.url||BATCH===false)return Promise.resolve();
- INFL++;computeSync();var fin=function(){INFL=Math.max(0,INFL-1);computeSync()};
+ INFL++;computeSync();var fin=function(){INFL=Math.max(0,INFL-1);computeSync()},fail=function(){names.forEach(function(n){PREB[n]={netfail:1}})};PREBAT=Date.now();
  return _fetch(CFG.url+'?token='+encodeURIComponent(CFG.token)+'&name=tasks&names='+names.join(',')+'&days=400').then(function(r){return r.json().then(function(j){
   if(!j||!j.tabs){BATCH=false;return}
-  BATCH=true;names.forEach(function(n){var t=j.tabs[n];if(t&&!t.error&&Array.isArray(t.rows))PRE[n]=t})},function(){BATCH=false})},
-  function(){names.forEach(function(n){PRE[n]={netfail:1}})}).then(fin,fin)}
+  BATCH=true;names.forEach(function(n){var t=j.tabs[n];if(t&&!t.error&&Array.isArray(t.rows))PREB[n]=t})},fail)},
+  fail).then(fin,fin)}
 /* ---- merge on save: other tools (the journal, the quiz-leads sync, Claude) add rows to the same Sheet tabs. A save never
    overwrites the tab blindly: HQ reads the Sheet again, keeps every row added or changed there since HQ last read it,
    applies only the changes made on this device, then writes. Rows that came from elsewhere also show up here right away. ---- */
@@ -96,7 +99,10 @@ function mgCfg(n){var c=MG[n];if(!c&&XT[n])c=MG[n]={};if(!c)return null;
  if(XT[n]){if(!c.arr)c.arr=XT[n][1];if(!c.cache)c.cache=XT[n][0]}
  if(!c.key)c.key=mgId;if(!c.from)c.from=function(r){return r};if(!c.to)c.to=function(x){return x};return c}
 function mgBase(n){if(MGBASE[n])return MGBASE[n];try{var b=JSON.parse(localStorage.getItem('hq-base-'+n)||'null');if(b)MGBASE[n]=b;return b}catch(e){return null}}
-function mgSetBase(n,rows){MGBASE[n]=rows.map(mgStr);try{localStorage.setItem('hq-base-'+n,JSON.stringify(MGBASE[n]))}catch(e){lsFull()}}
+/* the base lives in memory. It goes to the device only while a save for that tab is waiting (PEND or DIRTY), so a save queued before a reload still finds it */
+function mgSetBase(n,rows){MGBASE[n]=rows.map(mgStr);mgKeep(n)}
+function mgKeep(n){var w=PEND[n]===true||(typeof DIRTY!=='undefined'&&DIRTY[n]===true);
+ try{if(!w)localStorage.removeItem('hq-base-'+n);else if(MGBASE[n])localStorage.setItem('hq-base-'+n,JSON.stringify(MGBASE[n]))}catch(e){if(w)lsFull()}}
 /* three-way merge: base = the Sheet as HQ last read it, local = this device now, remote = the Sheet now */
 function mgMerge(n,base,localEls,remote){var c=mgCfg(n),K=c.key,cmpS=function(r){return mgCanon(mgStr(c.to(c.from(r))))},cmpL=function(x){return mgCanon(mgStr(c.to(x)))};
  var local=localEls.map(function(x){return c.to(x)});
@@ -144,20 +150,21 @@ window.fetch=function(u,init){var t=tabOf(u,init);if(!t)return _fetch(u,init);va
   if(HASCACHE[n]){PEND[n]=true}else{SERR[n]='The '+n+' data has not loaded from the Sheet yet. Your last change was not sent, so the Sheet is not overwritten.';syncBanner()}
   return Promise.resolve(new Response(JSON.stringify({error:'not-loaded'}),{status:200}))}
  INFL++;computeSync();
- var fin=function(){INFL=Math.max(0,INFL-1);computeSync()},rq;
- try{var pre=t.k==='r'&&PRE[n];if(pre)delete PRE[n];
+ var fin=function(){INFL=Math.max(0,INFL-1);computeSync()},rq,t0=Date.now();
+ if(t.k==='w'){WAT[n]=t0;WIN[n]=(WIN[n]||0)+1;var wend=function(){WIN[n]=Math.max(0,WIN[n]-1);WAT[n]=Date.now()},wfin=fin;fin=function(){wend();wfin()}}
+ try{var pre=t.k==='r'&&PREB[n];if(pre){delete PREB[n];t0=PREBAT}
   rq=pre?(pre.netfail?Promise.reject(new TypeError('offline')):Promise.resolve(new Response(JSON.stringify(pre),{status:200}))):(t.k==='w'&&mgCfg(n)?mgWrite(n,init):_fetch(u,init))}catch(e){fin();throw e}
  var out=rq.then(function(r){
   return r.clone().json().then(function(j){
    if(t.k==='w'){if(j&&j.ok){PEND[n]=false;SERR[n]='';LASTOK=Date.now()}else{SERR[n]=syncReason(j);PEND[n]=(j&&j.error==='empty-refused')?false:true}syncBanner();return r}
    if(j&&j.error){SERR[n]=syncReason(j);syncBanner();return r}
    SERR[n]='';LASTOK=Date.now();syncBanner();
+   if(t0<(WAT[n]||0)||WIN[n]>0)return Promise.reject(new Error('older than the last save'));
    if(Array.isArray(j.rows)&&mgCfg(n)&&!PEND[n]&&!DIRTY[n])mgSetBase(n,j.rows);
    if(g){SYNCOK[n]=true;if(PEND[n]&&FLUSH[n]){PEND[n]=false;setTimeout(FLUSH[n],0);return Promise.reject(new Error('local edits pending'))}}
    return r},function(){return r})
  },function(err){if(t.k==='w'&&g)PEND[n]=true;SERR[n]='Offline or the Sheet cannot be reached. Changes are saved on this device and sent when you are connected.';syncBanner();throw err});
  out.then(fin,fin);return out};
-if(CFG.url)tasks=[];
-try{var _t=JSON.parse(localStorage.getItem('hq-tasks2')||'null');if(_t&&(_t.length||CFG.url))tasks=_t}catch(e){}
+try{var _t=JSON.parse(localStorage.getItem('hq-tasks2')||'null');if(Array.isArray(_t))tasks=_t}catch(e){}
 function setSync(){computeSync()}
 computeSync();

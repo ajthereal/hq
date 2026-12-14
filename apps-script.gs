@@ -1,6 +1,6 @@
 // HQ sync. Paste into script.google.com, change TOKEN, deploy as Web app.
 // After pasting a new version of this file you MUST re-deploy: Deploy > Manage deployments > Edit (pencil) > Version: New version > Deploy.
-// Otherwise the web app keeps running the old code and new actions (teamupdate, teamfocus, journalupdate, inboxadd, stockadd, stockmove) answer bad-request.
+// Otherwise the web app keeps running the old code and new actions (teamupdate, teamfocus, journalupdate, inboxadd, stockmove) answer bad-request.
 // New for the Stock tab: GET stockv2 (Products and Moves tabs) and POST stockmove. Both need this version to be redeployed.
 // Stock needs one more thing: run authDrive once after pasting, so the script may open the stock Sheet and save photos to Drive.
 const TOKEN = 'CHANGE-THIS-TO-YOUR-SECRET-CODE';
@@ -76,15 +76,31 @@ function phone_(v) {
   return d;
 }
 // days=N: teamdata drops snap rows older than N days (period = yyyy-mm-dd), treenodes drops snapshots older than N days (snap = sYYYYMMDDHHmm). History stays in the sheet.
+// When N is more than 62, rows of the last 62 days all come back, older ones only for the last snapshot date of each month
+// (treenodes: the last snapshot of each tree in each month), which is what the month pickers use.
 function recent_(n, rows, days) {
   if (!(days > 0) || (n !== 'teamdata' && n !== 'treenodes')) return rows;
-  const cut = Utilities.formatDate(new Date(Date.now() - days * 864e5), 'Asia/Jakarta', 'yyyy-MM-dd');
+  const cutAt = x => Utilities.formatDate(new Date(Date.now() - x * 864e5), 'Asia/Jakarta', 'yyyy-MM-dd');
+  const cut = cutAt(days), full = days > 62 ? cutAt(62) : cut;
+  const info = r => { // { d: yyyy-mm-dd or '', k: month group key, id: snapshot id } or null for rows that are always kept
+    if (n === 'teamdata') { if (r.type !== 'snap') return null; const d = String(r.period || '').slice(0, 10); return { d: d, k: d.slice(0, 7), id: d }; }
+    const sn = String(r.snap || ''), m = /^s(\d{4})(\d{2})(\d{2})/.exec(sn), d = m ? m[1] + '-' + m[2] + '-' + m[3] : '';
+    return { d: d, k: String(r.tree || '') + '|' + d.slice(0, 7), id: sn };
+  };
+  const last = {};
+  rows.forEach(r => { const x = info(r); if (x && /^\d{4}-\d{2}-\d{2}$/.test(x.d) && x.d < full && (!last[x.k] || x.id > last[x.k])) last[x.k] = x.id; });
   return rows.filter(r => {
-    let d;
-    if (n === 'teamdata') { if (r.type !== 'snap') return true; d = String(r.period || '').slice(0, 10); }
-    else { const m = /^s(\d{4})(\d{2})(\d{2})/.exec(String(r.snap || '')); d = m ? m[1] + '-' + m[2] + '-' + m[3] : ''; }
-    return !/^\d{4}-\d{2}-\d{2}$/.test(d) || d >= cut;
+    const x = info(r);
+    if (!x || !/^\d{4}-\d{2}-\d{2}$/.test(x.d)) return true;
+    return x.d >= full || (x.d >= cut && last[x.k] === x.id);
   });
+}
+// GET name=<tab>&tail=N: the header plus only the last N data rows of one tab (for append-only logs like notifs).
+function tail_(n, count) {
+  const s = sh_(n), last = s.getLastRow(), lc = s.getLastColumn();
+  if (last < 2 || lc < 1) return [];
+  const k = Math.min(count, last - 1), h = s.getRange(1, 1, 1, lc).getValues()[0];
+  return s.getRange(last - k + 1, 1, k, lc).getValues().map(r => { const o = {}; h.forEach((x, i) => { if (x) o[x] = String(r[i]); }); return o; });
 }
 function json_(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
 function doGet(e) {
@@ -109,6 +125,8 @@ function doGet(e) {
       });
       return json_({ ok: true, tabs: tabs });
     }
+    const tail = Math.floor(Number(e.parameter.tail) || 0);
+    if (tail > 0) return json_({ rows: tail_(e.parameter.name, tail) });
     return json_({ rows: recent_(e.parameter.name, read_(e.parameter.name), days) });
   } catch (err) { return json_({ error: 'server', message: String(err) }); }
 }
@@ -125,9 +143,11 @@ function doPost(e) {
   if (b.action === 'jfappend') { try { return json_(jfAppend_(b)); } catch (err) { return json_({ error: 'server', message: String(err) }); } }
   if (b.action === 'event') {
     // Add a meeting: default 2 hours on your main calendar (AJ Jonathan).
-    const st = new Date(b.date + 'T' + b.time + ':00+07:00');
-    CalendarApp.getDefaultCalendar().createEvent(b.title, st, new Date(st.getTime() + (b.minutes || 120) * 60000));
-    return json_({ ok: true });
+    try {
+      const st = new Date(b.date + 'T' + b.time + ':00+07:00');
+      CalendarApp.getDefaultCalendar().createEvent(b.title, st, new Date(st.getTime() + (b.minutes || 120) * 60000));
+      return json_({ ok: true });
+    } catch (err) { return json_({ error: 'server', message: String(err) }); }
   }
   // Stock moves: validated against the balances in the Moves tab, so it takes its own lock.
   if (b.action === 'stockmove') {
@@ -150,7 +170,7 @@ function doPost(e) {
       } finally { lock.releaseLock(); }
     } catch (err) { return json_({ error: 'server', message: String(err) }); }
   }
-  if (b.action === 'teamupdate' || b.action === 'teamfocus' || b.action === 'journalupdate' || b.action === 'inboxadd' || b.action === 'stockadd') {
+  if (b.action === 'teamupdate' || b.action === 'teamfocus' || b.action === 'journalupdate' || b.action === 'inboxadd') {
     try {
       ss_(); // make sure the sheet exists before taking the lock
       const lock = LockService.getScriptLock(); lock.waitLock(30000);
@@ -158,7 +178,6 @@ function doPost(e) {
         if (b.action === 'teamupdate') return json_(teamupdate_(b));
         if (b.action === 'teamfocus') return json_(teamfocus_(b));
         if (b.action === 'journalupdate') return json_(journalupdate_(b));
-        if (b.action === 'stockadd') return json_(stockadd_(b));
         return json_(inboxadd_(b));
       } finally { lock.releaseLock(); }
     } catch (err) { return json_({ error: 'server', message: String(err) }); }
@@ -285,6 +304,8 @@ function cols_(vals, names) { // header row -> column indexes (0-based), -1 if m
 // Genealogy PDF, parsed in HQ. people = [{lvl,name,title,bblk,gsv,ltsv,flex}] in PDF order.
 // teamdata: tov and pv rows of the period are updated in place (else appended), snap rows are appended; a same-day re-upload with b.replace first removes that day's snap rows.
 // treenodes: a new Team snapshot is appended (older snapshots stay).
+// When that day is already in teamdata but treenodes has no Team snapshot for it (a save that stopped halfway), the answer is
+// { error: 'exists', treeMissing: true, asof } and nothing is written. Sending the same request again with treeOnly: true writes only the tree.
 function teamupdate_(b) {
   const P = b.people, period = String(b.period || ''), asof = String(b.asof || '');
   if (!/^\d{4}-\d{2}$/.test(period) || !/^\d{4}-\d{2}-\d{2}$/.test(asof) || !Array.isArray(P) || !P.length) return { error: 'bad-request' };
@@ -316,7 +337,14 @@ function teamupdate_(b) {
   if (Object.keys(c).some(k => c[k] < 0)) return { error: 'server', message: 'teamdata needs the columns type, period, scope, value, note' };
   const old = [];
   for (let r = 1; r < vals.length; r++) if (String(vals[r][c.type]) === 'snap' && day_(vals[r][c.period]) === asof) old.push(r + 1);
-  if (old.length && !b.replace) return { error: 'exists' };
+  const tr = teamtreeRead_(), treeHas = teamtreeHas_(tr, asof);
+  if (b.treeOnly) {
+    if (!old.length) return { error: 'not-found', message: 'This day is not in teamdata yet, so save the whole PDF instead' };
+    if (treeHas) return { error: 'exists' };
+    const nt = teamtreeWrite_(tr, P, asof, fmt);
+    return { ok: true, treeOnly: true, people: P.length, nodes: nt, org: fmt(org) };
+  }
+  if (old.length && !b.replace) return treeHas ? { error: 'exists' } : { error: 'exists', treeMissing: true, asof: asof };
   backup_('teamdata');
   // same-day re-upload with new numbers: drop that day's snap rows, one deleteRows call per block of rows next to each other (bottom up), then reread
   if (old.length) {
@@ -325,26 +353,47 @@ function teamupdate_(b) {
   }
   const at = {};
   for (let r = 1; r < vals.length; r++) { const ty = String(vals[r][c.type]); if (ty === 'tov' || ty === 'pv') at[ty + '|' + day_(vals[r][c.period]).slice(0, 7) + '|' + vals[r][c.scope]] = r + 1; }
-  const add = [], n = { tov: [0, 0], pv: [0, 0] };
+  const add = [], n = { tov: [0, 0], pv: [0, 0] }, upd = [];
   const mk = (ty, per, sc, v, nt) => { const row = new Array(vals[0].length).fill(''); row[c.type] = ty; row[c.period] = per; row[c.scope] = sc; row[c.value] = v; row[c.note] = nt; return row; };
   want.forEach(w => {
     const k = w.type + '|' + period + '|' + w.scope;
-    if (at[k]) {
-      t.getRange(at[k], c.value + 1).setNumberFormat('@').setValue(w.value);
-      t.getRange(at[k], c.note + 1).setNumberFormat('@').setValue(w.note); n[w.type][0]++;
-    } else { add.push(mk(w.type, period, w.scope, w.value, w.note)); n[w.type][1]++; }
+    if (at[k]) { upd.push([at[k], w.value, w.note]); n[w.type][0]++; }
+    else { add.push(mk(w.type, period, w.scope, w.value, w.note)); n[w.type][1]++; }
   });
+  // rows that already exist: one write per column over the rows touched, instead of two calls per row
+  if (upd.length) {
+    const lo = Math.min.apply(null, upd.map(u => u[0])), hi = Math.max.apply(null, upd.map(u => u[0]));
+    [[c.value, 1], [c.note, 2]].forEach(x => {
+      const col = vals.slice(lo - 1, hi).map(r => [r[x[0]]]);
+      upd.forEach(u => { col[u[0] - lo][0] = u[x[1]]; });
+      const g0 = t.getRange(lo, x[0] + 1, col.length, 1); g0.setNumberFormat('@'); g0.setValues(col);
+    });
+  }
   P.forEach(p => add.push(mk('snap', asof, p.name, fmt(p.gsv),
     JSON.stringify({ lvl: p.lvl, title: p.title, ltsv: p.lvl === 0 ? null : p.ltsv, bblk: p.bblk, flex: p.flex == null ? null : p.flex }))));
   const g = t.getRange(t.getLastRow() + 1, 1, add.length, vals[0].length);
   g.setNumberFormat('@'); g.setValues(add);
 
   // treenodes: new Team snapshot
-  const HEAD = ['snap', 'id', 'name', 'parent', 'tree', 'status', 'hq', 'past', 'last', 'psv', 'gsv', 'bblk', 'ltsv', 'flex'];
+  const nodes = teamtreeWrite_(tr, P, asof, fmt);
+  return { ok: true, people: P.length, tov: n.tov, pv: n.pv, snap: P.length, nodes: nodes, org: fmt(org) };
+}
+const TREE_HEAD = ['snap', 'id', 'name', 'parent', 'tree', 'status', 'hq', 'past', 'last', 'psv', 'gsv', 'bblk', 'ltsv', 'flex'];
+function teamtreeRead_() {
   const tn = sh_('treenodes');
   let tv = tn.getLastRow() ? tn.getDataRange().getValues() : [];
-  if (!tv.length || !String(tv[0][0]).trim()) { tn.getRange(1, 1, 1, HEAD.length).setNumberFormat('@').setValues([HEAD]); tv = [HEAD]; }
-  const tc = cols_(tv, HEAD), ncol = tv[0].length, prev = {};
+  if (!tv.length || !String(tv[0][0]).trim()) { tn.getRange(1, 1, 1, TREE_HEAD.length).setNumberFormat('@').setValues([TREE_HEAD]); tv = [TREE_HEAD]; }
+  return { tn: tn, tv: tv, tc: cols_(tv, TREE_HEAD) };
+}
+// true when treenodes already has a Team snapshot for that day (snap ids are s + yyyymmddhhmm)
+function teamtreeHas_(tr, asof) {
+  const pre = 's' + asof.replace(/-/g, '');
+  for (let r = 1; r < tr.tv.length; r++) if (String(tr.tv[r][tr.tc.tree]) === 'team' && String(tr.tv[r][tr.tc.snap]).indexOf(pre) === 0) return true;
+  return false;
+}
+// Appends one Team snapshot in a single setValues. People keep their id from the last snapshot. Returns the number of rows.
+function teamtreeWrite_(tr, P, asof, fmt) {
+  const tn = tr.tn, tv = tr.tv, tc = tr.tc, ncol = tv[0].length, prev = {};
   let lastSnap = '';
   for (let r = 1; r < tv.length; r++) if (String(tv[r][tc.tree]) === 'team') lastSnap = String(tv[r][tc.snap]);
   for (let r = 1; r < tv.length; r++) if (String(tv[r][tc.tree]) === 'team' && String(tv[r][tc.snap]) === lastSnap) prev[String(tv[r][tc.name])] = { id: String(tv[r][tc.id]), hq: String(tv[r][tc.hq]) };
@@ -359,7 +408,7 @@ function teamupdate_(b) {
   });
   const g2 = tn.getRange(tn.getLastRow() + 1, 1, nodes.length, ncol);
   g2.setNumberFormat('@'); g2.setValues(nodes);
-  return { ok: true, people: P.length, tov: n.tov, pv: n.pv, snap: P.length, nodes: nodes.length, org: fmt(org) };
+  return nodes.length;
 }
 // Monitoring focus: who AJ watches this month. One teamdata row: type focus, period yyyy-mm, scope yyyy-mm, note = JSON array of names.
 // The row for the month is updated in place (else appended). Nothing else in the tab is touched.
@@ -436,7 +485,6 @@ function inboxadd_(b) {
 // ---- Stock: the Nu Skin stock in/out log lives in its own Sheet, tab "Log". It is append-only. ----
 const STOCK_SHEET = '18ZL4A9UFj0FwvnR4uPqemzCuYcSGx1aDzIc6RnnpM_Y';
 const STOCK_FOLDER = '1j3IlplvrCgFPTG1cpXXGKVpvcNWaPvAI';
-const STOCK_HEAD = ['Logged at', 'Date', 'Type', 'Invoice', 'Customer', 'Ordered via', 'Items', 'Location', 'Photo link', 'Status', 'Notes', 'Entry ID'];
 function stocktab_() {
   const t = SpreadsheetApp.openById(STOCK_SHEET).getSheetByName('Log');
   if (!t) throw new Error('The stock Sheet has no tab called Log');
@@ -452,55 +500,6 @@ function stocklog_() {
   if (v.length < 2) return { rows: [] };
   const h = v[0].map(x => String(x).trim());
   return { rows: v.slice(1).filter(r => r.some(x => String(x).trim() !== '')).map(r => { const o = {}; h.forEach((k, i) => { if (k) o[k] = stockcell_(r[i], k); }); return o; }) };
-}
-// Type ORDER = an order placed on the Nu Skin website (ids ORD-001...). It is closed by a later IN or OUT row whose Notes say "closes ORD-xxx".
-// POST stockadd: {type (ORDER, IN or OUT), date, invoice, customer, orderedVia, items, location, notes, closes?, photo?:{name,mime,base64}}
-function stockadd_(b) {
-  const type = String(b.type || '').toUpperCase(), date = String(b.date || '');
-  const txt = (k, n) => String(b[k] == null ? '' : b[k]).trim().slice(0, n || 500);
-  if (type !== 'IN' && type !== 'OUT' && type !== 'ORDER') return { error: 'bad-request', message: 'Type must be ORDER, IN or OUT' };
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return { error: 'bad-request', message: 'The date is not valid' };
-  const customer = txt('customer', 200), items = txt('items', 1000);
-  if (!customer) return { error: 'bad-request', message: 'Customer is empty' };
-  if (!items) return { error: 'bad-request', message: 'Items is empty' };
-  const closes = txt('closes', 20).toUpperCase();
-  if (closes && !/^(IN|ORD)-\d+$/.test(closes)) return { error: 'bad-request', message: 'The IN or ORD number is not valid' };
-  if (closes && type === 'ORDER') return { error: 'bad-request', message: 'An order cannot close another entry' };
-  const prefix = type === 'ORDER' ? 'ORD' : type, loc0 = txt('location', 200);
-  if (type === 'ORDER' && ['Jakarta Showcase', 'WIC Alam Sutera', 'Delivery: my home', 'Delivery: client direct'].indexOf(loc0) < 0) return { error: 'bad-request', message: 'Pick a pickup place or a delivery option' };
-  if (closes && /^ORD-/.test(closes) && type === 'OUT' && loc0 !== 'Delivery: client direct') return { error: 'bad-request', message: 'Only a client direct delivery can close an order with an OUT' };
-  const t = stocktab_(), v = t.getDataRange().getValues(), c = cols_(v, STOCK_HEAD);
-  if (Object.keys(c).some(k => c[k] < 0)) return { error: 'server', message: 'The Log tab needs the columns ' + STOCK_HEAD.join(', ') };
-  let max = 0, found = false;
-  for (let r = 1; r < v.length; r++) {
-    const id = String(v[r][c['Entry ID']]).trim(), m = /^(IN|OUT|ORD)-(\d+)$/.exec(id);
-    if (m && m[1] === prefix) max = Math.max(max, Number(m[2]));
-    if (closes && id === closes && String(v[r][c['Type']]).trim().toUpperCase() === (closes.indexOf('ORD-') === 0 ? 'ORDER' : 'IN')) found = true;
-  }
-  if (closes && !found) return { error: 'not-found', message: closes + ' is not in the Log' };
-  const id = prefix + '-' + ('00' + (max + 1)).slice(-3);
-  let link = '';
-  if (b.photo && b.photo.base64) {
-    const safe = s => String(s).replace(/[\\/:*?"<>|]+/g, '-').trim();
-    const name = safe(b.photo.name || (date + ' ' + type + ' ' + (txt('invoice', 60) || id) + '.jpg')).slice(0, 120);
-    const blob = Utilities.newBlob(Utilities.base64Decode(String(b.photo.base64)), String(b.photo.mime || 'image/jpeg'), name);
-    link = DriveApp.getFolderById(STOCK_FOLDER).createFile(blob).getUrl();
-  }
-  let notes = txt('notes', 1000);
-  if (closes) notes = (notes ? notes + '; ' : '') + 'closes ' + closes;
-  const row = new Array(v[0].length).fill('');
-  const put = (k, x) => { row[c[k]] = x; };
-  put('Logged at', now_('yyyy-MM-dd HH:mm')); put('Date', date); put('Type', type); put('Invoice', txt('invoice', 100));
-  put('Customer', customer); put('Ordered via', txt('orderedVia', 100)); put('Items', items);
-  put('Location', loc0 || (type === 'IN' ? 'WIC Alam Sutera' : '')); put('Photo link', link);
-  const toOrder = closes && /^ORD-/.test(closes);
-  put('Status', type === 'ORDER' ? (/^Delivery/.test(loc0) ? 'Waiting for delivery' : 'Waiting for pickup')
-    : type === 'IN' ? (toOrder && loc0 === 'Home' ? 'Arrived home, not handed over' : 'Picked up, not handed over')
-    : (toOrder ? 'Delivered to client' : 'Handed over')); put('Notes', notes); put('Entry ID', id);
-  const g = t.getRange(t.getLastRow() + 1, 1, 1, v[0].length);
-  g.setNumberFormat('@'); g.setValues([row]);
-  const o = {}; STOCK_HEAD.forEach(k => { o[k] = String(row[c[k]]); });
-  return { ok: true, id: id, row: o };
 }
 
 // ---- Stock v2: where every item is. Tabs "Products" and "Moves" in the same stock Sheet. Moves is append-only, balances are always added up from it. ----

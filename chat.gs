@@ -14,7 +14,8 @@ const HQC_TZ = 'Asia/Jakarta';
 const HQC_KINDS = ['leads', 'meetings', 'monitoring', 'system', 'daily'];
 const HQC_OLD_JOBS = ['hqFollowupPush', 'tgMorning', 'tgMidday', 'tgEvening'];
 
-// Returns true when the message is in HQ Chat (and, if push was asked, the phone push went out). Returns false if the push failed. Never throws.
+// Returns true when the message is in HQ Chat (and, if push was asked, the phone push went out). Returns false if the push failed.
+// Throws when the row itself could not be written to the notifs tab, so a broken Sheet is never silent. Callers that must keep going catch it.
 function hqChat(kind, title, body, url, push) {
   kind = HQC_KINDS.indexOf(kind) > -1 ? kind : 'system';
   title = hqcPlain_(title).slice(0, 120) || 'HQ';
@@ -71,7 +72,7 @@ function hqcAppend_(title, body, url, status, reason, kind) {
     lock = LockService.getScriptLock(); lock.tryLock(20000);
     const s = hqcSheet_();
     s.getRange(s.getLastRow() + 1, 1, 1, 7).setNumberFormat('@').setValues([[hqcNow_(), title, String(body).slice(0, 1500), hqcUrl_(url), status, String(reason || '').slice(0, 200), kind]]);
-  } catch (e) { Logger.log('hqChat could not write the row: ' + e); }
+  } catch (e) { Logger.log('hqChat could not write the row: ' + e); throw new Error('HQ Chat could not write to the notifs tab: ' + String((e && e.message) || e)); }
   finally { try { if (lock) lock.releaseLock(); } catch (e2) {} }
 }
 function hqcTagKind_(title, body, kind) {

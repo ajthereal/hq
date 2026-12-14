@@ -1,4 +1,6 @@
-// WHAT'S NEW (10 Dec 2026): quiz leads sync every 5 minutes, William's leads count as Tien, a ready WhatsApp opener
+// WHAT'S NEW (14 Dec 2026): Telegram is gone, every message goes to HQ Chat. Quiz leads sync every 10 minutes.
+// After pasting all files, pick hqAuditSetup and tap Run once: it clears old triggers and sets the jobs again.
+// Earlier (10 Dec 2026): quiz leads sync, William's leads count as Tien, a ready WhatsApp opener
 // for each of your own leads (tap the push), chase reminders for leads you have not contacted (leadChase), one evening
 // summary of team leads instead of a message every run (teamLeadsEvening), speed-to-lead in the Monday digest, and a
 // Sunday Team digest in HQ Chat, Monitoring (teamDigest).
@@ -6,22 +8,22 @@
 //
 // HQ automations: free, rule-based jobs that replace the paid AI routines. No AI is called anywhere in this file.
 // Add this as a third file ("automations") in the same Apps Script project as apps-script.gs and telegram.gs.
-// It reuses ss_(), sh_(), read_(), tgSend_() and tgEsc_() from those files, so telegramSetup must already have worked.
+// It reuses ss_(), sh_(), read_() and tgEsc_() from those files, and hqChat() from chat.gs.
 //
 // SETUP (iPhone or iPad, Safari, script.google.com):
 // 1. Open your HQ Apps Script project. Tap the + next to Files, choose Script, name it "automations".
 // 2. Paste this whole file into it and save.
 // 3. Left menu, Project Settings, Script Properties, Add script property:
-//      GITHUB_TOKEN = a GitHub token that can read and write the repos ajthereal/Brain, ajthereal/brain-private
-//      and ajthereal/ST-Kit (a fine-grained token with Contents: read and write). Needed only for jobs 6 and 7.
-//    Without it the inbox and backup jobs just send you one Telegram line saying so. Everything else works without it.
+//      GITHUB_TOKEN = a GitHub token that can read and write your private repos
+//      (a fine-grained token with Contents: read and write). Needed only for jobs 6 and 7.
+//    Without it the inbox and backup jobs just send you one HQ Chat line saying so. Everything else works without it.
 // 4. Go back to the editor, pick automationsSetup in the function menu, tap Run. Approve the permissions
-//    (Gmail, Calendar, Drive, Sheets, external requests). You get a Telegram test line when it is done.
-// 5. If a job ever breaks, you get a Telegram line "<job> failed: <why>". Nothing fails silently.
+//    (Gmail, Calendar, Drive, Sheets, external requests). You get a line in HQ Chat when it is done.
+// 5. If a job ever breaks, you get an HQ Chat line "<job> failed: <why>" and Google's own failure email. Nothing fails silently.
 // Running automationsSetup again is safe: it only replaces this file's own triggers.
 //
 // Jobs and times (Asia/Jakarta):
-//   quizLeadsSync   every 5 min    Cek Sinyal Badan leads into HQ people, push with a WhatsApp opener for your own leads
+//   quizLeadsSync   every 10 min   Cek Sinyal Badan leads into HQ people, push with a WhatsApp opener for your own leads
 //   leadChase       every 30 min   reminds you (max 2 pushes per lead) when your own quiz lead is not contacted yet
 //   teamLeadsEvening daily 21:00   one quiet summary of today's leads for other coaches
 //   quizLeadsDigest Monday 08:40   last week's quiz leads by coach, plus your speed to lead
@@ -34,9 +36,6 @@
 //   devotion        daily 06:14    Psalm of the day, one question, one prayer prompt
 //   instagramNudge  daily 11:45    Story idea (and Reel on Mon, Wed, Fri)
 //   teamNudge       daily 09:30    Monitoring nudges, sent only when something needs you (also as HQ pushes with notify.gs)
-//
-// teamDataAgeLine_() is for the morning message. In telegram.gs, inside tgMorning(), add after the
-// "Goal:" line and before tgSend_:   const age = teamDataAgeLine_(); if (age) lines.push(tgEsc_(age));
 
 const AU_TZ = 'Asia/Jakarta';
 const AU_QUIZ_ID = '1yHdiK7L0D8T37zbj6ZB-NBk6dZMbjvdrdQKgliL9ZsQ';
@@ -46,10 +45,11 @@ const AU_JOBS = ['quizLeadsSync', 'quizLeadsDigest', 'statementWatch', 'pscCoach
   'leadChase', 'teamLeadsEvening', 'teamDigest'];
 
 // ---------- setup ----------
-function automationsSetup() {
+// silent true (used by hqAuditSetup) skips the "Automations are on" line.
+function automationsSetup(silent) {
   ScriptApp.getProjectTriggers().forEach(t => { if (AU_JOBS.indexOf(t.getHandlerFunction()) > -1) ScriptApp.deleteTrigger(t); });
   const daily = (fn, h, m) => ScriptApp.newTrigger(fn).timeBased().everyDays(1).atHour(h).nearMinute(m).inTimezone(AU_TZ).create();
-  ScriptApp.newTrigger('quizLeadsSync').timeBased().everyMinutes(5).create();
+  ScriptApp.newTrigger('quizLeadsSync').timeBased().everyMinutes(10).create();
   ScriptApp.newTrigger('leadChase').timeBased().everyMinutes(30).create();
   daily('teamLeadsEvening', 21, 0);
   ScriptApp.newTrigger('teamDigest').timeBased().onWeekDay(ScriptApp.WeekDay.SUNDAY).atHour(9).nearMinute(13).inTimezone(AU_TZ).create();
@@ -62,7 +62,28 @@ function automationsSetup() {
   daily('devotion', 6, 14);
   daily('instagramNudge', 11, 45);
   daily('teamNudge', 9, 30);
-  au_chat_('auto', 'system', 'Automations are on', 'Automations are on: ' + AU_JOBS.length + ' jobs scheduled. Quiz leads sync every 5 minutes, lead chase every 30 minutes.', false);
+  if (silent !== true) au_chat_('auto', 'system', 'Automations are on', 'Automations are on: ' + AU_JOBS.length + ' jobs scheduled. Quiz leads sync every 10 minutes, lead chase every 30 minutes.', false);
+}
+
+// Run once after pasting the 14 Dec files. Safe to run again.
+// 1. Deletes every trigger whose function is gone (the old Telegram inbox and digests, the follow-up push, anything else removed).
+// 2. Sets the automation and meeting brief triggers again (each setup first removes its own, so nothing doubles).
+// 3. Sends one quiet line to HQ Chat, System, with the triggers that are now scheduled.
+const AU_GONE = ['tgInbox', 'tgMorning', 'tgMidday', 'tgEvening', 'hqFollowupPush'];
+function hqAuditSetup() {
+  const g = typeof globalThis !== 'undefined' ? globalThis : this, gone = [];
+  ScriptApp.getProjectTriggers().forEach(t => {
+    const fn = t.getHandlerFunction();
+    if (AU_GONE.indexOf(fn) > -1 || typeof g[fn] !== 'function') { ScriptApp.deleteTrigger(t); gone.push(fn); }
+  });
+  automationsSetup(true);
+  if (typeof g.tgPlusSetup === 'function') g.tgPlusSetup(true);
+  const count = {};
+  ScriptApp.getProjectTriggers().forEach(t => { const fn = t.getHandlerFunction(); count[fn] = (count[fn] || 0) + 1; });
+  const list = Object.keys(count).sort().map(k => k + (count[k] > 1 ? ' x' + count[k] : '')).join(', ');
+  const line = 'Triggers set: ' + list + '.' + (gone.length ? ' Removed old: ' + gone.join(', ') + '.' : ' Nothing old to remove.');
+  Logger.log(line);
+  hqChat('system', 'Triggers set', line, '?go=chat:system', false);
 }
 
 // ---------- shared helpers ----------
@@ -71,13 +92,14 @@ function au_run_(name, fn) {
   catch (e) {
     const why = String((e && e.message) || e).slice(0, 300);
     try { au_chat_('auto', 'system', name + ' failed', tgEsc_(name + ' failed: ' + why), true, '?go=chat'); } catch (e2) { Logger.log(name + ' failed: ' + why + ' (and the message failed: ' + e2 + ')'); }
+    throw e; // so Google's own "trigger failed" email goes out too
   }
 }
-// One door for outbound messages. HQ Chat (chat.gs) when it is pasted in, the old Telegram message until then.
-// text is Telegram HTML (hqChat strips the tags). push true buzzes the phone.
+// One door for outbound messages: HQ Chat (chat.gs). tgKind is no longer used, it stays so the calls did not change.
+// text may hold simple HTML (hqChat strips the tags). push true buzzes the phone.
 function au_chat_(tgKind, kind, title, text, push, url) {
-  if (typeof hqChat === 'function') { hqChat(kind, title, text, url || '?go=chat:' + kind, !!push); return; }
-  tgSend_(tgKind, text);
+  if (typeof hqChat !== 'function') throw new Error('chat.gs is not in the project, so the message "' + title + '" could not be sent');
+  hqChat(kind, title, text, url || '?go=chat:' + kind, !!push);
 }
 function au_fmt_(d, p) { return Utilities.formatDate(d, AU_TZ, p); }
 function au_today_() { return au_fmt_(new Date(), 'yyyy-MM-dd'); }
@@ -169,7 +191,7 @@ function au_quizLeadsSync_() {
   }
   if (!own.length && !team.length) return;
 
-  const errs = [], ownLines = [], teamLines = [], chase = [];
+  const errs = [], chase = [];
   if (own.length) {
     const lock = LockService.getScriptLock(); lock.waitLock(30000);
     try {
@@ -210,7 +232,6 @@ function au_quizLeadsSync_() {
             L.state = 'baru'; L.id = id;
           }
           au_setCell_(qs, L.row, 25, 'Ya ' + today); // only after the HQ write worked
-          ownLines.push('• ' + tgEsc_(nama) + ' (coach ' + tgEsc_(L.coach) + ') — skor ' + tgEsc_(total) + '/100, mau ' + tgEsc_(mau) + ' — ' + L.state);
           L.nama = nama; L.total = total; L.mau = mau; L.saved = true;
           L.wa = wa; L.area = au_weakest_(r); L.opener = au_opener_(r);
           chase.push(L);
@@ -222,27 +243,18 @@ function au_quizLeadsSync_() {
       }
     } finally { lock.releaseLock(); }
   }
-  team.forEach(L => {
-    const r = L.r;
-    teamLines.push('• ' + tgEsc_(au_one_(r[5]) || 'Tanpa nama') + ' — coach ' + tgEsc_(L.coach || 'belum ditentukan') + ', skor ' + tgEsc_(au_one_(r[10])) + '/100, mau ' + tgEsc_(au_one_(r[9])));
-  });
-  if (typeof hqChat === 'function') {
-    // one live push per new lead of mine, the coach is always in the text
-    own.filter(L => L.saved).forEach(L => {
-      const coach = L.coach || 'not set';
-      const url = L.wa ? au_wa_(L.wa, L.opener) : (L.id ? '?go=person:' + encodeURIComponent(L.id) : '?go=people');
-      hqChat('leads', 'New lead: ' + L.nama, 'Coach ' + coach + ' · score ' + L.total + '/100 · weakest: ' + L.area + ' · wants ' + L.mau +
-        (L.wa ? ' · tap to open WhatsApp with your opener' : ' · no WhatsApp number, opener is in HQ Chat'), url, true);
+  // one live push per new lead of mine, the coach is always in the text
+  own.filter(L => L.saved).forEach(L => {
+    const coach = L.coach || 'not set';
+    const url = L.wa ? au_wa_(L.wa, L.opener) : (L.id ? '?go=person:' + encodeURIComponent(L.id) : '?go=people');
+    try {
+      au_chat_('leads', 'leads', 'New lead: ' + L.nama, 'Coach ' + coach + ' · score ' + L.total + '/100 · weakest: ' + L.area + ' · wants ' + L.mau +
+        (L.wa ? ' · tap to open WhatsApp with your opener' : ' · no WhatsApp number, opener is in HQ Chat'), true, url);
       // quiet copy of the opener, to copy or edit later
-      hqChat('leads', 'Opener for ' + L.nama, L.opener + (L.wa ? '\nOpen WhatsApp: ' + au_wa_(L.wa) : '\nNo WhatsApp number in the quiz.'), url, false);
-    });
-    // other coaches' leads: no message per run any more, teamLeadsEvening sends one summary at 21:00
-  } else {
-    const parts = [];
-    if (ownLines.length) parts.push('<b>Leads kamu (masuk CRM)</b>\n' + ownLines.join('\n'));
-    if (teamLines.length) parts.push('<b>Leads tim (info saja)</b>\n' + teamLines.join('\n'));
-    if (parts.length) tgSend_('leads', parts.join('\n\n'));
-  }
+      au_chat_('leads', 'leads', 'Opener for ' + L.nama, L.opener + (L.wa ? '\nOpen WhatsApp: ' + au_wa_(L.wa) : '\nNo WhatsApp number in the quiz.'), false, url);
+    } catch (e) { errs.push(L.nama + ' saved, but the message failed: ' + ((e && e.message) || e)); }
+  });
+  // other coaches' leads: no message per run, teamLeadsEvening sends one summary at 21:00
   team.forEach(L => { au_setCell_(qs, L.row, 25, 'Lewati (coach lain)'); }); // after the message went out
   if (errs.length) throw new Error(errs.length + ' lead(s) not saved: ' + errs.join('; '));
 }
@@ -385,13 +397,16 @@ function au_speedLine_(s, e) {
 }
 
 // ---------- 3. card statements ----------
+// Card issuers: [sender address, name shown, optional subject word the mail must have]. Kept out of the public repo.
+const AU_CARDS = []; // filled in the copy Claude sends you
 function statementWatch() { au_run_('statementWatch', au_statementWatch_); }
 function au_statementWatch_() {
-  const banks = [['kartukreditbca@bca.co.id', 'BCA'], ['creditcard.estatement@cimbniaga.co.id', 'CIMB Niaga'], ['uobicard@e-statement.id', 'UOB'], ['estatement@kartukredit.bri.co.id', 'BRI']];
-  const q = 'newer_than:1d ((from:kartukreditbca@bca.co.id subject:Statement) OR from:creditcard.estatement@cimbniaga.co.id OR from:uobicard@e-statement.id OR from:estatement@kartukredit.bri.co.id OR subject:"Jatuh Tempo" OR subject:"Billing Statement" OR subject:"Lembar Tagihan")';
+  const banks = AU_CARDS;
+  const from = banks.map(x => x[2] ? '(from:' + x[0] + ' subject:' + x[2] + ')' : 'from:' + x[0]);
+  const q = 'newer_than:2d (' + from.concat(['subject:"Jatuh Tempo"', 'subject:"Billing Statement"', 'subject:"Lembar Tagihan"']).join(' OR ') + ')';
   const p = PropertiesService.getScriptProperties();
   let seen = []; try { seen = JSON.parse(p.getProperty('AU_STMT_SEEN') || '[]'); } catch (e) { seen = []; }
-  const found = [], cutoff = Date.now() - 36 * 36e5;
+  const found = [], cutoff = Date.now() - 60 * 36e5; // runs can be about 25 hours apart, so look back 60 hours (seen stops doubles)
   GmailApp.search(q, 0, 30).forEach(t => t.getMessages().forEach(m => {
     const id = m.getId(); if (seen.indexOf(id) > -1 || m.getDate().getTime() < cutoff) return;
     const from = String(m.getFrom()).toLowerCase(), subj = m.getSubject() || '';
@@ -629,7 +644,7 @@ function au_instagram_send_() {
 }
 
 // ---------- 10. morning extra ----------
-// Returns a line for tgMorning, or "" when the team data is fresh. Never throws.
+// Returns a line for the Sunday team digest, or "" when the team data is fresh. Never throws.
 function teamDataAgeLine_() {
   try {
     let newest = '';
@@ -702,16 +717,12 @@ function au_teamNudge_() {
     lines.push('Org TOV is at ' + Math.round(org / (orgGoal * frac) * 100) + '% of pace (' + au_n_(org) + ' of ' + au_n_(orgGoal) + '). Needs ' + au_n_((orgGoal - org) / left) + ' a day.');
   if (age >= 2) lines.push('Team data is ' + age + ' days old. Upload the Genealogy PDF in HQ.');
   if (!lines.length) return;
-  const cap = lines.slice(0, 8);
-  if (typeof hqChat === 'function') {
-    // live push only for stale team data, everything else lands quietly in HQ Chat as one message
-    const plain = x => String(x).replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
-    const stale = lines.filter(l => /^Team data is \d+ days old/.test(plain(l))), rest = lines.filter(l => stale.indexOf(l) < 0);
-    if (rest.length) hqChat('monitoring', 'Monitoring', rest.join('\n'), '?go=monitoring', false);
-    stale.forEach(l => hqChat('monitoring', 'Monitoring', plain(l), '?go=monitoring', true));
-  } else {
-    tgSend_('teamnudge', '<b>Monitoring: ' + lines.length + (lines.length === 1 ? ' thing needs' : ' things need') + ' you</b>\n' + cap.join('\n') + (lines.length > cap.length ? '\nand ' + (lines.length - cap.length) + ' more in HQ, Monitoring, Focus' : ''));
-  }
+  // live push only for stale team data, everything else lands quietly in HQ Chat as one message (at most 8 lines, so it is never cut mid-name)
+  const plain = x => String(x).replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+  const stale = lines.filter(l => /^Team data is \d+ days old/.test(plain(l))), rest = lines.filter(l => stale.indexOf(l) < 0);
+  const cap = rest.slice(0, 8);
+  if (rest.length) au_chat_('teamnudge', 'monitoring', 'Monitoring', cap.join('\n') + (rest.length > cap.length ? '\nand ' + (rest.length - cap.length) + ' more in Monitoring' : ''), false, '?go=monitoring');
+  stale.forEach(l => au_chat_('teamnudge', 'monitoring', 'Monitoring', plain(l), true, '?go=monitoring'));
 }
 
 // ---------- 12. team digest (Sunday) ----------

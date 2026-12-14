@@ -7,8 +7,8 @@
 // - Looks at the files directly inside the eBooks folder (the same place HQ is allowed to read from).
 // - A file already in the books tab (by file id, or listed in its dups column) is skipped.
 // - A new file gets its title, author and language read from inside the EPUB. Other formats use the file name.
-// - If a new file has the same title as a book you already have, it is stored in that book's dups column
-//   and does not show up as a second book.
+// - If a new file has the same title, subtitle and author as a book you already have, it is stored in that book's dups column
+//   and does not show up as a second book. Same main title with another subtitle (e.g. a workbook) is its own book.
 // - New books go on the shelf "New". Move them to a real shelf by editing the shelf column in the Sheet.
 // - Nothing is ever deleted or overwritten. Books that left the folder stay in the Sheet.
 // - At most 12 new books are read per tap, so one tap stays inside the Apps Script time limit. HQ taps again by itself.
@@ -58,6 +58,9 @@ function libSplit_(full) { // "Be Our Guest: Perfecting the Art" -> title + subt
   return i > 2 && i < 70 && full.length - i > 4 ? [full.slice(0, i).trim(), full.slice(i + 2).trim()] : [full.trim(), ''];
 }
 
+// Duplicate key: title, subtitle and author must all match. '' when there is no title.
+function libKey_(title, sub, author) { const t = libNorm_(title); return t ? t + '|' + libNorm_(sub) + '|' + libNorm_(author) : ''; }
+
 function libSync_() {
   ss_(); // make sure the Sheet exists before taking the lock
   const lock = LockService.getScriptLock(); lock.waitLock(30000);
@@ -76,7 +79,7 @@ function libSync_() {
       const id = String(r[ci('id')] || '').trim(); if (!id) return;
       known[id] = 1;
       String(r[ci('dups')] || '').split(',').forEach(d => { d = d.trim(); if (d) known[d] = 1; });
-      const k = libNorm_(r[ci('title')]); if (k && !byTitle[k]) byTitle[k] = i + 2; // sheet row number
+      const k = libKey_(r[ci('title')], r[ci('subtitle')], r[ci('author')]); if (k && !byTitle[k]) byTitle[k] = i + 2; // sheet row number
     });
     // files directly in the folder, oldest first, so the earliest copy of a title stays the main one
     const files = []; const it = folder.getFiles(), inFolder = {};
@@ -95,8 +98,8 @@ function libSync_() {
       const full = (meta && meta.title) || fn.title || f.getName();
       const parts = libSplit_(full), title = parts[0], sub = parts[1];
       const author = meta && meta.authors.length ? libAuthor_(meta.authors) : fn.author;
-      const k = libNorm_(title);
-      if (k && newIdx[k] !== undefined) { // same title twice in one tap: keep the second as a duplicate of the first
+      const k = libKey_(title, sub, author);
+      if (k && newIdx[k] !== undefined) { // same book twice in one tap: keep the second as a duplicate of the first
         const r = add[newIdx[k]], d = ci('dups'); r[d] = r[d] ? r[d] + ',' + f.getId() : f.getId(); dupes++; return;
       }
       if (k && byTitle[k]) { (dupSet[byTitle[k]] = dupSet[byTitle[k]] || []).push(f.getId()); return; }

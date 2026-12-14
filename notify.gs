@@ -1,7 +1,7 @@
 // HQ notifications: Web Push to HQ on your iPhone and iPad (HQ must be added to the Home Screen).
 // 1. In your Apps Script project add a new file, name it notify (next to apps-script, telegram, telegram-plus, automations).
 // 2. Paste this whole file in and save. The two constants below come filled in the copy Claude sends you.
-// 3. Choose notifySetup in the function menu and press Run once. It adds the 09:00 follow-up push and tests the push server.
+// 3. Choose notifySetup in the function menu and press Run once. It tests the push server (it schedules nothing).
 // 4. Deploy > Manage deployments > Edit (pencil) > Version: New version > Deploy, so HQ can save this device.
 // Then in HQ: More > Settings > Notifications > Turn on, and Send test.
 //
@@ -12,17 +12,13 @@
 const HQP_URL = 'PASTE-HQ-PUSH-URL';       // https://<project>.supabase.co/functions/v1/hq-push
 const HQP_SECRET = 'PASTE-HQ-PUSH-SECRET'; // never put this in GitHub
 const HQP_TZ = 'Asia/Jakarta', HQP_APP = 'https://ajthereal.github.io/hq/';
-const HQP_JOBS = ['hqFollowupPush'];
-const HQP_FU_CAP = 5; // follow-up notifications per day at most
 
 function notifySetup() {
   if (HQP_URL.indexOf('PASTE') === 0 || HQP_SECRET.indexOf('PASTE') === 0) throw new Error('The push URL and secret at the top of notify.gs are still empty. Paste the filled copy Claude sent you.');
-  ScriptApp.getProjectTriggers().forEach(t => { if (HQP_JOBS.indexOf(t.getHandlerFunction()) > -1) ScriptApp.deleteTrigger(t); });
-  ScriptApp.newTrigger('hqFollowupPush').timeBased().everyDays(1).atHour(9).nearMinute(0).inTimezone(HQP_TZ).create();
   hqpSheet_('pushsubs'); hqpSheet_('notifs');
   const r = hqpCall_([], 'test', '', '', '');
   if (r.error) throw new Error('Push server did not answer right: ' + r.error);
-  Logger.log('Notifications are set up. Push server OK. Devices saved: ' + hqpSubs_().length + '. Follow-up push runs daily around 09:00.');
+  Logger.log('Notifications are set up. Push server OK. Devices saved: ' + hqpSubs_().length + '.');
 }
 
 // ---------- the one function everything calls ----------
@@ -71,23 +67,6 @@ function notifyAction_(b) {
     sh.getRange(sh.getLastRow() + 1, 1, 1, 6).setNumberFormat('@').setValues([[id, s.endpoint, JSON.stringify(s.keys), String(b.device || ''), now, '']]);
     return { ok: true, id: id };
   } finally { lock.releaseLock(); }
-}
-
-// ---------- follow-ups: once a day, one notification per person due today in the Queue ----------
-// Same idea as the Queue in HQ: next date today or earlier, not waiting on a reply, not Not Now. Hot first, then the oldest date.
-function hqFollowupPush() {
-  const today = Utilities.formatDate(new Date(), HQP_TZ, 'yyyy-MM-dd');
-  let ppl = [];
-  try { ppl = read_('people'); } catch (e) { hqpLog_('Follow-ups', '', HQP_APP, 'failed', 'people tab: ' + (e.message || e)); return; }
-  const due = ppl.filter(p => p.name && /^\d{4}-\d{2}-\d{2}/.test(String(p.nextDate)) && String(p.nextDate).slice(0, 10) <= today &&
-    String(p.waiting) !== '1' && p.stage !== 'Not Now')
-    .sort((a, b) => ((b.hot === 'true') - (a.hot === 'true')) || String(b.nextDate).localeCompare(String(a.nextDate)));
-  // today's first, then the most recent overdue (very old ones are usually a pile, not a follow-up)
-  due.slice(0, HQP_FU_CAP).forEach(p => {
-    const name = String(p.name).trim(), over = String(p.nextDate).slice(0, 10) < today;
-    const body = [p.stage || '', p.nextAction ? 'Next step: ' + String(p.nextAction).replace(/\s+/g, ' ').trim() : (over ? 'Follow-up is overdue' : 'Follow-up is due today')].filter(String).join(' · ');
-    hqNotify('Follow up with ' + name, body, '?go=person:' + encodeURIComponent(p.id || ''), 'fu-' + (p.id || name) + '-' + today);
-  });
 }
 
 // ---------- helpers ----------

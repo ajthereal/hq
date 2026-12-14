@@ -1,4 +1,4 @@
-/* ---------- Stock: where every Nu Skin item is and who it belongs to. Data: stock Sheet tabs Products and Moves (Apps Script: stockv2, stockmove). The old Log tab is read-only history (stocklog) ---------- */
+/* ---------- Stock: where every Nu Skin item is and who it belongs to. Data: stock Sheet tabs Products and Moves (Apps Script: stockv2, stockmove). The old Log tab stays in the Sheet as history ---------- */
 /*STK-LOGIC-START*/
 var STKPL={rack:1,owed:1,lent:1,onway:1};
 var STKGROUPS=['TRME','Supplements','Skin','Other'];
@@ -110,11 +110,12 @@ function stkBatchText(b){
 function stkPersons(moves,extra){var seen={},out=[];moves.map(function(r){return r['Person']}).concat(extra||[]).forEach(function(c){c=String(c||'').trim();var k=c.toLowerCase();if(c&&!seen[k]){seen[k]=1;out.push(c)}});return out.sort(function(a,b){return a.toLowerCase()<b.toLowerCase()?-1:1})}
 function stkShort(name,swap){var s=String(name||'').replace(/^TRME\s+/i,'');if(swap)s=s.replace(new RegExp('^'+String(swap).replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\s*','i'),'')||s;return s}
 /*STK-LOGIC-END*/
-var STK={prods:[],moves:[],bal:[],old:[],oldShown:false,err:'',loaded:false,t:0,oldErr:''},STKQ='';
-try{var _s2=JSON.parse(localStorage.getItem('hq-stock2')||'null');if(_s2&&_s2.products&&_s2.moves){STK.prods=_s2.products;STK.moves=_s2.moves;STK.loaded=true}}catch(e){}
-try{var _sk=JSON.parse(localStorage.getItem('hq-stock')||'null');if(_sk&&_sk.length)STK.old=_sk}catch(e){}
+var STK={prods:[],moves:[],bal:[],err:'',loaded:false,t:0,ready:false},STKQ='';
 function stkRebuild(){STK.bal=stkBal(STK.moves)}
-stkRebuild();
+/* the device copy is read and the balances built the first time Stock (or its line in More) is shown, not at start */
+function stkReady(){if(STK.ready)return;STK.ready=true;
+ try{var _s2=JSON.parse(localStorage.getItem('hq-stock2')||'null');if(_s2&&_s2.products&&_s2.moves&&!STK.loaded){STK.prods=_s2.products;STK.moves=_s2.moves;STK.loaded=true}}catch(e){}
+ stkRebuild()}
 function stkSave(){try{localStorage.setItem('hq-stock2',JSON.stringify({products:STK.prods,moves:STK.moves}))}catch(e){lsFull()}}
 var STKOLD='Apps Script is out of date, so the new stock could not be read. Paste the latest apps-script.gs, then Deploy, Manage deployments, Edit, New version.';
 function stkPull(force){if(!CFG.url)return;if(!force&&Date.now()-STK.t<45000)return;STK.t=Date.now();
@@ -122,10 +123,7 @@ function stkPull(force){if(!CFG.url)return;if(!force&&Date.now()-STK.t<45000)ret
   if(j&&Array.isArray(j.products)&&Array.isArray(j.moves)){STK.prods=j.products;STK.moves=j.moves;STK.loaded=true;STK.err='';stkRebuild();stkSave()}
   else STK.err=j&&j.error==='token'?'The secret code does not match, so the stock could not be read.':j&&j.error==='server'?'The Sheet could not be read'+(j.message?': '+String(j.message).replace(/^Error:\s*/,'').slice(0,100):'')+'.':STKOLD;
   if(!document.querySelector('.sheet-bg')&&(tab==='stock'||tab==='more'))render(true)}).catch(function(){STK.err='Could not reach your Sheet. '+(STK.loaded?'This is the last stock saved on this device.':'Check your connection and try again.');STK.t=0;if(!document.querySelector('.sheet-bg')&&tab==='stock')render(true)})}
-function stkPullOld(){if(!CFG.url)return;getTab('stocklog').then(function(j){
-  if(j&&j.rows){STK.old=j.rows;STK.oldErr='';try{localStorage.setItem('hq-stock',JSON.stringify(j.rows.slice(-400)))}catch(e){}}else STK.oldErr='The old log could not be read.';
-  if(tab==='stock'&&!document.querySelector('.sheet-bg'))render(true)}).catch(function(){STK.oldErr='Could not reach your Sheet. This is the last old log saved on this device.';if(tab==='stock'&&!document.querySelector('.sheet-bg'))render(true)})}
-function stkSub(){if(!CFG.url)return 'Connect the Sheet first';if(!STK.loaded)return 'Where every item is';var o=stkGroupsBy(STK.bal,'owed',isoOf(TD)).length,l=stkGroupsBy(STK.bal,'lent',isoOf(TD)).length;return o||l?o+' owed · '+l+' lent':'Nothing owed'}
+function stkSub(){if(!CFG.url)return 'Connect the Sheet first';stkReady();if(!STK.loaded)return 'Where every item is';var o=stkGroupsBy(STK.bal,'owed',isoOf(TD)).length,l=stkGroupsBy(STK.bal,'lent',isoOf(TD)).length;return o||l?o+' owed · '+l+' lent':'Nothing owed'}
 function stkDays(n){return n===0?'today':n===1?'1 day':n+' days'}
 function stkHit(a){var q=STKQ.trim().toLowerCase();return !q||a.join(' ').toLowerCase().indexOf(q)>-1}
 function stkEnc(s){return encodeURIComponent(s)}
@@ -152,12 +150,9 @@ function stkBody(){
  h+='<div class="gp"><span class="gpb nod">'+ic('clock',16)+'History <em>'+H.length+'</em></span></div>';
  h+=H.length?'<div class="list">'+H.map(function(b){var ty=b.action==='arrived'?'i':b.action==='order'?'d':'o';
   return '<div class="stk-r"><span class="stk-ty '+ty+'">'+esc(STKACT[b.action]||b.action||'Move')+'</span><div class="stk-t"><b>'+esc(b.person||(b.action==='order'||b.action==='arrived'?'For me':'My rack'))+'</b><small>'+esc(b.text)+'</small><small>'+esc(dLab(b.date)+(b.place?' · '+b.place:'')+(b.ref?' · '+b.ref:'')+(b.id?' · '+b.id:''))+'</small>'+(b.notes?'<small>'+esc(b.notes)+'</small>':'')+'</div>'+(b.photo?'<a class="chip" href="'+esc(b.photo)+'" target="_blank" rel="noopener">Photo</a>':'')+'</div>'}).join('')+'</div>':'<p class="note">No moves yet.</p>';
- h+='<p style="margin:12px 0 0"><button class="chip" data-stk="old" aria-pressed="'+STK.oldShown+'">Old log (before 4 Dec 2026)</button></p>';
- if(STK.oldShown){var O=STK.old.filter(function(r){return stkHit([r['Items'],r['Customer'],r['Invoice'],r['Entry ID']])}).slice().sort(function(a,b){var x=String(a['Logged at']||''),y=String(b['Logged at']||'');return x<y?1:x>y?-1:0}).slice(0,100);
-  if(STK.oldErr)h+='<div class="flag" style="margin:8px 0">'+esc(STK.oldErr)+'</div>';
-  h+=O.length?'<div class="list" style="margin-top:8px">'+O.map(function(r){var ty=String(r['Type']).toUpperCase();return '<div class="stk-r"><span class="stk-ty '+(ty==='OUT'?'o':ty==='ORDER'?'d':'i')+'">'+esc(ty||'?')+'</span><div class="stk-t"><b>'+esc(r['Customer']||'')+'</b><small>'+esc(r['Items']||'')+'</small><small>'+esc(dLab(r['Date'])+' · '+(r['Entry ID']||''))+'</small></div>'+(r['Photo link']?'<a class="chip" href="'+esc(r['Photo link'])+'" target="_blank" rel="noopener">Photo</a>':'')+'</div>'}).join('')+'</div>':'<p class="note">'+(STK.oldErr?'':'Loading the old log...')+'</p>'}
  return h}
 function stockPage(){
+ stkReady();
  var top=topBar('Nu Skin stock',capAdd('data-stk="arrived"','Arrived'))+'<div class="hrow"><h1>Stock</h1></div>'+subMeta('Nu Skin stock');
  if(!CFG.url)return top+emptyCard('No stock yet','Connect the Sheet in Sync to see where every item is.',syncBtn());
  var h=top;
@@ -334,7 +329,6 @@ function stkTile(product){
 function stkAct(v,el){
  var i=v.indexOf(':'),k=i<0?v:v.slice(0,i),a=i<0?'':decodeURIComponent(v.slice(i+1));
  if(k==='pull'){stkPull(true);toast('Refreshing');return}
- if(k==='old'){STK.oldShown=!STK.oldShown;if(STK.oldShown)stkPullOld();if(tab==='stock')render(true);return}
  if(!CFG.url){toast('Connect the Sheet first in Sync');return}
  if(!STK.loaded){toast('The stock has not loaded yet. See the message at the top.');return}
  var bg=el&&el.closest('.sheet-bg');if(bg)bg.remove();

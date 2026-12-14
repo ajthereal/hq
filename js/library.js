@@ -114,11 +114,15 @@ function lbIdb(store,mode,fn,again){return lbDB().then(function(d){return new Pr
  var t,q;try{t=d.transaction(store,mode);q=fn(t.objectStore(store))}catch(e){return no(e)}
  t.oncomplete=function(){ok(q&&q.result)};
  t.onerror=t.onabort=function(){no(t.error||new Error('idb'))}})}).catch(function(e){if(again||(e&&e.message==='nodb'))throw e;lbDB.p=null;return lbIdb(store,mode,fn,1)})}
+/* runs once, the first time the Library tab is shown: reads which books and covers are saved on this device */
 function lbInit(){
- lbIdb('files','readonly',function(s){return s.getAllKeys()}).then(function(k){LB.saved={};(k||[]).forEach(function(x){LB.saved[x]=1});lbRefresh()}).catch(function(){});
+ if(lbInit.d)return;lbInit.d=1;
+ var told=0,bad=function(){if(told)return;told=1;toast('Books saved on this device could not be read, so covers may be missing and books may download again.')};
+ lbIdb('files','readonly',function(s){return s.getAllKeys()}).then(function(k){LB.saved={};(k||[]).forEach(function(x){LB.saved[x]=1});lbRefresh()}).catch(bad);
  lbIdb('covers','readonly',function(s){return s.getAllKeys()}).then(function(k){
-  return lbIdb('covers','readonly',function(s){return s.getAll()}).then(function(v){(k||[]).forEach(function(x,i){LB.cov[x]=v[i]});lbRefresh()})}).catch(function(){});
- /* a note made just before HQ was closed is sent on the next start; progress and notes are sent right away when HQ goes to the background */
+  return lbIdb('covers','readonly',function(s){return s.getAll()}).then(function(v){(k||[]).forEach(function(x,i){LB.cov[x]=v[i]});lbRefresh()})}).catch(bad)}
+/* at start: a note made just before HQ was closed is sent; progress and notes are sent right away when HQ goes to the background */
+function lbStart(){
  try{if(localStorage.getItem('hq-lbnd'))lbPush(1)}catch(e){}
  document.addEventListener('visibilitychange',function(){if(document.hidden&&(LBQ.prog||LBQ.notes)){clearTimeout(LBT);lbPushAll()}})}
 function lbRefresh(){if(tab==='library'&&!LBR&&!document.querySelector('.sheet-bg')&&document.activeElement!==document.getElementById('lbq'))render(true)}
@@ -129,6 +133,8 @@ function lbMergeNotes(rows){(rows||[]).forEach(function(r){
  var o={u:r.uid,k:r.k,ch:+r.ch||0,a:+r.a||0,b:+r.b||0,c:r.c||'',t:r.t||'',n:r.n||'',ts:ts,d:r.d==='1'?1:0};
  if(!x)L.push(o);else if(ts>x.ts)L[L.indexOf(x)]=o})}
 function lbSaveAll(){lbSave();try{localStorage.setItem('hq-booknotes',JSON.stringify(LB.notes))}catch(e){}}
+/* the book list did not refresh: the sync dot turns red with the reason, and a toast says it when the Library is open */
+function lbPullErr(why){SERR.books='The book list did not refresh. '+why;syncBanner();if(tab==='library')toast(SERR.books)}
 function pullBooks(){
  if(!CFG.url)return;
  /* one request at a time, after HQ's own startup syncs, so the Sheet lock is not crowded */
@@ -136,11 +142,11 @@ function pullBooks(){
   var got={};
   var nn=function(){return getTab('booknotes').catch(function(){return {}})},pp=BATCH?getTab('bookprog'):0,pn=BATCH?nn():0;
   getTab('books').then(function(j){got.b=j;return pp||getTab('bookprog')}).then(function(j){got.p=j;return pn||nn()}).then(function(j){
-   if(got.b.error||!got.b.rows)return;
+   if(got.b.error||!got.b.rows){lbPullErr(got.b.error?syncReason(got.b):'The Sheet sent no book list.');return}
    LB.books=got.b.rows.filter(function(r){return r.id&&r.title});
    if(!got.p.error)lbMergeProg(got.p.rows);
    if(!j.error)lbMergeNotes(j.rows);
-   lbSaveAll();lbRefresh()}).catch(function(){})};
+   lbSaveAll();lbRefresh()}).catch(function(e){lbPullErr(lbWhy(e))})};
  /* after a batch read the tabs are already here, so no wait */
  if(BATCH)go();else setTimeout(go,2500)}
 /* pushing replaces a whole Sheet tab, so pull and merge first; if the pull fails, push nothing.
@@ -274,7 +280,10 @@ function lbOpen(id){
  lbLoad(b).then(function(buf){if(b.ext==='pdf'||!CFG.url)return buf;return Promise.race([getTab('bookprog').then(function(j){if(j&&!j.error)lbMergeProg(j.rows)}),new Promise(function(r){setTimeout(r,2500)})]).catch(function(){}).then(function(){return buf})}).then(function(buf){return b.ext==='pdf'?lbPdf(b,buf):lbReader(b,buf)}).catch(function(e){if(e&&e.message==='cancel')return;lbMsg(b.title,lbWhy(e),b.id)})}
 function lbPdf(b,buf){
  var u=URL.createObjectURL(new Blob([buf],{type:'application/pdf'}));
- var s=sheet('<h3>'+esc(b.title)+'</h3><p class="meta" style="margin:0">This is a PDF. It opens in Safari\'s own viewer.</p><a class="btn" style="display:grid;place-items:center" href="'+u+'" target="_blank" rel="noopener">Open PDF</a><button class="btn alt" data-close="1">Close</button>');
+ /* a Home Screen app on iPhone can show the blob link blank, so when the share sheet takes files, Open in Books comes first and the link stays as a fallback */
+ var f=null;try{f=new File([buf],String(b.title||'Book').replace(/[\\/:*?"<>|]+/g,' ').trim().slice(0,80)+'.pdf',{type:'application/pdf'});if(!(navigator.share&&navigator.canShare&&navigator.canShare({files:[f]})))f=null}catch(e){f=null}
+ var s=sheet('<h3>'+esc(b.title)+'</h3><p class="meta" style="margin:0">This is a PDF. '+(f?'Open it in Books, or in Safari\'s own viewer.':'It opens in Safari\'s own viewer.')+'</p>'+(f?'<button class="btn" data-lb-share="1">Open in Books</button>':'')+'<a class="btn'+(f?' alt':'')+'" style="display:grid;place-items:center" href="'+u+'" target="_blank" rel="noopener">Open PDF</a><button class="btn alt" data-close="1">Close</button>');
+ var sh=s.querySelector('[data-lb-share]');if(sh)sh.onclick=function(){navigator.share({files:[f]}).catch(function(e){if(e&&e.name==='AbortError')return;toast('The share sheet did not open. Use Open PDF instead.')})};
  s.addEventListener('click',function(e){if(e.target===s||e.target.closest('[data-close]'))setTimeout(function(){URL.revokeObjectURL(u)},60000)});
  render(true);return s}
 /* reader: paged like Apple Books (CSS columns, swipe or tap to turn, themes, fonts, scrubber, search, bookmarks, highlights) */
@@ -393,7 +402,8 @@ function lbRec(){
  var f=R.pages>1?R.page/(R.pages-1):0,pct=Math.round((R.cum[R.i]+f*R.sz[R.i])/R.tot*100);
  R.pct=pct;
  var rl=lbRaw().length;LB.prog[R.bk.b.id]={c:R.i,p:+((R.off!=null&&rl?R.off/rl:R.page/R.pages)).toFixed(5),pct:pct,t:Date.now()};
- lbSave();lbPush()}
+ /* only the reading position is saved here, not the whole book list, so page turns stay quick */
+ try{localStorage.setItem('hq-bookprog',JSON.stringify(LB.prog))}catch(e){}lbPush()}
 function lbUi(){
  var R=LBR;if(!R)return;
  var h=document.getElementById('lbh'),f=document.getElementById('lbf'),p=document.getElementById('lbp'),left=R.pages-1-R.page;
@@ -583,7 +593,7 @@ function lbLoaded(){
  var R=LBR;if(!R||!R.url||R.loadTk!==R.tk)return;
  var doc;try{doc=R.fr.contentDocument}catch(e){return}
  if(!doc||!doc.documentElement)return;
- if(R.xml&&(doc.getElementsByTagName('parsererror').length||doc.documentElement.nodeName==='parsererror')){R.xml=false;lbPage(false).catch(function(){});return}
+ if(R.xml&&(doc.getElementsByTagName('parsererror').length||doc.documentElement.nodeName==='parsererror')){R.xml=false;lbPage(false).catch(function(e){lbMsg(R.bk.b.title,'This chapter could not be shown. '+lbWhy(e))});return}
  R.doc=doc;R.body=doc.body;R.tn=null;R.raw=null;R.full=null;
  if(!doc.getElementById('lbdyn')){var s=doc.createElement('style');s.id='lbdyn';(doc.head||doc.documentElement).appendChild(s)}
  R.ok=true;lbWire(doc);

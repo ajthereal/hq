@@ -24,6 +24,9 @@ function renderInner(keep){
  FR.classList.toggle('wide',wide());
  renderNav();
  var y=SC.scrollTop;
+ /* Library and Recordings read the device store the first time their tab is shown (each runs once) */
+ if(tab==='library')lbInit();
+ if(tab==='recordings')rcInit();
  $('#app').innerHTML={today:today,work:work_,people:people_,team:team,trips:tripsPage,health:healthPage,stock:stockPage,chat:chatPage,lists:listsPage,content:content,library:libraryPage,recordings:recordingsPage,more:more}[tab]();
  $('#rail').hidden=true;
  if(PGRP.indexOf(tab)>-1){var hr=document.querySelector('#app .hrow');if(hr){var h1=hr.querySelector('h1');if(h1)h1.textContent='People';hr.insertAdjacentHTML('beforeend','<a class="chip" href="'+LOG_URL+'" target="_blank" rel="noopener" style="color:inherit;text-decoration:none">'+ic('chat',16)+'Log</a>');var col=wide()&&document.querySelector('#app .pwide>div');if(col)col.insertAdjacentHTML('afterbegin',gseg());else hr.insertAdjacentHTML('afterend',gseg())}}
@@ -41,5 +44,5 @@ function addSheet(part){
  s.querySelector('#sv').onclick=function(){var v=s.querySelector('#nt').value.trim();if(!v){toast('Write something first');return}
   if(mt){if(!CFG.url){toast('Connect the Sheet first in Sync');return}if(when==='nod'){toast('Pick Today or Tomorrow for a meeting');return}
    var dd=when==='tom'?TD+1:TD,tm=s.querySelector('#mtm').value||'10:00';s.remove();toast('Adding to calendar…');
-   fetch(CFG.url,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({token:CFG.token,action:'event',title:v,date:isoOf(dd),time:tm,minutes:120})}).then(function(r){return r.json()}).then(function(j){if(j.ok){toast('On the calendar, 2 hours');haptic(true);pullEvents()}else toast(j.error==='token'?'Could not add: the secret code does not match.':'Could not add to the calendar. The Apps Script may need the latest version.')}).catch(function(){toast('Could not add to the calendar. Check your connection and try again.')});return}
+   fetch(CFG.url,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({token:CFG.token,action:'event',title:v,date:isoOf(dd),time:tm,minutes:120})}).then(function(r){return r.json()}).then(function(j){if(j.ok){toast('On the calendar, 2 hours');haptic(true);pullEvents()}else toast(j.error==='token'?'Could not add: the secret code does not match.':j.error==='server'&&j.message?'Could not add to the calendar: '+String(j.message).slice(0,120):'Could not add to the calendar. The Apps Script may need the latest version.')}).catch(function(e){toast(e&&e.name==='SyntaxError'?'Could not add to the calendar. Apps Script answered with an error page, so it may need a new deployment.':'Could not add to the calendar. Check your connection and try again.')});return}
   addTask(v,when==='nod'?null:when==='tom'?TD+1:TD,pt,du);s.remove();tab='today';sel=TD;render();haptic();toast(when==='nod'?'Added to No date':'Added to Today')}}

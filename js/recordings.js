@@ -31,7 +31,7 @@ function rcMime(n){var e=(String(n).match(/\.([a-z0-9]+)$/i)||[])[1];e=e&&e.toLo
 function rcSp(v){return String(+v.toFixed(2))}
 function rcPct(id){var p=RC.prog[id];if(!p)return 0;if(p.fin)return 100;return p.d>0&&p.p>0?Math.min(99,Math.round(p.p/p.d*100)):0}
 function rcDevBytes(){var n=0;Object.keys(RC.have).forEach(function(k){var m=RC.have[k];n+=m.done?m.size:Math.min(m.size,m.got*(m.cs||RCCH))});return n}
-function rcSub(){var n=RC.items.length,o=Object.keys(RC.have).filter(rcOn).length;return n?n+' recordings, '+o+' on this device':'Audio and video, offline'}
+function rcSub(){var n=RC.items.length,o=Object.keys(RC.have).filter(rcOn).length;return n?n+' recordings'+(rcInit.d?', '+o+' on this device':''):'Audio and video, offline'}
 function rcBuf(b){return b.arrayBuffer?b.arrayBuffer():new Promise(function(ok,no){var r=new FileReader();r.onload=function(){ok(r.result)};r.onerror=function(){no(r.error)};r.readAsArrayBuffer(b)})}
 /* IndexedDB: "meta" holds one record per file, "chunks" holds the 3 MB pieces (key = id:00000) */
 function rcDB(){return new Promise(function(ok,no){
@@ -39,25 +39,28 @@ function rcDB(){return new Promise(function(ok,no){
  if(!window.indexedDB)return no(new Error('nodb'));
  var r=indexedDB.open('hq-rec',1);
  r.onupgradeneeded=function(){var d=r.result;d.createObjectStore('meta');d.createObjectStore('chunks')};
- r.onsuccess=function(){rcDB.p=r.result;ok(r.result)};
+ r.onsuccess=function(){var d=r.result;d.onclose=function(){rcDB.p=null};d.onversionchange=function(){d.close();rcDB.p=null};rcDB.p=d;ok(d)};
  r.onerror=function(){no(r.error||new Error('nodb'))}})}
-function rcTx(stores,mode,fn){return rcDB().then(function(d){return new Promise(function(ok,no){
- var t=d.transaction(stores,mode),q;try{q=fn(t)}catch(e){no(e);return}
+/* iOS can drop the database connection after HQ sat in the background; then reconnect once (same as the Library) instead of downloading again */
+function rcTx(stores,mode,fn,again){return rcDB().then(function(d){return new Promise(function(ok,no){
+ var t,q;try{t=d.transaction(stores,mode);q=fn(t)}catch(e){no(e);return}
  t.oncomplete=function(){ok(q&&q.result)};
- t.onerror=t.onabort=function(){no(t.error||new Error('idb'))}})})}
+ t.onerror=t.onabort=function(){no(t.error||new Error('idb'))}})}).catch(function(e){if(again||(e&&e.message==='nodb'))throw e;rcDB.p=null;return rcTx(stores,mode,fn,1)})}
 function rcKey(id,i){return id+':'+('0000'+i).slice(-5)}
 function rcRange(id){return IDBKeyRange.bound(id+':',id+':￿')}
 function rcBlob(id){var m=RC.have[id];if(!m)return Promise.reject(new Error('missing'));
  return rcTx(['chunks'],'readonly',function(t){return t.objectStore('chunks').getAll(rcRange(id))}).then(function(a){
   if(!a||a.length!==m.n)throw new Error('missing');return new Blob(a,{type:m.mime||rcMime(m.name)})})}
 function rcWipe(id){if(RC.dl[id])RC.dl[id].stop=1;return rcTx(['chunks','meta'],'readwrite',function(t){t.objectStore('chunks').delete(rcRange(id));t.objectStore('meta').delete(id)}).then(function(){delete RC.have[id];delete RC.dl[id]})}
+/* runs once, the first time the Recordings tab is shown */
 function rcInit(){
+ if(rcInit.d)return;rcInit.d=1;
  try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(e){}
  rcTx(['meta'],'readonly',function(t){return t.objectStore('meta').getAll()}).then(function(all){
   RC.have={};(all||[]).filter(function(m){if(m.src==='local'&&!m.done){rcWipe(m.id).catch(function(){});return false}return true}).forEach(function(m){RC.have[m.id]=m;if(m.src==='local'&&!rcItem(m.id))RC.items.push({id:m.id,name:m.name,size:m.size,mime:m.mime,ts:m.ts,src:'local'})});
   /* a copy that only exists on this device stays listed even if it left the Drive folder */
   Object.keys(RC.have).forEach(function(k){var m=RC.have[k];if(!rcItem(k))RC.items.push({id:k,name:m.name,size:m.size,mime:m.mime,ts:m.ts,src:m.src==='local'?'local':'drive',gone:m.src==='local'?0:1})});
-  rcRefresh()}).catch(function(){});
+  rcRefresh()}).catch(function(e){RC.err='Recordings saved on this device could not be read. '+rcWhy(e);toast(RC.err);rcRefresh()});
  RC.inp=document.createElement('input');RC.inp.type='file';RC.inp.multiple=true;RC.inp.accept='audio/*,video/*,.m4a,.mp3,.wav,.aac,.mp4,.m4v,.mov,.caf';RC.inp.style.display='none';document.body.appendChild(RC.inp);
  RC.inp.addEventListener('change',function(){var f=RC.inp.files;if(f&&f.length)rcAddFiles(Array.prototype.slice.call(f));RC.inp.value=''});
  rcMSInit()}

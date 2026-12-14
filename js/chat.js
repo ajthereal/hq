@@ -1,18 +1,18 @@
 /* ---------- Chat: everything HQ sends you, in threads (Leads, Meetings, Monitoring, System, Daily). Data: Sheet tab notifs, written by chat.gs ---------- */
-var CHK=[['leads','Leads','users'],['meetings','Meetings','cal'],['monitoring','Monitoring','chart'],['system','System','gear'],['daily','Daily','sun'],['followups','Follow-ups (old)','chat']];
+var CHK=[['leads','Leads','users'],['meetings','Meetings','cal'],['monitoring','Monitoring','chart'],['system','System','gear'],['daily','Daily','sun']];
 var CH={rows:[],open:'',err:'',loaded:false,busy:false,at:0},CHSEEN=null,CHBAD=false;
 try{CH.rows=JSON.parse(localStorage.getItem('hq-chat')||'[]')}catch(e){}
 try{CHSEEN=JSON.parse(localStorage.getItem('hq-chat-seen')||'null')}catch(e){}
 function chTs(t){var m=/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})/.exec(String(t||''));return m?Date.parse(m[1]+'-'+m[2]+'-'+m[3]+'T'+m[4]+':'+m[5]+':00+07:00'):0}
-/* rows written before chat.gs have no kind: work it out from the title or link */
+/* rows written before chat.gs have no kind: work it out from the title or link. Old daily follow-up pushes are not shown (follow-ups live in People) */
 function chKind(r){
  var k=String(r.kind||'').trim();if(k&&CHK.some(function(x){return x[0]===k}))return k;
  var t=String(r.title||''),u=String(r.url||'');
- if(/^Follow up/i.test(t))return 'followups';
+ if(/^Follow up/i.test(t))return '';
  if(/^In \d+ min/i.test(t))return 'meetings';
  if(/^Monitoring/i.test(t)||/[?&]go=monitoring/.test(u))return 'monitoring';
  return 'system'}
-function chList(){return CH.rows.map(function(r){return {ts:chTs(r.time),time:String(r.time),title:String(r.title||''),body:String(r.body||''),url:String(r.url||''),status:String(r.status||''),reason:String(r.reason||''),kind:chKind(r)}}).filter(function(m){return m.ts}).sort(function(a,b){return a.ts-b.ts})}
+function chList(){return CH.rows.map(function(r){return {ts:chTs(r.time),time:String(r.time),title:String(r.title||''),body:String(r.body||''),url:String(r.url||''),status:String(r.status||''),reason:String(r.reason||''),kind:chKind(r)}}).filter(function(m){return m.ts&&m.kind}).sort(function(a,b){return a.ts-b.ts})}
 function chBy(k){return chList().filter(function(m){return m.kind===k})}
 function chSeenSave(){try{localStorage.setItem('hq-chat-seen',JSON.stringify(CHSEEN))}catch(e){}}
 /* first run: whatever is already there counts as read */
@@ -22,7 +22,7 @@ function chUnreadAll(){var n=0;CHK.forEach(function(x){n+=chUnread(x[0])});retur
 function chMarkOpen(){if(!CH.open||!CHSEEN)return;var l=chBy(CH.open);if(l.length){CHSEEN[CH.open]=l[l.length-1].ts;chSeenSave()}}
 function chPull(){
  if(!CFG.url||CH.busy)return;CH.busy=true;var before=chUnreadAll();
- getTab('notifs').then(function(j){
+ getTab('notifs',400).then(function(j){
   if(j.error)throw new Error(ntWhy(j));
   CH.rows=(j.rows||[]).filter(function(r){return r.time}).slice(-400);CH.err='';CH.loaded=true;CH.at=Date.now();
   try{localStorage.setItem('hq-chat',JSON.stringify(CH.rows))}catch(e){}
@@ -40,7 +40,7 @@ function chPage(){
  if(CH.err)h+='<p class="meta ch-note" role="alert">Could not refresh Chat: '+esc(CH.err)+(CH.rows.length?' Showing what was saved on this device.':'')+'</p>';
  var shown=0;
  h+='<div class="card ch-list" style="margin-top:12px">';
- CHK.forEach(function(x){var l=chBy(x[0]);if(!l.length&&x[0]==='followups')return;var last=l[l.length-1],u=chUnread(x[0]);shown++;
+ CHK.forEach(function(x){var l=chBy(x[0]);var last=l[l.length-1],u=chUnread(x[0]);shown++;
   h+='<button class="lrow ch-t'+(shown>1?'':' first')+'" data-chopen="'+x[0]+'"><span class="ch-ic">'+ic(x[2],20)+'</span><span class="ch-m"><b>'+x[1]+'</b><span>'+(last?esc(chPrev(last)):'Nothing yet')+'</span></span><span class="ch-r">'+(last?'<small class="meta">'+esc(chShort(last))+'</small>':'')+(u?'<em class="bd ch-bd" aria-label="'+u+' unread">'+u+'</em>':'')+'</span></button>'});
  h+='</div>';
  if(!CH.loaded&&!CH.rows.length)h+='<p class="meta ch-note">Loading…</p>';

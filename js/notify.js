@@ -39,7 +39,7 @@ function ntOn(){
 function ntOff(){
  return ntGetSub().then(function(s){if(!s){ntSetWas('');return}var ep=s.endpoint;
   return s.unsubscribe().then(function(){ntSetWas('');if(!CFG.url)return;return postAct({action:'pushsub',op:'remove',sub:{endpoint:ep}}).then(function(r){if(!r||!r.ok)throw new Error('Off on this device, but the Sheet still lists it: '+ntWhy(r))})})})}
-function ntRows(){return CFG.url?getTab('notifs').then(function(j){if(j.error)throw new Error(ntWhy(j));return (j.rows||[]).filter(function(r){return r.time}).slice(-20).reverse()}):Promise.resolve([])}
+function ntRows(){return CFG.url?getTab('notifs',400).then(function(j){if(j.error)throw new Error(ntWhy(j));return (j.rows||[]).filter(function(r){return r.time}).slice(-20).reverse()}):Promise.resolve([])}
 function ntGo(u){var m=/[?&]go=([^&#]+)/.exec(u||'');return m?decodeURIComponent(m[1]):''}
 function ntList(rows){
  if(!rows.length)return emptyCard('Nothing sent yet','Notifications you get show up here too, so a swiped-away one is not lost.');

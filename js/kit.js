@@ -11,9 +11,9 @@ function syncDotSet(s){var d=document.getElementById('sdot');if(!d)return;d.data
 /* header pill, same order on every tab: sync dot, then the menu, then the tab's own buttons */
 function cap(extra,quiet){return '<div class="capsule">'+syncDot(quiet)+'<button data-act="menu" aria-label="Menu">'+ic('dots',20)+'</button>'+(extra||'')+'</div>'}
 function capAdd(attr,label){return '<button '+attr+' aria-label="'+label+'">'+ic('plus',22)+'</button>'}
-/* top bar: left side is the back link (iPhone pages opened from More) or a quiet meta line; Sample data joins the meta line */
+/* top bar: left side is the back link (iPhone pages opened from More) or a quiet meta line */
 function fromMore(){return !wide()&&['content','trips','health','recordings','stock'].indexOf(tab)>-1}
-function metaTxt(t){var s=CFG.url?'':'Sample data';return [t,s].filter(Boolean).join(' · ')}
+function metaTxt(t){return t||''}
 function topBar(meta,extra){var m=metaTxt(meta);
  var left=fromMore()?'<button class="backl" data-tab="more">'+ic('left',18)+'More</button>':'<div class="stats">'+(m?'<span class="meta-l">'+m+'</span>':'')+'</div>';
  /* on iPhone the word next to the dot only shows when the left side has room; the dot and its label are always there */

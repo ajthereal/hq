@@ -62,23 +62,4 @@ function burst(host,big){if(REDUCE||!host)return;var n=big?18:10,r0=document.cre
 /* ---------- state ---------- */
 var TD=Math.floor((Date.now()+7*36e5)/864e5);
 var tab='today',sel=TD,collapsed={},teamTab='Focus',pview='Queue',pq='',pprod='',selPid=-1,ctSel=0,ctView='Board',mode='auto',theme='auto';
-var tasks=[
- {id:1,t:'Follow up Rina, Prysm result',day:30,part:'morning',dur:'10m',ic:'chat',c:'sky',done:false},
- {id:2,t:'PPh 21 payment proof',day:29,part:'afternoon',dur:'15m',ic:'tasks',c:'sand',done:false},
- {id:3,t:'Pick a camera for the recording set',day:null,dur:'30m',ic:'video',c:'lav',done:false},
- {id:4,t:'Call Pak Hendra about the PO',day:null,dur:'10m',ic:'chat',c:'peach',done:false},
- {id:5,t:'Reels idea: 30 g protein breakfast',day:null,dur:'15m',ic:'spark',c:'mint',done:false},
- {id:10,t:'Read Bible',day:31,part:'morning',dur:'1h',at:'06.00',ic:'book',c:'sky',done:false},
- {id:11,t:'Morning Supplements',day:31,part:'morning',dur:'5m',ic:'pill',c:'pink',done:false},
- {id:12,t:'Update Monitoring',day:31,part:'morning',dur:'5m',ic:'monitor',c:'lav',done:false,go:'team'},
- {id:13,t:'Piano Lesson',day:31,part:'morning',ev:'08.00 → 09.00',done:false},
- {id:14,t:'ABC - Pak Jo / SS',day:31,part:'morning',ev:'11.00 → 13.00',done:false},
- {id:15,t:'Namelist & Invite',day:31,part:'afternoon',dur:'45m',at:'14.00',ic:'users',c:'peach',done:false},
- {id:16,t:'Video script: 600 calorie nasi padang',day:31,part:'afternoon',dur:'1h',at:'15.00',ic:'video',c:'lav',done:false},
- {id:17,t:'Day 7 TRME check for Dewi',day:31,part:'evening',dur:'10m',at:'18.30',ic:'chat',c:'mint',done:false},
- {id:18,t:'RCP',day:31,part:'evening',ev:'19.30 → 21.30',done:false},
- {id:20,t:'Prepare BSE material',day:32,part:'morning',dur:'45m',ic:'users',c:'peach',done:false},
- {id:21,t:'Dewi birthday',day:32,part:'morning',dur:'5m',ic:'chat',c:'pink',done:false},
- {id:22,t:'Read Bible',day:32,part:'morning',dur:'1h',ic:'book',c:'sky',done:false}
-];
-tasks.forEach(function(t){if(t.day!==null)t.day=TD+(t.day-31)});
+var tasks=[];

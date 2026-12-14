@@ -1,6 +1,6 @@
 
 /* ---------- Trips (data lives in the Sheet tab "trips", Claude keeps it fresh) ---------- */
-var TR={trips:[],cards:[],past:[],upd:''},TK=[],moreView='';
+var TR={trips:[],cards:[],past:[],upd:''},TK=[];
 try{TR=JSON.parse(localStorage.getItem('hq-trips')||'null')||TR;TK=JSON.parse(localStorage.getItem('hq-tticks')||'[]')}catch(e){}
 function jparse(s,d){try{return JSON.parse(s)}catch(e){return d}}
 function pullTrips(){if(!CFG.url)return;Promise.all([getTab('trips'),getTab('tripticks')]).then(function(a){if(a[0].error||a[1].error)return;

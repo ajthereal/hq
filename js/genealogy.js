@@ -31,7 +31,11 @@ function genX(){
    if(p)n.parent=p;else n.miss=1});
   return GEN.concat(ex)}
  catch(e){return GEN}}
-function gKids(id){var k=genX().filter(function(n){return n.parent===id&&n.tree===GTAB});return k.filter(function(n){return String(n.past)!=='1'}).concat(k.filter(function(n){return String(n.past)==='1'}))}
+/* parent -> children of the shown tree, past people last. gList builds it once per draw (GXC); a single lookup outside a draw builds its own */
+var GXC=null;
+function gKidMap(all){var m={};(all||genX()).forEach(function(n){if(n.tree!==GTAB)return;(m[n.parent]=m[n.parent]||[]).push(n)});
+ Object.keys(m).forEach(function(p){var k=m[p];m[p]=k.filter(function(n){return String(n.past)!=='1'}).concat(k.filter(function(n){return String(n.past)==='1'}))});return m}
+function gKids(id){var m=GXC||gKidMap();return (m[id]||[]).slice()}
 function gN(v){var x=parseFloat(String(v==null?'':v).replace(/\s/g,'').replace(',','.'));return isNaN(x)?0:x}
 function gFmt(v){return gN(v).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})}
 function gVol(n){return gN(n.gsv)>0||gN(n.psv)>0||gKids(n.id).some(gVol)}
@@ -56,7 +60,9 @@ function gRow(n,depth){
  var r='<tr class="'+(GI++%2?'odd':'')+(past?' past':'')+'"><td class="lv">'+(lt?'<span class="glt">LT</span>':'')+depth+'</td><th scope="row" class="gname"><div style="--d:'+Math.min(depth,8)+'">'+tg+'<button class="gnm" data-gtog="'+esc(n.id)+'" data-gname="1">'+esc(nm)+'</button>'+wa+'</div></th>'+cells+'</tr>';
  return r+(open?k.map(function(c){return gRow(c,depth+1)}).join(''):'')}
 function gList(){
- GI=0;var r=genX().filter(function(n){return n.tree===GTAB&&!n.parent}).filter(gShow);
+ var all=genX();GXC=gKidMap(all);try{return gListIn(all)}finally{GXC=null}}
+function gListIn(all){
+ GI=0;var r=all.filter(function(n){return n.tree===GTAB&&!n.parent}).filter(gShow);
  if(!r.length)return '<p class="meta" style="padding:14px 4px">'+(GQ?'No one matches "'+esc(GQ)+'".':GVOL?'No one has volume yet this period.':'Nothing in this tree yet.')+'</p>';
  var hd=GTAB==='team'?'<th>Title</th><th class="n">BBLK</th><th class="n">GSV</th><th class="n">LTSV</th><th class="n">Flex Bloc</th>':'<th>Status</th><th class="n">PSV</th><th class="n">GSV</th><th class="n">Last order</th>';
  return '<div class="gtw"><table class="gtab"><thead><tr><th class="lv">Level</th><th class="gname">Name</th>'+hd+'</tr></thead><tbody>'+r.map(function(n){return gRow(n,0)}).join('')+'</tbody></table></div>'}

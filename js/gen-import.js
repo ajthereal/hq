@@ -19,10 +19,14 @@ function gpParse(pages){
  lines.forEach(function(L){L.it.sort(function(a,b){return a.x-b.x});L.t=L.it.map(function(i){return String(i.s).trim()});L.txt=L.t.join(' ').replace(/\s+/g,' ')});
  lines.forEach(function(L){var m=/Commission Period\s+([A-Za-z]+)\s+(\d{4})/i.exec(L.txt);if(m&&!period){var mi=GP_MON.indexOf(m[1].toLowerCase());if(mi>-1)period=m[2]+'-'+('0'+(mi+1)).slice(-2)}});
  lines.forEach(function(L){
-  var t=L.t;if(t.length<6||!/^\d{1,2}$/.test(t[0]))return;
+  var t=L.t;if(!/^\d{1,2}$/.test(t[0]))return;
+  /* a line that starts with a level number is a person row; one that does not read (a wrapped name, a figure like 1,000) stops the save instead of dropping that person.
+     Lines of one or two pieces (a page number) and dates ("14 December 2026") are not person rows */
+  var bad=function(){if(t.length>=3&&GP_MON.indexOf(String(t[1]).toLowerCase())<0)errors.push('This line could not be read, so nothing is saved: "'+L.txt.slice(0,90)+'"')};
+  if(t.length<6){bad();return}
   var n=t.length,fx=t[n-1],lt=t[n-2],gs=t[n-3],bb=t[n-4],mid=t.slice(1,n-4);
   /* a new month starts with every figure shown as "-" (zero), so a dash is accepted in all four number columns */
-  if(!/^\d+$|^-$/.test(bb)||!/^\d+$|^-$/.test(fx)||!/^[\d,]+\.\d+$|^-$/.test(lt)||!/^[\d,]+\.\d+$|^-$/.test(gs))return;
+  if(!/^\d+$|^-$/.test(bb)||!/^\d+$|^-$/.test(fx)||!/^[\d,]+\.\d+$|^-$/.test(lt)||!/^[\d,]+\.\d+$|^-$/.test(gs)){bad();return}
   var name,title,m=GP_TITLE.exec(' '+mid.join(' ').replace(/\s+/g,' '));
   if(m){title=m[1];name=(' '+mid.join(' ').replace(/\s+/g,' ')).slice(0,m.index).trim()}
   else if(mid.length>=2){title=mid[mid.length-1];name=mid.slice(0,-1).join(' ')}
@@ -82,12 +86,18 @@ function gpStart(file){
    var same=T.filter(function(x){return x.type==='snap'&&dIso(x.period)===asof}),redo=false;
    if(same.length){var sm={};same.forEach(function(x){var o=jparse(x.note,{});sm[x.scope]=nf(x.value)+'|'+(o.ltsv==null?'':+o.ltsv)});
     var diff=same.length!==P.rows.length||P.rows.some(function(r){var k=sm[r.name];return k==null||k!==r.gsv+'|'+(r.lvl===0||r.ltsv==null?'':r.ltsv)});
-    if(!diff){fail('Already saved','The Sheet already has this snapshot as of '+dLab(asof)+', and the numbers have not changed. Nothing was written.');return}
+    /* same numbers: only "Already saved" when the Genealogy tree has that day too; a save that stopped half way gets saved again */
+    if(!diff)return getTab('treenodes').then(function(g){
+     if(g.error||!g.rows){fail('Could not read the Sheet','Nothing was saved. The Genealogy tree could not be read: '+(syncReason(g)||'no rows came back.')+' Try again.');return}
+     var day='s'+asof.replace(/-/g,'');
+     if(g.rows.some(function(x){return x.tree==='team'&&String(x.snap).slice(0,9)===day})){fail('Already saved','The Sheet already has this snapshot as of '+dLab(asof)+', and the numbers have not changed. Nothing was written.');return}
+     wait.remove();GPST={P:P,asof:asof,redo:true,treeOnly:true,prev:gpPrev(T,asof)};gpPreview()},function(){fail('Could not read the Sheet','Nothing was saved. The Genealogy tree could not be read. Check your connection and try again.')});
     redo=true}
    wait.remove();GPST={P:P,asof:asof,redo:redo,prev:gpPrev(T,asof)};gpPreview()})}).catch(function(err){fail('Could not read the PDF','Nothing was saved. '+String(err&&err.message||err).slice(0,120))})}
 function gpPreview(){
  var S=GPST,P=S.P,sm=gpSummary(P),R=P.rows,prev=S.prev,h='<h3>Genealogy PDF</h3><p class="meta" style="margin:0">'+pLab(P.period)+' · as of '+dLab(S.asof)+' · '+R.length+' people</p>';
- if(S.redo)h+='<p class="meta" style="margin:0">The Sheet already has a snapshot for this day with other numbers. Saving replaces it.</p>';
+ if(S.treeOnly)h+='<p class="meta" style="margin:0">The team numbers for this day are in the Sheet, but the Genealogy tree does not have this day. Saving writes it again so both match.</p>';
+ else if(S.redo)h+='<p class="meta" style="margin:0">The Sheet already has a snapshot for this day with other numbers. Saving replaces it.</p>';
  if(P.fixed&&P.fixed.length)h+='<p class="meta" style="margin:0">The PDF shows LTSV 0.00 for '+P.fixed.map(function(x){return esc(x.name)}).join(', ')+', but volume sits at or below them. HQ adds it up from the GSV column, so TOV is own GSV plus everything under them. Your own LTSV is not printed in the PDF, HQ works it out.</p>';
  var row=function(a,b){return '<div class="lt"><b>'+esc(a)+'</b><span class="meta">'+esc(b)+'</span></div>'};
  h+=row('Org TOV (GSV + LTSV)',gpFmt(sm.org))+row('Your GSV',gpFmt(sm.personal))+row('Your LTSV (everyone under you)',gpFmt(sm.org-sm.personal));
@@ -102,7 +112,9 @@ function gpPreview(){
  h+='<button class="btn" id="gps">Save</button><button class="btn alt" data-close="1" style="margin-top:0">Cancel</button>';
  var sb=sheet(h);
  sb.querySelector('#gps').onclick=function(){var b=this;b.disabled=true;b.textContent='Saving...';
-  postAct({action:'teamupdate',period:P.period,asof:S.asof,replace:!!S.redo,people:R.map(function(r){return {lvl:r.lvl,name:r.name,title:r.title,bblk:r.bblk,gsv:r.gsv,ltsv:r.ltsv,flex:r.flex}})}).then(function(j){
+  /* treeMissing: the server found this day in teamdata but not in the tree, so the same save is sent once more as a replace */
+  var send=function(rep){return postAct({action:'teamupdate',period:P.period,asof:S.asof,replace:rep,people:R.map(function(r){return {lvl:r.lvl,name:r.name,title:r.title,bblk:r.bblk,gsv:r.gsv,ltsv:r.ltsv,flex:r.flex}})}).then(function(j){return j&&j.error==='exists'&&j.treeMissing&&!rep?send(true):j})};
+  send(!!S.redo).then(function(j){
    if(j&&j.ok){sb.remove();toast('Saved: '+j.people+' people, as of '+dLab(S.asof));haptic(true);GPST=null;pullTeam();pullGen()}
    else{b.disabled=false;b.textContent='Save';var m=sb.querySelector('.gperr');if(!m){m=document.createElement('div');m.className='flag gperr';m.style.margin='0';b.parentNode.insertBefore(m,b)}m.textContent=actErr(j,'The snapshot')}
   }).catch(function(){b.disabled=false;b.textContent='Save';toast('Could not reach the Sheet. Nothing was saved. Try again.')})}}

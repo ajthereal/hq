@@ -39,7 +39,7 @@
 
 const AU_TZ = 'Asia/Jakarta';
 const AU_QUIZ_ID = '1yHdiK7L0D8T37zbj6ZB-NBk6dZMbjvdrdQKgliL9ZsQ';
-const AU_URL = 'https://ajthereal.github.io/hq/';
+const AU_URL = 'https://hq.alvacy.com/';
 const AU_PSV_SCOPE = 'PT. ALVACY HANA UTAMA';
 const AU_JOBS = ['quizLeadsSync', 'quizLeadsDigest', 'statementWatch', 'pscCoach', 'journalDraft', 'inboxToBrain', 'brainBackup', 'devotion', 'instagramNudge', 'teamNudge',
   'leadChase', 'teamLeadsEvening', 'teamDigest'];

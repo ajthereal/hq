@@ -6,7 +6,7 @@
 // 2. Get a free Gemini key at https://aistudio.google.com/apikey . In Project Settings > Script properties, add
 //    GEMINI_KEY with that key. (Optional: GEMINI_MODEL, or GEMINI_MODELS as a comma-separated fallback list.)
 // 3. Pick baoSetup in the function list and press Run. Say yes to the permission questions. Open View > Logs and copy the
-//    one-time link that starts with https://ajthereal.github.io/hq/bao/#setup= . Send it to Cynthia, she opens it once on her iPhone.
+//    one-time link that starts with https://hq.alvacy.com/bao/#setup= . Send it to Cynthia, she opens it once on her iPhone.
 // 4. Deploy > Manage deployments > pencil > Version: New version > Deploy. Without this the app keeps running the old code.
 //
 // Add AJ (or anyone else), same app, separate data:
@@ -57,7 +57,7 @@ const BAO_URL_STEPS = 'No setup link was made, because the web app address is no
 function baoLink_(token) {
   const url = baoUrl_();
   if (!url) return null;
-  return 'https://ajthereal.github.io/hq/bao/#setup=' + Utilities.base64EncodeWebSafe(Utilities.newBlob(JSON.stringify({ u: url, t: token })).getBytes()).replace(/=+$/, '');
+  return 'https://hq.alvacy.com/bao/#setup=' + Utilities.base64EncodeWebSafe(Utilities.newBlob(JSON.stringify({ u: url, t: token })).getBytes()).replace(/=+$/, '');
 }
 function baoRandom_() {
   const chars = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789';

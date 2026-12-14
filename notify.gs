@@ -11,7 +11,7 @@
 
 const HQP_URL = 'PASTE-HQ-PUSH-URL';       // https://<project>.supabase.co/functions/v1/hq-push
 const HQP_SECRET = 'PASTE-HQ-PUSH-SECRET'; // never put this in GitHub
-const HQP_TZ = 'Asia/Jakarta', HQP_APP = 'https://ajthereal.github.io/hq/';
+const HQP_TZ = 'Asia/Jakarta', HQP_APP = 'https://hq.alvacy.com/';
 
 function notifySetup() {
   if (HQP_URL.indexOf('PASTE') === 0 || HQP_SECRET.indexOf('PASTE') === 0) throw new Error('The push URL and secret at the top of notify.gs are still empty. Paste the filled copy Claude sent you.');

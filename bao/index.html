@@ -1416,7 +1416,7 @@ function render(){
     if(!CFG){
       var s=el('div','setup');var b=baoEl(150,1,[]);b.dataset.mood='idle';s.appendChild(b);s.appendChild(el('h1',null,'Ask AJ for your Bao link'));
       s.appendChild(el('p',null,'Open the link he sends you once on this phone and Bao will be ready.'));
-      var pf=el('div','paste'),pl=field('Or paste your Bao link here',{ph:'https://ajthereal.github.io/hq/bao/#setup=...'}),pe=el('p','err'),pb=el('button','btn','Connect Bao');pe.setAttribute('role','alert');
+      var pf=el('div','paste'),pl=field('Or paste your Bao link here',{ph:'https://hq.alvacy.com/bao/#setup=...'}),pe=el('p','err'),pb=el('button','btn','Connect Bao');pe.setAttribute('role','alert');
       pb.onclick=function(){var c=parseLink(pl.input.value);if(c&&c.err){pe.textContent=c.err;return}if(!c){pe.textContent='That doesn’t look like a Bao link. Copy the whole link AJ sent and paste it here.';return}
         try{localStorage.setItem('bao-cfg',JSON.stringify(c))}catch(e){pe.textContent='This browser would not save the link. Turn off Private Browsing and try again.';return}
         CFG=c;render();flush()};

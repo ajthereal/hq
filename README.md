@@ -31,6 +31,7 @@ Hosted on GitHub Pages. Data lives in a Google Sheet through `apps-script.gs`. W
 | `js/gen-import.js` | Genealogy PDF import |
 | `js/journal.js` | journal card |
 | `js/stock.js` | Stock tab: balances, rack, forms (pure logic sits between `STK-LOGIC-START` and `STK-LOGIC-END` so node can test it) |
+| `js/crm.js` | CRM buttons: + New name on People, Moved up and Said no per person (move-up map, reasons and 3-month rule match `crm.gs`) |
 | `js/handlers.js` | main click and key handlers |
 | `js/chat.js` | Chat tab: threads (Leads, Meetings, Monitoring, System, Daily) read from the `notifs` tab, unread badge on the nav, Open and WhatsApp buttons |
 | `js/notify.js` | Notifications sheet (More > Settings), push sign-up on this device, deep links `?go=today`, `?go=monitoring`, `?go=person:<id>` |
@@ -40,7 +41,7 @@ Library and Content (Studio) moved to their own apps, ajthereal/Library and ajth
 
 ## Tests
 
-`node tests/run.js` (no dependencies) runs `tests/*.test.js`: the merge guard `mgMerge` and where its base is kept (`mgbase.test.js`) in `js/sync.js` (loaded into a vm with stubbed globals), the stock logic between `STK-LOGIC-START` and `STK-LOGIC-END` in `js/stock.js`, and `normPhone` in `js/people.js`. Run it before pushing a change to those files.
+`node tests/run.js` (no dependencies) runs `tests/*.test.js`: the merge guard `mgMerge` and where its base is kept (`mgbase.test.js`) in `js/sync.js` (loaded into a vm with stubbed globals), the stock logic between `STK-LOGIC-START` and `STK-LOGIC-END` in `js/stock.js`, `normPhone` in `js/people.js`, and the CRM logic in `crm.gs` (people diff, funnel summary, widget moves) plus the helpers between `CRM-LOGIC-START` and `CRM-LOGIC-END` in `js/crm.js`. Run it before pushing a change to those files.
 
 ## Sync notes
 
@@ -57,3 +58,15 @@ Every Nu Skin item is in one place: rack (mine), owed (a customer paid), lent (a
 ## Chat
 
 `chat.gs` (Apps Script, paste as a new file `chat`, then run `chatSetup` once) holds `hqChat(kind, title, body, url, push)`. Every outbound message goes through it and lands in the `notifs` tab with a 7th column `kind` (leads, meetings, monitoring, system, daily); HQ shows them in the Chat tab (`js/chat.js`), reading the tab with `tail=400` (last 400 rows; an Apps Script without `tail` sends the whole tab and HQ keeps the last 400). Old follow-up pushes (title Follow up) are not shown. Only these buzz the phone: new quiz leads, meeting briefs, failures, and the Monitoring line about stale team data. Everything else is quiet (status `chat`). `chatSetup` removes the daily follow-up push and the three Telegram digests; follow-ups live in People, Relationship Reconnect. Telegram stays only for inbound (text to task); HQ itself no longer reads `tglog` or shows a Telegram tile in More. `notify.gs` and `telegram.gs` are not changed. `automations.gs` and `telegram-plus.gs` fall back to the old Telegram message while `hqChat` does not exist yet. A person whose next step starts with ON HOLD counts as waiting.
+
+## CRM funnel
+
+`crm.gs` (Apps Script, paste as a new file `crm` with the latest `apps-script.gs`, run `crmSetup` once, then redeploy) turns the `people` tab into a CRM for the iPhone funnel widget. Stages stay the same. Groups for the widget: new = Namelist; talking = Relationship; presented = Prospect, Closing, Warming Partner; closed = Customer, TRME Active, Partner. Not Now is outside the funnel.
+
+- Every HQ save of `people` is compared with the Sheet (`crmPeopleDiff_`): a stage change appends one line to `stagelog` (`date, personId, name, from, to, reason, via`, append only), new people get `added` (yyyy-mm-dd), and `noReason` is cleared when someone leaves Not Now.
+- `crmSetup` makes the widget key (script property `WIDGET_KEY`, not the HQ secret code), the `stagelog` tab and the `added` and `noReason` columns, and logs the widget address. `crmNewKey` replaces the key.
+- GET `?name=funnel&key=<widget key>` (or `token=<HQ secret code>`) answers:
+  `{ok, today, month, daysLeft, newNames:{today,week,month}, moves:{today,week,month}, groups:{new,talking,presented,closed}, stages:{<stage>:n}, untouched, saidNo:{today,week,month}, next, queue:[up to 5], updated}`.
+  A person is `{id, name, stage, group, phone, ig, wa, igUrl, why, up:[move-up options]}`. Weeks start Monday. `moves` counts people with a net forward move in the window (a move that was undone does not count). `saidNo` counts people still in Not Now who moved there in the window. The queue is follow-ups due (oldest first), then new names not contacted yet (newest first), then talking or presented people with no next step (oldest contact first); waiting and on hold people are left out.
+- POST `{action:'move', key, personId, toStage?, from?}` or `{action:'no', key, personId, reason, from?}` (reason: not interested, money, timing, other) writes only the changed cells of that row, appends one `stagelog` line (via `widget`) and answers `{ok, person:{id,name,from,to}, summary}`. Errors: `{error, message}` with `not-found`, `bad-stage`, `no-next`, `bad-reason`, `changed` (with the current `stage`, when `from` no longer matches).
+- Move = next stage (Closing and TRME Active offer a choice), last contact today, next follow-up by the stage's usual gap if none is set ahead. Said no = Not Now, the reason, next follow-up the same day 3 months later (last day of the month if that day does not exist), next step Try again.

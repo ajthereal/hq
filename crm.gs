@@ -70,7 +70,10 @@ function crmPeopleDiff_(oldRows, newRows, today) {
   const lines = [];
   (newRows || []).forEach(r => {
     const id = String(r.id || ''), nm = crmName_(r.name);
-    const old = (id && byId[id]) || (nm && byName[nm]) || null;
+    // Match by id. Fall back to the name only for a Sheet row that has no id yet (HQ gives ids to rows without one),
+    // so a new person who shares a name with someone else is never read as a stage change of that person.
+    let old = id ? byId[id] || null : null;
+    if (!old && nm && byName[nm] && (!id || !String(byName[nm].id || ''))) old = byName[nm];
     if (!r.added) r.added = old && old.added ? old.added : (old ? '' : today);
     // A device that read the tab before noReason existed sends rows without it: keep what the Sheet has.
     if (!('noReason' in r)) r.noReason = old && old.noReason ? old.noReason : '';

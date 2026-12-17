@@ -39,10 +39,14 @@ t('crmPeopleDiff_: added kept, copied from the Sheet, stamped for new people',fu
  var nw=[{id:'a',name:'Ana Test',stage:'Namelist'},{id:'b',name:'Budi Test',stage:'Namelist',added:'2026-12-05'},{id:'c',name:'Citra Test',stage:'Namelist'},{id:'d',name:'Dewi Test',stage:'Namelist',added:'2026-11-02'}];
  var L=G('crmPeopleDiff_')(old,nw,'2026-12-17');
  eq(L,[]);eq(nw.map(function(r){return r.added}),['2026-12-01','2026-12-05','2026-12-17','2026-11-02'])});
-t('crmPeopleDiff_: matched by name when the id is new, old row without added stays blank',function(){
- var nw=[{id:'zz',name:' budi test ',stage:'Relationship'}];
- var L=G('crmPeopleDiff_')([{id:'b',name:'Budi Test',stage:'Namelist',added:''}],nw,'2026-12-17');
- eq(nw[0].added,'');eq(L.length,1);eq(L[0].from,'Namelist');eq(L[0].to,'Relationship');eq(L[0].personId,'zz')});
+t('crmPeopleDiff_: a Sheet row with no id is matched by name',function(){
+ var nw=[{id:'budi-test-3',name:' budi test ',stage:'Relationship'}];
+ var L=G('crmPeopleDiff_')([{id:'',name:'Budi Test',stage:'Namelist',added:''}],nw,'2026-12-17');
+ eq(nw[0].added,'');eq(L.length,1);eq(L[0].from,'Namelist');eq(L[0].to,'Relationship');eq(L[0].personId,'budi-test-3')});
+t('crmPeopleDiff_: a new person sharing a name with someone else is new, not a stage change',function(){
+ var nw=[{id:'b',name:'Budi Test',stage:'Prospect'},{id:'b2',name:'Budi Test',stage:'Namelist'}];
+ var L=G('crmPeopleDiff_')([{id:'b',name:'Budi Test',stage:'Prospect',added:''}],nw,'2026-12-17');
+ eq(L.length,0);eq(nw[1].added,'2026-12-17')});
 t('crmPeopleDiff_: stage change logged, reason only for Not Now',function(){
  var old=[{id:'a',name:'Ana',stage:'Prospect',noReason:''},{id:'b',name:'Budi',stage:'Namelist',noReason:''}];
  var nw=[{id:'a',name:'Ana',stage:'Not Now',noReason:'timing'},{id:'b',name:'Budi',stage:'Relationship',noReason:'money'}];

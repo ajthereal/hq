@@ -249,7 +249,7 @@ button.gpb::after,.chip::after,.qb::after,.gck::after{content:"";position:absolu
 .pn small.nn{font-style:italic;padding:3px 0}
 .due{font-size:11.5px;font-weight:700;padding:4px 10px;border-radius:99px;background:var(--card2);color:var(--mute);white-space:nowrap}
 .due.late{background:var(--late-bg);color:var(--late-ink)}.due.today{background:var(--morning-bg);color:var(--morning-ink)}
-.pact{display:flex;gap:7px;padding:0 10px 10px}
+.pact{display:flex;flex-wrap:wrap;gap:7px;padding:0 10px 10px}
 .pact button{flex:1;height:40px;border-radius:99px;background:var(--card2);font-weight:600;font-size:13px}
 .pact button.main,.btn.main{background:var(--btn);color:var(--btn-ink)}
 .wide .pact{display:none}

@@ -4,6 +4,7 @@
 // New for the Stock tab: GET stockv2 (Products and Moves tabs) and POST stockmove. Both need this version to be redeployed.
 // Stock needs one more thing: run authDrive once after pasting, so the script may open the stock Sheet and save photos to Drive.
 // TOKEN (your secret code) lives in the keys file, so pasting a new version of this file never touches it.
+// CRM funnel (people stage history, iPhone funnel widget) lives in crm.gs: paste it as a new file crm, run crmSetup once, redeploy.
 
 function ss_() {
   const p = PropertiesService.getScriptProperties();
@@ -105,6 +106,8 @@ function tail_(n, count) {
 function json_(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
 function doGet(e) {
   try {
+    // Funnel widget: its own key (crm.gs), or the HQ secret code. A wrong key falls through to the token check below.
+    if (e.parameter.name === 'funnel' && typeof crmFunnel_ === 'function' && (crmKeyOk_(e.parameter.key) || e.parameter.token === TOKEN)) return json_(crmFunnel_());
     if (e.parameter.token !== TOKEN) return json_({ error: 'token' });
     if (e.parameter.name === '_info') return json_({ rows: [{ id: ss_().getId(), url: ss_().getUrl(), v: 2 }] });
     if (e.parameter.name === '_rec') return json_(recs_());
@@ -135,6 +138,10 @@ function doPost(e) {
   try { b = JSON.parse(e.postData.contents); } catch (err) { return json_({ error: 'bad-request' }); }
   // Bao food diary (Cynthia's phone): has its own token, checked inside bao_() in food-diary.gs, so it never sees the HQ token.
   if (b.app === 'bao') { try { return json_(bao_(b)); } catch (err) { return json_({ error: 'server', message: 'Something went wrong on the sheet. It will try again.' }); } }
+  // Funnel widget moves (crm.gs): the widget key or the HQ secret code.
+  if ((b.action === 'move' || b.action === 'no') && typeof crmAction_ === 'function' && (crmKeyOk_(b.key) || b.token === TOKEN)) {
+    try { return json_(crmAction_(b, b.token === TOKEN ? 'hq' : 'widget')); } catch (err) { return json_({ error: 'server', message: String(err) }); }
+  }
   if (b.token !== TOKEN) return json_({ error: 'token' });
   // HQ notifications: notifyAction_() lives in the file notify.gs
   if (b.action === 'pushsub' || b.action === 'pushtest') { try { return json_(notifyAction_(b)); } catch (err) { return json_({ error: 'server', message: String(err) }); } }
@@ -199,7 +206,11 @@ function doPost(e) {
         const keep = read_('healthlog').filter(r => r.note === 'via Bao' && !have[r.id]);
         if (keep.length) b.rows = b.rows.concat(keep);
       }
+      // CRM (crm.gs): stage changes go to the stagelog tab, new people get their added date.
+      let crmLines = [];
+      if (b.name === 'people' && typeof crmPeopleDiff_ === 'function') { try { crmLines = crmPeopleDiff_(read_('people'), b.rows, crmToday_()); } catch (err) { console.error('crm diff: ' + err); } }
       write_(b.name, b.rows);
+      if (crmLines.length) { try { crmAppend_(crmLines); } catch (err) { console.error('crm stagelog: ' + err); } }
     } finally { lock.releaseLock(); }
     return json_({ ok: true });
   } catch (err) { return json_({ error: 'server', message: String(err) }); }

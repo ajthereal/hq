@@ -34,3 +34,22 @@ Time-of-day pastels are the color language. Everything else stays neutral.
 - Header pill on every tab: sync dot (says Not connected or Not synced when it matters), then the menu, then the tab's own +.
 - One segmented control (`segc`) for every in-page view switch, one empty card (`emptyCard`: title, one line, optional button). Both live in `js/kit.js`.
 - Small colored text in light mode uses the text tokens `--ok-t`, `--warn-t`, `--crit-t`, not `--ok` / `--warn`.
+
+## Daylight
+The new look (`css/day.css`). The one colour idea: the hour of the day. Everything else is neutral.
+
+| Hour | Name | Light bg / ink / soft | Dark bg / ink / soft |
+|---|---|---|---|
+| 4 to 6 | dawn | #FCF3CB / #3D3405 / #665A1C | #2A2610 / #F6EDC4 / #C4B984 |
+| 7 to 11 | morn | #F8DF7E / #3A3003 / #5B4C0C | #57420D / #FFF0BA / #DEC886 |
+| 12 to 14 | noon | #FBCF93 / #46290A / #6B4517 | #4C2F10 / #FFE3C2 / #DDB78B |
+| free, noon and afternoon | free | #FCE3CD / #46290A / #73502B | #33220F / #FFE3C2 / #CDA97F |
+| 15 to 17 | aft | #F4B9A8 / #4A1B12 / #6E3126 | #4D231A / #FFD9CF / #DFA799 |
+| 18 to 20 | eve | #D9C4EC / #2A1F58 / #4B3E80 | #352A5E / #E9E1FF / #B9ACE4 |
+| 21 to 3 | night | #262350 / #F0EDFF / #BDB6E6 | #1A1838 / #F0EDFF / #B3ABDD |
+
+Page #FFFFFF / #101013, ink #1B1B1F / #F3F3F5, muted #5E5E66 / #A6A6AE. Orange #F97316 / #FF8A3D is for points only.
+
+Type: Hanken Grotesk. Hero name 84px (iPad 132), shrinks to fit two lines, never under 44. People names 48px. Band titles 26, 22, 21, 19px (iPad 36, 30, 27, 23) in bands 62, 58, 52, 48px (iPad 88, 80, 76, 72). Body 16 to 18px.
+
+Rules: the date strip takes the step before the hero's colour. Nav is three words (Today, Team, Find) and a round +, at the bottom on iPhone and in a 128px rail on iPad. Sheets have 28px top corners. Sync is silent when fine. Words are plain sentence case: no middle dots, arrows, all caps, emoji or exclamation marks. Tap targets 44px or more.

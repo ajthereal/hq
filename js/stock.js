@@ -119,7 +119,7 @@ function stkReady(){if(STK.ready)return;STK.ready=true;
 function stkSave(){try{localStorage.setItem('hq-stock2',JSON.stringify({products:STK.prods,moves:STK.moves}))}catch(e){lsFull()}}
 var STKOLD='Apps Script is out of date, so the new stock could not be read. Paste the latest apps-script.gs, then Deploy, Manage deployments, Edit, New version.';
 function stkPull(force){if(!CFG.url)return;if(!force&&Date.now()-STK.t<45000)return;STK.t=Date.now();
- getTab('stockv2').then(function(j){
+ return getTab('stockv2').then(function(j){
   if(j&&Array.isArray(j.products)&&Array.isArray(j.moves)){STK.prods=j.products;STK.moves=j.moves;STK.loaded=true;STK.err='';stkRebuild();stkSave()}
   else STK.err=j&&j.error==='token'?'The secret code does not match, so the stock could not be read.':j&&j.error==='server'?'The Sheet could not be read'+(j.message?': '+String(j.message).replace(/^Error:\s*/,'').slice(0,100):'')+'.':STKOLD;
   if(!document.querySelector('.sheet-bg')&&(tab==='stock'||tab==='more'))render(true)}).catch(function(){STK.err='Could not reach your Sheet. '+(STK.loaded?'This is the last stock saved on this device.':'Check your connection and try again.');STK.t=0;if(!document.querySelector('.sheet-bg')&&tab==='stock')render(true)})}
@@ -174,15 +174,37 @@ function stkErr(j){if(!j)return 'No answer from the Sheet. Nothing was saved.';
  if(j.error==='server')return 'The Sheet could not save'+(j.message?': '+String(j.message).replace(/^Error:\s*/,'').slice(0,120):'')+'. Nothing was saved.';
  return 'The Sheet gave an unexpected answer. Nothing was saved.'}
 var STKNET='Could not reach the Sheet. It may not have been saved. Check History before you try again.';
-/* Sends one stockmove, adds the new rows to the local list on success */
+var STKUNSURE='Not sure this was saved. Try again sends the same items, nothing is counted twice.';
+/* Sends one stockmove, adds the new rows to the local list on success.
+   One rid per Save sheet, so the script can tell a repeat from a new move. After a lost reply the form is frozen and Try again
+   sends the very same body: an edit made then would be dropped by the script (same rid) while looking saved */
 function stkSend(body,s,btn,err,label){
- /* one rid per Save sheet, kept if he taps Save again after a failure, so the script can tell a repeat from a new move */
  if(!s._rid)s._rid=Date.now().toString(36)+Math.random().toString(36).slice(2,10);body.rid=s._rid;
  btn.disabled=true;btn.textContent=body.photo?'Saving with photo...':'Saving...';
  postAct(body).then(function(j){
-  if(j&&j.ok){s.remove();toast('Saved '+(j.batch||''));haptic(true);(j.rows||[]).forEach(function(r){STK.moves.push(r)});stkRebuild();stkSave();if(tab==='stock')render(true);stkPull(true)}
-  else{btn.disabled=false;btn.textContent=label||'Save';err(stkErr(j))}
- }).catch(function(){btn.disabled=false;btn.textContent=label||'Save';err(STKNET);stkPull(true)})}
+  if(j&&j.ok){stkUnlock(s,btn);s.remove();toast('Saved '+(j.batch||''));haptic(true);
+   /* a repeated move may already be in the list from the refresh after the lost reply */
+   if(!STK.moves.some(function(r){return j.batch&&r['Batch']===j.batch}))(j.rows||[]).forEach(function(r){STK.moves.push(r)});
+   stkRebuild();stkSave();if(tab==='stock')render(true);stkPull(true)}
+  /* once a reply was lost, only bad-request proves the first try did not land (the script checks the rid before it) */
+  else if(!j||!j.error||(s._lost&&j.error!=='bad-request'))stkLost(body,s,btn,err)
+  else{btn=stkUnlock(s,btn);btn.disabled=false;btn.textContent=label||'Save';err(stkErr(j))}
+ }).catch(function(){stkLost(body,s,btn,err);stkPull(true)})}
+function stkLost(body,s,btn,err){
+ err(STKUNSURE);
+ if(!s._lost){
+  var box=btn.closest('.sheet'),bg=box.parentNode,again=document.createElement('button'),closing=false;
+  var off=[].filter.call(box.querySelectorAll('input,select,textarea,button'),function(x){return x!==btn&&!x.disabled&&!x.hasAttribute('data-close')});
+  again.type='button';again.className=btn.className;again.setAttribute('style',btn.getAttribute('style')||'');
+  again.onclick=function(e){e.stopPropagation();stkSend(body,s,again,err)};
+  /* closing reads the Sheet first, so the screen behind shows whether the move landed */
+  var guard=function(e){if(e.target!==bg&&!e.target.closest('[data-close]'))return;e.stopImmediatePropagation();if(closing)return;closing=true;toast('Checking the Sheet...');
+   var done=function(){if(!bg.parentNode)return;bg.remove();if(tab==='stock')render(true)};setTimeout(done,8000);var p=stkPull(true);if(p)p.then(done,done);else done()};
+  bg.addEventListener('click',guard,true);btn.replaceWith(again);
+  s._lost={off:off,orig:btn,again:again,bg:bg,guard:guard}}
+ s._lost.off.forEach(function(x){x.disabled=true});s._lost.again.disabled=false;s._lost.again.textContent='Try again'}
+/* a clear answer: the form and its own Save button come back. Returns the button to use */
+function stkUnlock(s,btn){var l=s._lost;if(!l)return btn;s._lost=null;l.off.forEach(function(x){x.disabled=false});l.bg.removeEventListener('click',l.guard,true);l.again.replaceWith(l.orig);return l.orig}
 /* ---- Line editor: product lines with steppers, set chips, product picker, flavour chips, optional expiry ---- */
 function stkEd(host,o,err){
  var ed={lines:(o.lines||[]).map(function(l){return Object.assign({orig:l.product},l)}),pick:false,q:'',neu:null,ng:'Other'};ed.neu=null;
@@ -294,7 +316,7 @@ function stkChange(person){
  stkSheet({title:'Change for '+person,hint:'Edit what is owed. Less goes back to the rack, more comes from the rack.',kind:'change',lines:stkLinesOf(owed).map(function(l){delete l.max;return l}),picker:1,person:'req',personVal:person,personLock:1,note:'req',notePh:'Customer swapped the Liquid Body Bar',
   extra:'<div class="lbl">Expiry of items going back (optional)</div><input id="sx" type="month">',
   hint2:function(l){return stkRackQty(STK.bal,l.product)+' on the rack'},
-  foot:function(ed){var c=stkChangeLines(owed,ed.lines,STK.bal,'');return (c.back.length?'Back to rack: '+stkSummary(c.back):'')+(c.back.length&&c.more.length?' · ':'')+(c.more.length?'From rack: '+stkSummary(c.more):'')},
+  foot:function(ed){var c=stkChangeLines(owed,ed.lines,STK.bal,'');return (c.back.length?'Back to rack: '+stkSummary(c.back):'')+(c.back.length&&c.more.length?'. ':'')+(c.more.length?'From rack: '+stkSummary(c.more):'')},
   build:function(v){var x=(v.s.querySelector('#sx')||{}).value||'',c=stkChangeLines(owed,v.lines,STK.bal,x);if(c.short.length)return{err:stkShortMsg(c.short,'on the rack')};if(!c.lines.length)return{err:'Nothing changed'};return{lines:c.lines.map(function(l){return Object.assign(l,{person:person})})}}})}
 function stkLend(pre){
  stkSheet({title:'Lend',hint:'A team member uses it first and gives the same product back.',kind:'lend',lines:(pre||[]).map(function(n){return{product:n,qty:1}}),sets:1,picker:1,person:'req',personLabel:'Lent to',note:'opt',

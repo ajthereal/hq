@@ -1,4 +1,4 @@
-/* ---------- Notifications: Web Push on this device (More > Settings > Notifications), deep links (?go=today | monitoring | person:<id>) ----------
+/* ---------- Notifications: Web Push on this device (More > Settings > Notifications), deep links (?go=today | find | monitoring | person:<id>) ----------
    Apps Script (notify.gs) keeps the devices in the pushsubs tab and logs every notification in notifs. The public key below is safe in the repo. */
 var NT_KEY='BOiW1tblq4i3f9gsEW0Li0tMDPFFoYN-HuFxlf2xSx3Bk8nDBpfdGDuq8_myJcccqa24mXtbJFkd7w_2HB1eucE';
 I.bell='<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2.2 2.2 0 0 0 4 0"/>';
@@ -83,6 +83,7 @@ function ntOpen(go){
  document.querySelectorAll('.sheet-bg').forEach(function(x){x.remove()});
  if(go==='monitoring'){tab='team';teamTab='Focus';render();return}
  if(go==='people'){tab='work';render();return}
+ if(go==='find'){tab=dyOn()?'find':'more';render();return}
  if(go==='chat'||go.indexOf('chat:')===0){tab='chat';CH.open=go.length>5?go.slice(5):'';if(typeof chMarkOpen==='function')chMarkOpen();render();if(typeof chPull==='function')chPull();return}
  if(go.indexOf('person:')===0){var id=go.slice(7),tries=0;
   (function find(){

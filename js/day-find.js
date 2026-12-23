@@ -29,7 +29,8 @@ function dyIdx(){
 function dyMenuRows(){
  var n=people.filter(function(p){return !isMerged(p)}).length,l=LISTS.filter(function(x){return x.status!=='archived'}).length,u=chUnreadAll(),w=0;
  try{if(CFG.url){stkReady();if(STK.loaded)w=stkGroupsBy(STK.bal,'owed',isoOf(TD)).length}}catch(e){}
- var rows=[['work','People',n?num(n):''],['lists','Lists',l?l+' active':''],['recordings','Recordings',''],['trips','Trips',''],['chat','Messages from HQ',u?u+' unread':''],['stock','Stock',w?w+(w===1?' person':' people')+' waiting':''],['health','Health',''],['more','Settings',dySyncRow()]];
+ var due=0;try{if(HPL.length){var hd=hpDue(HPL,HV,HL,isoOf(TD));due=hd.now.concat(hd.soon).filter(function(e){return hxPerson(e.plan.pid)}).length}}catch(e){}
+ var rows=[['work','People',n?num(n):''],['lists','Lists',l?l+' active':''],['recordings','Recordings',''],['trips','Trips',''],['chat','Messages from HQ',u?u+' unread':''],['stock','Stock',w?w+(w===1?' person':' people')+' waiting':''],['health','Health',due?due+' due':''],['more','Settings',dySyncRow()]];
  return '<div class="dy-findp">'+rows.map(function(r){return '<button data-dy="page" data-v="'+r[0]+'">'+r[1]+'<small>'+esc(r[2])+'</small></button>'}).join('')+'</div>'}
 function dyByPid(){var o={};people.forEach(function(p){o[pid(p)]=p});return o}
 function dyMonthDay(iso){var d=dn(iso);if(d==null)return '';var x=dateOf(d);return x.getUTCDate()+' '+MON[x.getUTCMonth()]+(x.getUTCFullYear()!==dateOf(TD).getUTCFullYear()?' '+x.getUTCFullYear():'')}
@@ -76,6 +77,6 @@ DYACT.open=function(el){
 function dyLeave(){DYF.y=dyScroller().scrollTop;SC.scrollTop=0}
 DYACT.goto=function(el){var v=el.dataset.v;dyLeave();if(v==='list'){PLST=el.dataset.k;tab='lists'}else tab=v;render()};
 DYACT.page=function(el){var v=el.dataset.v;
- /* Stock is its own app; it has its own way back */
- if(v==='stock'){location.href='stock/';return}
+ /* Stock and Health are their own apps; their HQ link comes back here */
+ if(v==='stock'||v==='health'){location.href=v+'/';return}
  dyLeave();tab=v;if(v==='chat')CH.open='';render()};

@@ -64,3 +64,54 @@ t('consults and Add guesses',function(){
  eq(box.dyKind('Call Cy Monday 3pm',{day:1,at:'15.00'},true),'Task');
  eq(box.dyKind('Ana Lestari',{day:null,at:''},false),'Person');
  eq(box.dyKind('Send the invoice',{day:null,at:''},false),'Task')});
+
+/* ---------- Team ---------- */
+function m(n,v,o){return Object.assign({id:n,n:n,v:v,goal:0},o||{})}
+t('three calls: smallest gap first; panelists, the top row, self and zero left out',function(){
+ var c=plain(box.dyCalls([m('Ana',2077),m('Ben',1408),m('Cy',1145),m('Di',500),m('Panel',2999,{pan:true}),m('Top',2990,{root:true}),m('AJ',2995),m('Zero',0),
+  m('Eve',8444,{goal:10000}),m('Fay',5000,{goal:3000})]));
+ eq(c.map(function(x){return [x.n,x.short,x.step]}),[['Ana',923,3000],['Eve',1556,10000],['Ben',1592,3000]]);
+ eq(plain(box.dyCalls([m('Ana',0),m('Ben',3200,{goal:3000})])),[])});
+function crowd(){
+ var L=[];for(var i=0;i<14;i++)L.push(m('Zed'+(10+i),0));
+ [200,210,220,1900,1950,2000,2000,2000,3100,9000,14000].forEach(function(v,i){L.push(m('Per'+(10+i),v,{mark:i>2&&i<6}))});
+ return L}
+function touching(d,r){var n=0;d.forEach(function(a,i){d.slice(i+1).forEach(function(b){if(Math.hypot(a.x-b.x,a.y-b.y)<2*r)n++})});return n}
+t('dot plot: one circle each, none overlap, zeros in their own block, same input same picture',function(){
+ var L=crowd(),p=box.dyDots(L,342,6.5);
+ eq([p.dots.length,touching(p.dots,6.5),p.max],[L.length,0,15000]);
+ eq(p.dots.filter(function(d){return d.zero}).every(function(d){return d.x+6.5<=p.Z+1}),true,'zero block');
+ eq(p.dots.filter(function(d){return !d.zero}).every(function(d){return d.x-6.5>p.Z&&d.x+6.5<=342}),true,'axis');
+ var key=function(x){return JSON.stringify(x.dots.map(function(d){return [d.n,Math.round(d.x),d.y]}).sort())};
+ eq(key(box.dyDots(L.slice().reverse(),342,6.5)),key(p))});
+t('dot labels do not cover each other',function(){
+ var p=box.dyDots(crowd(),342,6.5),L=box.dyLabels(p,12,15);
+ eq(L.length,3);
+ L.forEach(function(a,i){L.slice(i+1).forEach(function(b){eq(Math.abs(a.y-b.y)>=15||Math.abs(a.x-b.x)>=(a.w+b.w)/2,true,a.n+' / '+b.n)})});
+ eq(box.dyNearest(p,p.dots[0].x+3,p.dots[0].y).n,p.dots[0].n);eq(box.dyNearest(p,p.dots[0].x,p.dots[0].y+200),null)});
+t('updated line',function(){eq([0,1,3].map(box.dyUpdated),['Updated today','Updated yesterday','Update, 3 days old'])});
+t('habit labels drop the time of day',function(){
+ eq(['Morning Supplements','Evening Supplements','Night Prayer','Lunch'].map(box.dyHabLabel),['Supplements','Supplements','Night Prayer','Lunch'])});
+
+/* ---------- Find ---------- */
+var IDX=box.dyIndex({people:[
+  {id:'1',name:'Rina Café',texts:['met at tennis'],last:'2026-12-01'},
+  {id:'2',name:'Bo',nick:'Rina',texts:[],last:'2026-12-20'},
+  {id:'3',name:'Cy',texts:['Friend of Rina, plays tennis in Bandung'],last:'2026-12-22'},
+  {id:'4',name:'Rina Old',texts:[],last:'2026-11-01'},
+  {id:'5',name:'Dee',texts:[],products:[{name:'LifePak Nano',date:'2026-11-12'}],last:''},
+  {id:'6',name:'Ed',texts:[],products:[{name:'LifePak',date:'2026-12-02'}],last:''}],
+ other:[{kind:'List',text:'December names',members:['3'],go:['list','x']},{kind:'Task',text:'Call Rina',go:['task','y']}]});
+function ids(q){return plain(box.dySearch(q,IDX).people.map(function(x){return x.id}))}
+t('search: names, then nick, then notes; latest contact first; accents and order ignored',function(){
+ eq(ids('rina'),['1','4','2','3']);eq(ids('CAFE rina'),['1']);eq(ids('bandung tennis'),['3']);eq(ids('rina zzz'),[])});
+t('search: why it matched, other kinds, purchases newest first',function(){
+ var r=box.dySearch('tennis',IDX);eq(r.people[0].why.indexOf('tennis')>-1,true);
+ eq(plain(r.other),[{kind:'List',text:'December names',right:'List, 1 matching',go:['list','x']}]);
+ eq(plain(box.dySearch('lifepak',IDX).other.map(function(x){return [x.kind,x.id]})),[['Bought','6'],['Bought','5']]);
+ eq(box.dySearch('  ',IDX).people.length,0)});
+t('state of a person in plain words',function(){
+ eq([{days:null},{days:1},{days:21,noReply:true},{stage:'Customer',since:'October'},{stage:'Not Now',days:3}].map(box.dyState),
+  ['Not messaged yet','Messaged yesterday','Messaged 3 weeks ago, no reply','Customer since October','Not now'])});
+t('dot labels: three people on nearly the same points still all get a name',function(){
+ var p=box.dyDots(crowd(),342,6.5);eq(p.dots.filter(function(d){return d.mark}).length,3);eq(box.dyLabels(p,12,15).length,3)});

@@ -27,9 +27,11 @@ function dyWent(){return dyJson('hq-went',{})}
 function dyAnswered(key){
  var w=dyWent()[key];if(w)return w;
  var d=EVD.filter(function(x){return x.id===key&&x.note})[0];return d?{label:d.note}:null}
-/* ended meetings with a matched person that still need an answer */
+/* ended meetings still to be asked about: every consult, whoever it is with; other meetings only with a known person */
 function dyPending(match,day,upTo){
- return dyTimed(dyEvents(day)).filter(function(x){return x.b<=upTo&&dyPerson(match,x.ev)&&!evIsDone(x.ev)&&!dyAnswered(evKey(x.ev))})}
+ return dyTimed(dyEvents(day)).filter(function(x){
+  if(x.b>upTo||dyAnswered(evKey(x.ev)))return false;
+  return !!dyConsult(x.ev.t)||(!!dyPerson(match,x.ev)&&!evIsDone(x.ev))})}
 
 /* people to message: Closer's picks for the day, meetings left out (they are asked about instead) */
 function dyQueue(M,match){
@@ -62,18 +64,24 @@ function dyBtns(ev,p,main){
  if(link)out.push('<a class="'+cls()+'" target="_blank" rel="noopener" href="'+esc(link)+'">Join</a>');
  if(p&&(p.phone||p.ig))out.push('<button class="'+cls()+'" data-dy="msg" data-v="'+esc(pid(p))+'"><span>Message '+esc(CL.bigName(p.raw))+'</span></button>');
  return out.join('')}
-function dyAskWho(M,ask){
+function dyAskWho(M,ask,other){
  if(!ask)return '';
- return '<div class="dy-who"><p>Who is it?</p><div>'+ask.ids.slice(0,3).map(function(id){var p=M.byId[id];return '<button data-dy="who" data-k="'+esc(ask.key)+'" data-v="'+esc(id)+'">'+esc(CL.nameOf(p))+'</button>'}).join('')+'<button data-dy="who" data-k="'+esc(ask.key)+'" data-v="none">Someone else</button></div></div>'}
+ return '<div class="dy-who"><p>Who is it?</p><div>'+ask.ids.slice(0,3).map(function(id){var p=M.byId[id];return '<button data-dy="who" data-k="'+esc(ask.key)+'" data-v="'+esc(id)+'">'+esc(CL.nameOf(p))+'</button>'}).join('')+'<button data-dy="who" data-k="'+esc(ask.key)+'" data-v="none">'+(other||'Someone else')+'</button></div></div>'}
+/* who the question is about: known, one of several, or nobody in the list yet */
+function dyAbout(C,ev){
+ var p=dyPerson(C.match,ev),m=C.match.ev[evKey(ev)];
+ return {p:p,ask:!p&&m?m.ask:null,name:dyTitle(ev.t).name}}
+function dyNewLine(a){return !a.p&&!a.ask?'<p class="dy-new">Not in your list yet, this adds '+esc(a.name)+'</p>':''}
 
 function dyMeetHero(C){
  var h=C.plan.hero,ev=h.ev,p=dyPerson(C.match,ev),m=C.match.ev[evKey(ev)],story=p?dyStory(C.M,p.raw):'';
  var btns=dyBtns(ev,p);
- return '<section class="dy-hero dyc-'+C.plan.colour+'" aria-label="Next"><p class="dy-lead">'+C.plan.lead+'</p><h2 class="dy-name">'+esc(dyTitle(ev.t).name)+'</h2><p class="dy-sub">'+esc(dySub(ev.t,h.a,h.b,ev.loc))+'</p>'+
-  (story?'<p class="dy-story">'+esc(story)+'</p>':'')+(btns?'<div class="dy-btns">'+btns+'</div>':'')+(!p&&m?dyAskWho(C.M,m.ask):'')+'</section>'}
+ var who=!p&&m?dyAskWho(C.M,m.ask):'';
+ return '<section class="dy-hero'+(story||btns||who?'':' slim')+' dyc-'+C.plan.colour+'" aria-label="Next"><p class="dy-lead">'+C.plan.lead+'</p><h2 class="dy-name">'+esc(dyTitle(ev.t).name)+'</h2><p class="dy-sub">'+esc(dySub(ev.t,h.a,h.b,ev.loc))+'</p>'+
+  (story?'<p class="dy-story">'+esc(story)+'</p>':'')+(btns?'<div class="dy-btns">'+btns+'</div>':'')+who+'</section>'}
 
 function dyFreeHero(C){
- var q=C.q,o='<section class="dy-hero free dyc-'+C.plan.colour+'" aria-label="Now"><p class="dy-lead">'+C.plan.lead+'</p>';
+ var q=C.q,o='<section class="dy-hero free'+(q&&q.open.length?'':' slim')+' dyc-'+C.plan.colour+'" aria-label="Now"><p class="dy-lead">'+C.plan.lead+'</p>';
  if(q&&q.open.length){
   var names=q.open.slice(0,3).map(function(x){return CL.bigName(x.p)}),n=q.open.length,more=n-names.length;
   o+='<h2 class="dy-names">'+esc(names.join(', '))+'</h2><p class="dy-wait">'+(more?'and '+more+' more ':'')+(n===1?'is':'are')+' waiting to hear from you. About '+Math.max(5,Math.round(n*3/5)*5)+' minutes.</p>'+
@@ -81,10 +89,13 @@ function dyFreeHero(C){
  }else if(q)o+='<h2 class="dy-names">'+(q.done.length?'Everyone has heard from you today.':'No one is waiting today.')+'</h2>';
  return o+'</section>'}
 
+function dyAnsBtns(ev,long){
+ var k=esc(evKey(ev));
+ return dyAnswers(ev.t).map(function(x){return '<button data-dy="ans" data-k="'+k+'" data-w="'+x[0]+'">'+(long?x[2]+dySvg('right',20,2.2):x[1])+'</button>'}).join('')}
 function dyAskBlock(C){
  var x=C.pend[0];if(!x)return '';
- var k=esc(evKey(x.ev));
- return '<section class="dy-ask dyc-noon"><h2>How did it go with '+esc(dyTitle(x.ev.t).name)+'?</h2><div>'+dyAnswers(x.ev.t).map(function(a){return '<button data-dy="ans" data-k="'+k+'" data-w="'+a[0]+'">'+a[1]+'</button>'}).join('')+'</div></section>'}
+ var a=dyAbout(C,x.ev);
+ return '<section class="dy-ask dyc-noon"><h2>How did it go with '+esc(a.name)+'?</h2>'+(a.ask?dyAskWho(C.M,a.ask,'New person'):'<div class="dy-three">'+dyAnsBtns(x.ev)+'</div>'+dyNewLine(a))+'</section>'}
 
 function dyBands(C){
  var B=C.plan.bands,pad=wide(),n=DY.all||B.length<=5?B.length:5;
@@ -96,11 +107,12 @@ function dyBands(C){
 
 function dyStrip(C,title,right){
  var sync=dySyncText();
- return '<header class="dy-strip dyc-'+C.plan.strip+'"><h1>'+title+'</h1><div class="dy-right"><button class="dy-sync" id="dysync" data-act="menu"'+(sync?'':' hidden')+'>'+sync+'</button><span id="dyended" class="dy-ended"'+(sync?' hidden':'')+'>'+right+'</span></div></header>'}
+ var k=C.plan.state!=='close'&&C.pend[0]?dyPrevKey('noon'):C.plan.strip;
+ return '<header class="dy-strip dyc-'+k+'"><h1>'+title+'</h1><div class="dy-right"><button class="dy-sync" id="dysync" data-act="menu"'+(sync?'':' hidden')+'>'+sync+'</button><span id="dyended" class="dy-ended"'+(sync?' hidden':'')+'>'+right+'</span></div></header>'}
 var DY_SHORT={started:'started',thinking:'thinking',notnow:'not now',well:'met',soon:'follow up',missed:'did not happen'};
 /* the last thing that ended, unless it is the one being asked about */
 function dyEnded(C){
- var ask=C.pend[0]?evKey(C.pend[0].ev):'',x=C.plan.ended.filter(function(y){return evKey(y.ev)!==ask}).pop();
+ var ask=C.pend.map(function(y){return evKey(y.ev)}),x=C.plan.ended.filter(function(y){return ask.indexOf(evKey(y.ev))<0}).pop();
  if(!x)return '';
  var a=dyAnswered(evKey(x.ev));
  return dySvg('check',17,2.4)+'<span>'+esc(dyTitle(x.ev.t).name+(a&&a.what?' '+DY_SHORT[a.what]:''))+'</span>'}
@@ -113,6 +125,7 @@ function dyNoted(C){
   if(day===TD&&x.b>C.now)return;
   var a=dyAnswered(evKey(x.ev)),name=dyTitle(x.ev.t).name;
   if(a)L.push([name,a.label]);
+  else if(dyConsult(x.ev.t))return;
   else if(!dyPerson(C.match,x.ev)){var s=name.toLowerCase().replace(/\W/g,''),came=mtg[s];L.push([name,came?came+' came':evIsDone(x.ev)?'Done':dyClock(x.a)])}
   else if(evIsDone(x.ev))L.push([name,'Done'])});
  var seen={};TLOG.forEach(function(t){if(dIso(t.date)===iso&&!(t.type==='Met'&&t.method==='Met in person'))seen[t.pid]=1});
@@ -121,9 +134,9 @@ function dyNoted(C){
  return L.length?'<h2>Already noted</h2><ul>'+L.map(function(r){return '<li><span>'+esc(r[0])+'</span><span>'+esc(r[1])+'</span></li>'}).join('')+'</ul>':''}
 function dyClosePage(C){
  var x=C.pend[0],h='<section class="dy-closing dyc-night">';
- if(x){var k=esc(evKey(x.ev)),kind=dyConsult(x.ev.t),t=dyTitle(x.ev.t);
-  h+='<p class="dy-lead">'+esc(kind?kind+' consult':t.kind||'Meeting')+' at '+dyClock(x.a)+'</p><h2 class="dy-name">'+esc(t.name)+'</h2><p class="dy-q">How did it go?</p><div class="dy-answers">'+
-   dyAnswers(x.ev.t).map(function(a){return '<button data-dy="ans" data-k="'+k+'" data-w="'+a[0]+'">'+a[2]+dySvg('right',20,2.2)+'</button>'}).join('')+'</div>';
+ if(x){var kind=dyConsult(x.ev.t),t=dyTitle(x.ev.t),who=dyAbout(C,x.ev);
+  h+='<p class="dy-lead">'+esc(kind?kind+' consult':t.kind||'Meeting')+' at '+dyClock(x.a)+'</p><h2 class="dy-name">'+esc(t.name)+'</h2><p class="dy-q">How did it go?</p>'+
+   (who.ask?dyAskWho(C.M,who.ask,'New person'):'<div class="dy-answers">'+dyAnsBtns(x.ev,1)+'</div>'+dyNewLine(who));
  }else{
   var j=jrCur();
   if(j)h+='<p class="dy-lead">Journal for '+(dIso(j.date)===isoOf(TD)?'today':'yesterday')+'</p><p class="dy-draft">'+esc(j.draft)+'</p><div class="dy-answers"><button data-jr="ok">Save it'+dySvg('right',20,2.2)+'</button><button data-jr="edit">Edit'+dySvg('right',20,2.2)+'</button></div>';
@@ -132,9 +145,12 @@ function dyClosePage(C){
 
 /* ---------- below the bands ---------- */
 function dyHabits(){
- var part=dyParts()[0],L=HAB.filter(function(h){var p=habPart(h);return habDue(h,TD)&&(!p||p===part)});
- if(!L.length)return '';
- return '<div class="dy-habits'+(L.length<=3?' few':'')+'" role="group" aria-label="Habits">'+L.map(function(h){return '<button class="dy-hab" data-dy="hab" data-v="'+esc(h.id)+'" aria-pressed="'+habDone(h,TD)+'"><span class="dy-ring">'+dySvg('check',16,2.6)+'</span>'+esc(h.name)+'</button>'}).join('')+'</div>'}
+ var part=dyParts()[0],due=HAB.filter(function(h){return habDue(h,TD)}),now=due.filter(function(h){var p=habPart(h);return !p||p===part});
+ if(!due.length)return '';
+ var rest=due.filter(function(h){return now.indexOf(h)<0}),L=DY.hmore?now.concat(rest):now;
+ var h=L.length?'<div class="dy-habits'+(L.length<=3?' few':'')+'" role="group" aria-label="Habits">'+L.map(function(h){return '<button class="dy-hab" data-dy="hab" data-v="'+esc(h.id)+'" aria-label="'+esc(h.name)+'" aria-pressed="'+habDone(h,TD)+'"><span class="dy-ring">'+dySvg('check',16,2.6)+'</span>'+esc(dyHabLabel(h.name))+'</button>'}).join('')+'</div>':'';
+ /* the other parts of the day stay one tap away */
+ return h+(rest.length?'<button class="dy-rest" data-dy="hmore" aria-expanded="'+!!DY.hmore+'">'+(DY.hmore?'Fewer habits':rest.length+' more '+(rest.length===1?'habit':'habits'))+'</button>':'')}
 function dyPointsBlock(){
  var P=dyPoints(),mon=RMN[+isoOf(TD).slice(5,7)-1],poss=P.n*1000,left=daysLeft(),done=P.v&&P.goal?Math.min(100,P.v/P.goal*100):0,pale=P.goal?Math.min(100-done,poss/P.goal*100):0;
  var right=poss?num(poss)+' possible today':left+(left===1?' day left':' days left'),words=['','Today’s consult','Today’s two consults','Today’s three consults'][P.n]||'Today’s '+P.n+' consults';
@@ -142,14 +158,31 @@ function dyPointsBlock(){
 function dyTaskRow(t){
  var late=t.day!==null&&t.day<TD,meta=late?'since '+dateOf(t.day).getUTCDate()+' '+MON[dateOf(t.day).getUTCMonth()]:t.at?t.at.replace('.',':'):t.ev?t.ev.slice(0,5).replace('.',':'):'';
  return '<div class="dy-row"><button class="dy-tick" data-dy="tick" data-v="'+t.id+'" aria-pressed="'+!!t.done+'" aria-label="Done: '+esc(t.t)+'"><span class="dy-ring">'+dySvg('check',16,2.6)+'</span></button><button class="dy-txt" data-open="'+t.id+'">'+esc(t.t)+'</button>'+(meta?'<span class="dy-meta">'+esc(meta)+'</span>':'')+'</div>'}
-function dyTodo(){
+/* a To do row that is not a task: tick (optional) on the left, words, a short note or a small button on the right */
+function dyRow(tick,txt,tickLabel,right){
+ return '<div class="dy-row">'+(tick?'<button class="dy-tick" '+tick+' aria-pressed="false" aria-label="Done: '+esc(tickLabel)+'"><span class="dy-ring">'+dySvg('check',16,2.6)+'</span></button>':'')+txt+(right||'')+'</div>'}
+function dyTxt(attr,text){return '<button class="dy-txt" '+attr+'>'+esc(text)+'</button>'}
+function dyMeta(s){return s?'<span class="dy-meta">'+esc(s)+'</span>':''}
+/* everything the old Today raised for today that is not a task: journal draft, birthdays, TRME check-ins, trip prep, and rows from DYTODO */
+function dyExtras(state){
+ var rows='',j=state!=='close'&&jrCur();
+ if(j)rows+=dyRow('',dyTxt('data-dy="journal"','Journal for '+(dIso(j.date)===isoOf(TD)?'today':'yesterday')+' to check'),'',dySvg('right',20));
+ birthdayList().forEach(function(o){var p=o.p;
+  rows+=dyRow('','<span class="dy-txt">Birthday '+(o.d===0?'today':o.d===1?'tomorrow':'in '+o.d+' days')+': '+esc(p.n)+'</span>','',p.phone||p.ig?'<button class="dy-small" data-dy="bday" data-v="'+esc(pid(p))+'">Message</button>':'')});
+ if(CFG.url)chkList().forEach(function(o){var p=o.p;
+  rows+=dyRow('',dyTxt('data-chkin="'+p.id+'|'+o.c.day+'"',p.n+', day '+o.c.day+' check-in'),'',p.phone||p.ig?'<button class="dy-small" data-fwa="'+p.id+'" data-fk="chk'+o.c.day+'" data-ft="Check-in day '+o.c.day+'">Message</button>':'')});
+ upTrips().forEach(function(t){(t.prep||[]).forEach(function(p){var id=t.id+':'+p.id;if(TK.indexOf(id)>-1)return;var du=pDue(p);
+  if(du.n<=3&&du.n>=-30&&!(p.opens&&dUntil(p.opens.slice(0,10))>0))rows+=dyRow('data-dy="ttick" data-v="'+esc(id)+'"',dyTxt('data-dy="page" data-v="trips"',p.label),p.label,dyMeta(t.name+', '+du.t))})});
+ DY.rows={};
+ DYTODO.forEach(function(fn){try{(fn()||[]).forEach(function(r){DY.rows[r.id]=r;var v='data-v="'+esc(r.id)+'"';
+  rows+=dyRow(r.tick?'data-dy="htick" '+v:'',r.tap?dyTxt('data-dy="htap" '+v,r.text):'<span class="dy-txt">'+esc(r.text)+'</span>',r.text,dyMeta(r.right))})}catch(e){try{console.error(e)}catch(_){}}});
+ return rows}
+function dyTodo(state){
  var order={morning:0,afternoon:1,evening:2},now=tasks.filter(function(t){return t.day===TD&&!t.done}).sort(function(a,b){return order[a.part]-order[b.part]||String(a.at||'').localeCompare(String(b.at||''))}),
   late=lateTasks().sort(function(a,b){return a.day-b.day}),nod=tasks.filter(function(t){return t.day===null&&!t.done}),rows='';
  var leads=chUnread('leads');
- if(leads)rows+='<div class="dy-row"><button class="dy-txt" data-dy="leads">'+leads+(leads===1?' new lead':' new leads')+'</button>'+dySvg('right',20)+'</div>';
- birthdayList().filter(function(o){return o.d===0&&!isMerged(o.p)}).forEach(function(o){var p=o.p;
-  rows+='<div class="dy-row"><span class="dy-txt">Birthday today: '+esc(p.n)+'</span>'+(p.phone||p.ig?'<button class="dy-small" data-dy="bday" data-v="'+esc(pid(p))+'">Message</button>':'')+'</div>'});
- rows+=now.concat(late).map(dyTaskRow).join('');
+ if(leads)rows+=dyRow('',dyTxt('data-dy="leads"',leads+(leads===1?' new lead':' new leads')),'',dySvg('right',20));
+ rows+=dyExtras(state)+now.concat(late).map(dyTaskRow).join('');
  if(nod.length)rows+='<div class="dy-row"><button class="dy-txt" data-dy="nod" aria-expanded="'+DY.nod+'">No date, '+nod.length+'</button></div>'+(DY.nod?nod.map(dyTaskRow).join(''):'');
  return rows?'<h2 class="dy-h">To do</h2>'+rows:''}
 function dyEvRows(day){
@@ -159,12 +192,12 @@ function dyTomorrow(){
  return '<h2 class="dy-h">Tomorrow</h2>'+(rows||'<div class="dy-row"><span class="dy-txt">Nothing yet</span></div>')+'<label class="dy-pick">Another day<input type="date" id="dyday" aria-label="Another day" min="'+isoOf(TD-14)+'"></label>'}
 function dyBelow(C){
  var allday=evOn(TD).filter(function(x){return x.a==='1'}),ad=allday.length?'<h2 class="dy-h">All day</h2>'+allday.map(function(x){return '<div class="dy-row"><span class="dy-txt">'+esc(x.t)+'</span></div>'}).join(''):'';
- if(!wide())return '<div class="dy-below">'+dyHabits()+dyPointsBlock()+ad+dyTodo()+dyTomorrow()+'</div>';
+ if(!wide())return '<div class="dy-below">'+dyHabits()+dyPointsBlock()+ad+dyTodo(C.plan.state)+dyTomorrow()+'</div>';
  var q=C.q,wait='';
  if(C.plan.state!=='free'&&q&&q.open.length){var names=q.open.slice(0,3).map(function(x){return CL.bigName(x.p)}),more=q.open.length-names.length;
-  wait='<section class="dy-waiting"><h2 class="dy-h">Waiting in Closer</h2><p>'+esc(names.join(', '))+(more?' and '+more+' more':'')+'. About '+Math.max(5,Math.round(q.open.length*3/5)*5)+' minutes.</p><button data-dy="queue">Start with '+esc(names[0])+'</button></section>'}
+  wait='<section class="dy-waiting"><h2 class="dy-h">People to message</h2><p>'+esc(names.join(', '))+(more?' and '+more+' more':'')+'. About '+Math.max(5,Math.round(q.open.length*3/5)*5)+' minutes.</p><button data-dy="queue">Start with '+esc(names[0])+'</button></section>'}
  var hab=dyHabits();
- return '<div class="dy-below">'+dyPointsBlock()+wait+ad+dyTodo()+(hab?'<h2 class="dy-h">'+dyParts()[1]+'</h2>'+hab:'')+dyTomorrow()+'</div>'}
+ return '<div class="dy-below">'+dyPointsBlock()+wait+ad+dyTodo(C.plan.state)+(hab?'<h2 class="dy-h">'+dyParts()[1]+'</h2>'+hab:'')+dyTomorrow()+'</div>'}
 
 /* ---------- drawing ---------- */
 function dyCompute(){
@@ -199,14 +232,21 @@ function dyFit(){
   var over=function(){return n.scrollWidth>n.clientWidth+1||n.scrollHeight>parseFloat(getComputedStyle(n).fontSize)*(n.classList.contains('dy-name')?1.2:1.12)*lines+6};
   while(size>min&&over()){size=Math.max(min,size-4);n.style.fontSize=size+'px';if(n.classList.contains('dy-name'))n.style.lineHeight=Math.round(size*1.02)+'px'}
   n.style.overflowWrap='';n.style.webkitLineClamp=''});
- [].forEach.call($('#app').querySelectorAll('.dy-band'),function(b){var n=b.querySelector('.n'),r=b.querySelector('.r');if(r&&n.scrollWidth>n.clientWidth)r.hidden=true})}
+ [].forEach.call($('#app').querySelectorAll('.dy-band'),function(b){var n=b.querySelector('.n'),r=b.querySelector('.r');if(r&&n.scrollWidth>n.clientWidth)r.hidden=true});
+ /* habits that do not fit on one line go into even columns */
+ [].forEach.call($('#app').querySelectorAll('.dy-habits'),function(g){var b=g.children;if(b.length>1&&b[b.length-1].offsetTop>b[0].offsetTop)g.classList.add('even')})}
 
 /* ---------- how did it go: write it, with Undo ---------- */
 function dyFindEvent(key){return EV.filter(function(x){return evKey(x)===key})[0]}
 function dyAnswer(p,ev,what){
+ var key=evKey(ev),iso=isoOf(TD),name=dyTitle(ev.t).name,opt=dyAnswers(ev.t).filter(function(a){return a[0]===what})[0],made='';
+ if(!opt)return;
+ if(!p){
+  if(!CFG.url||!RAW.length){toast(CFG.url?'Your list has not loaded yet. Try again in a moment':'Connect the Sheet first so the answer is saved');return}
+  var row=dyNewRow(name,{source:'Calendar'});made=row.id;RAW.push(row);buildPeople();p=byPid(made)}
  var raw=p&&p.raw;if(!raw){toast('Connect the Sheet first so the answer is saved');return}
- var key=evKey(ev),iso=isoOf(TD),res=dyAnswerSet(raw,what,iso,dyConsult(ev.t));if(!res)return;
- var opt=dyAnswers(ev.t).filter(function(a){return a[0]===what})[0],name=dyTitle(ev.t).name,label=opt[2],prev={},e=null;
+ var res=dyAnswerSet(raw,what,iso,dyConsult(ev.t));
+ var label=opt[2],prev={},e=null;
  Object.keys(res.set).forEach(function(k){prev[k]=raw[k];raw[k]=res.set[k]});
  if(res.touch){e={id:Date.now()+'-'+Math.floor(Math.random()*999),pid:pid(p),date:iso,type:res.touch.type,result:res.touch.result,note:'',method:res.touch.method};TLOG.push(e)}
  var was=EVD.filter(function(d){return d.id===key})[0];
@@ -214,17 +254,19 @@ function dyAnswer(p,ev,what){
  /* yesterday's answers are all this list needs */
  var W=dyWent();Object.keys(W).forEach(function(k){if(k.split('|')[1]<isoOf(TD-7))delete W[k]});
  W[key]={what:what,label:label,name:name};dyStore('hq-went',JSON.stringify(W));
- if(Object.keys(res.set).length)savePeople();
+ if(made||Object.keys(res.set).length)savePeople();
  if(e)saveX('touchlog');
  saveX('evdone');haptic(true);render(true);
  toastU(name+': '+label,function(){
   /* the rows may have been read again since: find the person again */
   var now=byPid(pid(p)),r=now&&now.raw||raw;
   Object.keys(prev).forEach(function(k){if(prev[k]===undefined)delete r[k];else r[k]=prev[k]});
+  /* the row this answer made goes too */
+  if(made)RAW=RAW.filter(function(x){return x.id!==made});
   if(e)TLOG=TLOG.filter(function(x){return x.id!==e.id});
   EVD=EVD.filter(function(d){return d.id!==key});if(was)EVD.push(was);
   var w=dyWent();delete w[key];dyStore('hq-went',JSON.stringify(w));
-  if(Object.keys(prev).length)savePeople();if(e)saveX('touchlog');saveX('evdone');render(true)})}
+  if(made||Object.keys(prev).length)savePeople();if(e)saveX('touchlog');saveX('evdone');render(true)})}
 
 /* ---------- message the people waiting, one at a time ---------- */
 function dyQueueHtml(){
@@ -261,12 +303,22 @@ document.addEventListener('change',function(e){if(e.target.id!=='dyday')return;v
 /* ---------- taps ---------- */
 function dyClosest(el){el.closest('.sheet-bg')&&el.closest('.sheet-bg').remove()}
 DYACT.msg=function(el){var p=byPid(el.dataset.v);dyClosest(el);if(p&&openWA(p,{type:'Follow-up'}))render(true)};
-DYACT.bday=function(el){var p=byPid(el.dataset.v);if(p&&openWA(p,{type:'Birthday'}))render(true)};
+DYACT.bday=function(el){var p=byPid(el.dataset.v);if(p&&openWA(p,{type:el.dataset.t||'Birthday'}))render(true)};
 DYACT.who=function(el){var a=dyWho();a.who[el.dataset.k]=el.dataset.v;
  Object.keys(a.who).forEach(function(k){if(k.slice(0,10)<isoOf(TD-1))delete a.who[k]});
  dyStore('hq-who',JSON.stringify(a));dyClosest(el);render(true)};
 DYACT.ans=function(el){var ev=dyFindEvent(el.dataset.k);if(!ev)return;
- var day=dn(ev.s),p=dyPerson(dyMatch(dyModel(),day),ev);dyAnswer(p,ev,el.dataset.w)};
+ var day=dn(ev.s),p=dyPerson(dyMatch(dyModel(),day),ev);
+ if(!p&&!dyConsult(ev.t))return;
+ dyAnswer(p,ev,el.dataset.w)};
+DYACT.hmore=function(){DY.hmore=!DY.hmore;render(true)};
+DYACT.ttick=function(el){haptic(false);tickTrip(el.dataset.v);render(true)};
+DYACT.htap=function(el){var r=DY.rows[el.dataset.v];if(r&&r.tap)r.tap()};
+DYACT.htick=function(el){var r=DY.rows[el.dataset.v];if(r&&r.tick){haptic(false);r.tick();render(true)}};
+DYACT.journal=function(){var r=jrCur();if(!r)return;
+ var s=sheet('<h3>Journal</h3><p class="dy-draft">'+esc(r.draft)+'</p><button class="dy-b main" data-dy="jok"><span>Save it</span></button><button class="dy-b" data-dy="jedit">Edit</button><button class="dy-b" data-close="1">Close</button>');s.classList.add('dy-sh')};
+DYACT.jok=function(el){var r=jrCur();if(r)jrSave(r,r.draft,function(){dyClosest(el)})};
+DYACT.jedit=function(el){dyClosest(el);jrEdit()};
 DYACT.queue=function(){DY.skip={};DY.pick='';var s=sheet(dyQueueHtml());s.classList.add('dy-sh','dy-qs')};
 DYACT.send=function(el){var p=byPid(el.dataset.v);if(p&&openWA(p,{type:'Follow-up',q:1})){DY.pick='';dyHold()}};
 DYACT.skip=function(el){DY.skip[el.dataset.v]=1;DY.pick='';dyQueueDraw()};

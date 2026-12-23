@@ -1,5 +1,9 @@
 /* Daylight Add: one box. quickParse reads the date and time, the words pick Task, Meeting or Person, and he can change any of it. */
 var DYA=null;
+/* one new Namelist row, the same shape everywhere */
+function dyNewRow(name,extra){
+ var id=name.toLowerCase().replace(/[^a-z0-9]+/g,'-')+'-'+Date.now().toString(36);
+ return Object.assign({added:isoOf(TD),id:id,name:name,stage:'Namelist',tags:'',market:'',phone:'',email:'',lastContact:'',lastOrder:'',nextDate:'',nextAction:'',hot:'',notes:'',verify:'',trmeStart:'',sponsor:'',birthday:'',created:isoOf(TD)},extra||{})}
 /* first and full names of the people in the list, for "who is this about" */
 function dyNames(){
  var o={};people.forEach(function(p){if(isMerged(p)||!p.raw)return;
@@ -24,7 +28,7 @@ function dyWhoText(r){
  return r.known.list.length?r.known.list.length+' people, tap to pick':'Nobody from your list'}
 function dyHas(name){var k=String(name).toLowerCase().trim();return people.some(function(p){return !isMerged(p)&&p.n.toLowerCase().trim()===k})}
 
-function dyAddOpen(){
+function dyAddOpen(text,kind){
  if(document.querySelector('.dy-add'))return;
  var box=document.createElement('div');box.className='dy-add';
  box.innerHTML='<div class="dy-addp dyc-'+dyHourKey(Math.floor(dyNow()/60))+'" role="dialog" aria-modal="true" aria-label="Add"><header class="dy-addh"><h2>Add</h2><button data-a="x">Cancel</button></header>'+
@@ -36,6 +40,7 @@ function dyAddOpen(){
  box.addEventListener('click',dyAddTap);
  box.addEventListener('change',dyAddField);
  box.addEventListener('input',function(e){if(e.target.dataset.f==='who')dyWhoList(e.target.value)});
+ if(text){DYA.ta.value=text;DYA.kind=kind||''}
  dyAddDraw();
  /* focus inside the tap, so iOS opens the keyboard with its microphone */
  DYA.ta.focus()}
@@ -91,8 +96,7 @@ function dyAddSave(){
  if(r.kind==='Person'){
   var x=parseNameLines(r.text)[0];if(!x){dyAddErr('Type a name');return}
   if(dyHas(x.name)){dyAddErr(x.name+' is already in your list');return}
-  var id=x.name.toLowerCase().replace(/[^a-z0-9]+/g,'-')+'-'+Date.now().toString(36);
-  RAW.push({added:isoOf(TD),id:id,name:x.name,stage:'Namelist',tags:'',market:'',phone:x.phone,email:'',lastContact:'',lastOrder:'',nextDate:'',nextAction:'',hot:'',notes:x.note,verify:'',trmeStart:'',sponsor:'',birthday:'',created:isoOf(TD)});
+  RAW.push(dyNewRow(x.name,{phone:x.phone,notes:x.note}));
   savePeople();haptic(true);dyAddClose();toast(x.name+' added to Namelist');return}
  if(r.day===null){dyAddErr('Pick a day for the meeting');return}
  var me=DYA,btn=me.box.querySelector('.dy-save'),time=r.at?r.at.replace('.',':'):'10:00';

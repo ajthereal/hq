@@ -353,14 +353,15 @@ function monNudges(){
  var T=monT(P),mo=monMonth(),dd=+isoOf(TD).slice(8,10),I=monInfo(P),sel=monSel(mo)||[],seen={},age=dn(P.hi)!=null?TD-dn(P.hi):0;
  var add=function(o){if(o.n){if(seen[o.n])return;seen[o.n]=1}out.push(o)};
  var ppl=T.live?monBR(P).filter(function(m){return !m.pan}).map(function(m){return monPerson(P,I,T,m)}):[];
- var low=function(a,b){return a.v-b.v};
- if(T.live&&dd>=5)ppl.filter(function(p){return sel.indexOf(p.n)>-1&&monBehind(p.st)}).sort(low).forEach(function(p){
+ /* closest to their next step (3,000, then their goal) first, people at zero last */
+ var gap=function(p){return (p.v<3000?3000:p.goal)-p.v},near=function(a,b){return (a.v<=0)-(b.v<=0)||gap(a)-gap(b)};
+ if(T.live&&dd>=5)ppl.filter(function(p){return sel.indexOf(p.n)>-1&&monBehind(p.st)}).sort(near).forEach(function(p){
   add({k:'focus',n:p.n,pri:1,t:p.n+' is behind pace',d:'Watching this month. '+num(p.v)+' of '+num(p.goal)+', pace line '+num(p.pace)+'. Call today.',c:'peach',i:'users'})});
- if(dd>=12)ppl.filter(function(p){return p.v<3000}).sort(low).forEach(function(p){
+ if(dd>=12)ppl.filter(function(p){return p.v<3000}).sort(near).forEach(function(p){
   add({k:'miss',n:p.n,pri:2,t:p.n+' missed 3,000 before the 12th',d:num(p.v)+' of 3,000. Call and plan the catch-up.',c:'peach',i:'users'})});
- else if(dd>=8)ppl.filter(function(p){return p.v<3000}).sort(low).forEach(function(p){var D=12-dd;
+ else if(dd>=8)ppl.filter(function(p){return p.v<3000}).sort(near).forEach(function(p){var D=12-dd;
   add({k:'sig',n:p.n,pri:2,t:p.n+' is at '+num(p.v)+' of 3,000',d:'12th is in '+D+(D===1?' day':' days')+'. Call today.',c:'sand',i:'users'})});
- if(dd>=20)ppl.filter(function(p){return monBehind(p.st)}).sort(low).forEach(function(p){
+ if(dd>=20)ppl.filter(function(p){return monBehind(p.st)}).sort(near).forEach(function(p){
   add({k:'goal',n:p.n,pri:3,t:p.n+' is behind pace for '+(p.goal>=10000?'10K':num(p.goal)),d:num(p.v)+' of '+num(p.goal)+', pace line '+num(p.pace)+'. '+T.left+(T.left===1?' day':' days')+' left.',c:'peach',i:'users'})});
  var M=null;try{M=teamModel()}catch(e){}
  var goal=goalOrg(P);

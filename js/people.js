@@ -19,7 +19,7 @@ function parseNameLines(txt){
 function normIg(s){var v=String(s||'').trim().replace(/^https?:\/\//i,'').replace(/^www\./i,'').replace(/^instagram\.com\//i,'').replace(/[?#].*$/,'').replace(/^@+/,'').replace(/\/+$/,'');return v.replace(/[^A-Za-z0-9._]/g,'')}
 function normPhone(s){var d=String(s||'').replace(/[^0-9]/g,'');if(d.length===8)return '65'+d;if(d.indexOf('620')===0)return '62'+d.slice(3);if(d.indexOf('0')===0)return '62'+d.slice(1);if(d.indexOf('8')===0)return '62'+d;return d}
 function sparkN(){var t=isoOf(TD);return TLOG.filter(function(x){return dIso(x.date)===t}).length}
-function toastU(m,fn){var d=document.createElement('div');d.className='toast';d.appendChild(document.createTextNode(m));var b=document.createElement('button');b.className='un';b.textContent='Undo';d.appendChild(b);FR.appendChild(d);var t=setTimeout(function(){d.remove()},5200);b.onclick=function(){clearTimeout(t);d.remove();fn();haptic()}}
+function toastU(m,fn){var d=document.createElement('div');d.className='toast';d.appendChild(document.createTextNode(m));var b=document.createElement('button');b.className='un';b.textContent='Undo';d.appendChild(b);toastPut(d);var t=setTimeout(function(){d.remove()},5200);b.onclick=function(){clearTimeout(t);d.remove();fn();haptic()}}
 function contactDone(p,o){o=o||{};var r=p.raw;if(!r){toast('Connect the Sheet first so the contact is saved');return null}
  var prev={lc:r.lastContact||'',nd:r.nextDate||''},nd=dn(r.nextDate);
  r.lastContact=isoOf(TD);
@@ -131,7 +131,7 @@ function doFollow(el){var p=people[el.dataset.fudone],row=el.closest('.task');if
  if(!row.hasAttribute('data-keep'))setTimeout(function(){row.classList.add('leave')},REDUCE?0:380);
  setTimeout(function(){render(true);toastU(p.n+' logged. Next '+dueTxt(u.next),function(){undoContact(u);render(true)})},REDUCE?0:760)}
 /* ---- WhatsApp loop: open the chat, and when you come back HQ asks once if it was sent, then logs it ---- */
-function toastBtn(m,label,fn,ms){var d=document.createElement('div');d.className='toast';d.appendChild(document.createTextNode(m));var b=document.createElement('button');b.className='un';b.textContent=label;d.appendChild(b);FR.appendChild(d);var t=setTimeout(function(){d.remove()},ms||6000);b.onclick=function(){clearTimeout(t);d.remove();fn()}}
+function toastBtn(m,label,fn,ms){var d=document.createElement('div');d.className='toast';d.appendChild(document.createTextNode(m));var b=document.createElement('button');b.className='un';b.textContent=label;d.appendChild(b);toastPut(d);var t=setTimeout(function(){d.remove()},ms||6000);b.onclick=function(){clearTimeout(t);d.remove();fn()}}
 var PENDWA=null;try{PENDWA=JSON.parse(localStorage.getItem('hq-pendwa')||'null')}catch(e){}
 /* ---- WhatsApp greeting: two openers, alternated ---- */
 function nickOf(p){var r=p.raw||{},v=[p.nick,r.nick,r.nickname];for(var i=0;i<v.length;i++){if(v[i]&&String(v[i]).trim())return String(v[i]).trim()}return String(p.n||'').trim().split(/\s+/)[0]}

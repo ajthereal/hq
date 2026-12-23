@@ -44,7 +44,9 @@ html.dayon #frame.day{
 #frame.day .app{padding-bottom:calc(var(--navh) + 30px)}
 #frame.day .dy-old{padding-top:var(--sat)}
 #frame.day .dy-old .backl[data-tab="more"]{display:none}
-#frame.day .dy-find-back{display:inline-flex;align-items:center;gap:2px;min-height:44px;margin:4px 0 0 -6px;padding:0 10px 0 2px;font-weight:600;font-size:17px}
+#frame.day .dy-old .top{align-items:center;gap:8px}
+#frame.day .dy-old .top .stats{flex:1;min-width:0}
+#frame.day .dy-find-back{display:inline-flex;align-items:center;gap:2px;flex:none;min-height:44px;margin-left:-6px;padding:0 6px 0 2px;font-weight:600;font-size:17px}
 
 /* nav: three words and the + */
 #frame.day .nav{bottom:0;padding:4px 20px 0 12px;height:var(--navh);display:flex;align-items:flex-start;justify-content:space-between;background:var(--d-page);pointer-events:auto}
@@ -83,6 +85,15 @@ html.dayon #frame.day{
 .day .dy-b{display:flex;align-items:center;justify-content:center;flex:1 1 130px;min-width:0;height:52px;padding:0 12px;border-radius:26px;font-size:18px;font-weight:600;text-decoration:none;white-space:nowrap;color:var(--c-ink);box-shadow:inset 0 0 0 1.8px var(--c-ink)}
 .dy-b span{overflow:hidden;text-overflow:ellipsis}
 .day .dy-b.main{background:var(--c-ink);color:var(--c-bg);box-shadow:none}
+/* two blocks of one colour do not run together */
+.dyc-dawn+.dyc-dawn,.dyc-morn+.dyc-morn,.dyc-noon+.dyc-noon,.dyc-free+.dyc-free,.dyc-aft+.dyc-aft,.dyc-eve+.dyc-eve{box-shadow:inset 0 2px 0 var(--d-page)}
+.dy-hero.slim,.dy-hero.free.slim{min-height:200px;padding-bottom:28px}
+.dy-new{margin:10px 0 0;font-size:15px;line-height:20px;color:var(--c-soft,var(--d-mute));overflow-wrap:anywhere}
+.dy-closing .dy-new{color:var(--h-night-soft)}
+.dy-closing .dy-who{margin-top:24px}
+.dy-closing .dy-who button{color:var(--h-night-ink);box-shadow:inset 0 0 0 1.8px var(--h-night-ink)}
+.dy-habits.even{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));column-gap:12px}
+.day .dy-rest{min-height:44px;font-size:15px;font-weight:600;color:var(--d-mute)}
 .dy-who{margin-top:14px}
 .dy-who p{margin:0 0 6px;font-size:16px;font-weight:600}
 .dy-who div{display:flex;flex-wrap:wrap;gap:8px}
@@ -92,8 +103,8 @@ html.dayon #frame.day{
 .dy-wait{margin:8px 0 0;font-size:17px;line-height:24px;color:var(--c-soft)}
 .dy-ask{padding:18px 24px 20px}
 .dy-ask h2{margin:0 0 14px;font-size:20px;line-height:26px;font-weight:600;letter-spacing:0;overflow-wrap:anywhere}
-.dy-ask div{display:flex;flex-wrap:wrap;gap:8px}
-.day .dy-ask button{flex:1 1 auto;min-width:0;height:46px;padding:0 8px;border-radius:23px;background:var(--c-ink);color:var(--c-bg);font-size:16px;font-weight:600;white-space:nowrap}
+.dy-three,.dy-ask .dy-who div{display:flex;flex-wrap:wrap;gap:8px}
+.day .dy-three>button{flex:1 1 auto;min-width:0;height:46px;padding:0 8px;border-radius:23px;background:var(--c-ink);color:var(--c-bg);font-size:16px;font-weight:600;white-space:nowrap}
 
 .day .dy-band{display:flex;align-items:center;width:100%;font-weight:400;padding:0 24px;text-align:left;border-radius:0}
 .day .dy-band:focus-visible{outline-offset:-4px}
@@ -106,6 +117,8 @@ html.dayon #frame.day{
 .dy-habits{display:flex;flex-wrap:wrap;column-gap:22px}
 .dy-habits.few{justify-content:space-between;column-gap:12px}
 .day .dy-hab{display:flex;align-items:center;gap:8px;min-height:44px;max-width:100%;font-size:16px;font-weight:500;color:var(--d-ink);text-align:left}
+/* three short habits fit on one 390px line */
+.dy-habits.few{column-gap:6px}.day .dy-habits.few .dy-hab{gap:6px;font-size:15px}
 .dy-ring{display:flex;align-items:center;justify-content:center;flex:none;width:24px;height:24px;border-radius:12px;border:1.8px solid var(--d-ink)}
 .dy-ring svg{visibility:hidden}
 [aria-pressed="true"]>.dy-ring{background:var(--d-ink);color:var(--d-btnink)}
@@ -157,6 +170,7 @@ html.dayon #frame.day{
 .wide .dy-strip h1{font-size:20px;line-height:26px}
 .wide .dy-right{font-size:17px}
 .wide .dy-hero{min-height:420px;padding:34px 36px 40px}
+.wide .dy-hero.slim{min-height:240px;padding-bottom:28px}
 .wide .dy-lead{font-size:21px;line-height:28px}
 .wide .dy-name{margin:4px 0 0 -7px;font-size:132px;line-height:1;letter-spacing:-.045em}
 .wide .dy-sub{margin-top:12px;font-size:23px;line-height:30px}
@@ -177,7 +191,7 @@ html.dayon #frame.day{
 @media (max-width:1000px){.wide .dy-side,.wide .dy-strip,.wide .dy-hero,.wide .dy-ask,.day.wide .dy-band,.wide .dy-closing{padding-left:24px;padding-right:24px}.wide .dy-name{font-size:104px}.wide .dy-names{font-size:60px}}
 /* narrow columns (iPad portrait, small phone): the date goes under the task so the words keep the width */
 @media (min-width:700px) and (max-width:1000px){#frame.day.wide .app.dy-today{grid-template-columns:minmax(0,1.15fr) minmax(320px,1fr)}}
-@media (max-width:360px),(min-width:700px) and (max-width:1000px){.dy-row{flex-wrap:wrap;row-gap:0}.day .dy-row>.dy-tick~.dy-txt{flex:1 1 calc(100% - 40px)}.dy-row>.dy-tick~.dy-meta{flex-basis:100%;margin:-10px 0 8px 36px}}
+@media (max-width:360px),(min-width:700px) and (max-width:1000px){.dy-row{flex-wrap:wrap;row-gap:0}.day .dy-row>.dy-tick~.dy-txt{flex:1 1 calc(100% - 40px)}.dy-row>.dy-tick~.dy-meta{flex-basis:calc(100% - 36px);margin:-10px 0 8px 36px}}
 
 /* ---------- sheets ---------- */
 #frame.day .sheet{background:var(--d-page);border:0;border-radius:28px 28px 0 0;padding:22px 24px calc(20px + env(safe-area-inset-bottom,0px));grid-template-columns:minmax(0,1fr)}
@@ -220,10 +234,100 @@ html.dayon #frame.day{
 .day .dy-save[disabled]{opacity:.6}
 .dy-err{margin:14px 0 0;font-size:17px;line-height:24px;font-weight:600}
 
-/* ---------- Find (placeholder until the next round) ---------- */
-.dy-findp{padding:calc(var(--sat) + 24px) 24px 0}
-.day .dy-findp>button,.day .dy-findp>a{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;min-height:53px;border-bottom:1px solid var(--d-line);border-radius:0;font-size:22px;font-weight:600;text-align:left;color:var(--d-ink);text-decoration:none}
-.dy-findp small{font-size:16px;font-weight:400;color:var(--d-mute);white-space:nowrap}
+/* ---------- Team ---------- */
+#frame.day .app.dy-team-app{max-width:none;padding:0 0 calc(var(--navh) + 16px)}
+.dy-team{padding:0 24px}
+.dy-th{display:flex;justify-content:space-between;align-items:center;gap:12px;padding-top:max(var(--sat),14px);min-height:calc(max(var(--sat),14px) + 50px)}
+.dy-th h1{margin:0;font-size:18px;line-height:24px;font-weight:600;letter-spacing:0}
+.day .dy-upd{min-height:44px;font-size:16px;font-weight:500;color:var(--d-mute);text-align:right}
+.day .dy-upd.stale{text-decoration:underline;text-underline-offset:4px}
+.dy-big h2{margin:8px 0 0 -2px;font-size:54px;line-height:56px;font-weight:600;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.dy-big p{margin:4px 0 14px;font-size:18px;line-height:25px;color:var(--d-mute)}
+.dy-bar.big{height:10px;border-radius:5px;margin:0}
+.dy-th2{margin:26px 0 2px;font-size:20px;line-height:26px;font-weight:600;letter-spacing:0}
+.dy-calls,.dy-all,.dy-hits,.dy-other{margin:0;padding:0;list-style:none}
+.dy-calls li{display:flex;align-items:center;gap:12px;min-height:67px;border-bottom:1px solid var(--d-line)}
+.dy-calls li:last-child{border-bottom:0}
+.dy-calls li>span{flex:1;min-width:0}
+.dy-calls b{display:block;font-size:24px;line-height:28px;font-weight:600;letter-spacing:-.01em;overflow-wrap:anywhere}
+.dy-calls small{display:block;font-size:16px;line-height:21px;color:var(--d-mute)}
+.day .dy-round{display:flex;align-items:center;justify-content:center;flex:none;width:48px;height:48px;border-radius:24px;background:var(--d-soft);color:var(--d-ink)}
+#dyplot{display:block;margin-top:6px;overflow:visible;touch-action:manipulation;cursor:pointer}
+#dyplot .grid{stroke:var(--d-mute);stroke-opacity:.45}
+#dyplot .axis{stroke:var(--d-ink)}
+#dyplot .dot{fill:var(--d-ink)}
+#dyplot .mark{fill:var(--d-points)}
+#dyplot .zero{fill:none;stroke:var(--d-mute);stroke-width:1.6}
+#dyplot .lead{stroke:var(--d-points);stroke-width:1.5}
+#dyplot text{fill:var(--d-mute);font-size:15px;font-variant-numeric:tabular-nums}
+#dyplot text.name{fill:var(--d-ink);font-weight:600;paint-order:stroke;stroke:var(--d-page);stroke-width:4px;stroke-linejoin:round}
+.dy-dotline{margin:0;min-height:22px;font-size:16px;line-height:22px;font-weight:600;overflow-wrap:anywhere}
+.day .dy-seeall{min-height:44px;font-size:16px;font-weight:600;color:var(--d-ink)}
+.day .dy-all button{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;min-height:48px;border-bottom:1px solid var(--d-line);border-radius:0;font-size:17px;font-weight:500;text-align:left;color:var(--d-ink);font-variant-numeric:tabular-nums}
+.dy-all span:first-child{min-width:0;overflow-wrap:anywhere}
+.day .dy-line{display:block;width:100%;margin:14px 0 0;font-size:16px;line-height:22px;font-weight:400;text-align:left;color:var(--d-mute)}
+.day button.dy-line{min-height:44px;text-decoration:underline;text-underline-offset:4px}
+.dy-links{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 20px;margin-top:8px}
+.day .dy-links button{min-height:44px;font-size:17px;font-weight:500;color:var(--d-ink);text-decoration:underline;text-decoration-color:var(--d-mute);text-underline-offset:5px}
+.wide .dy-team{padding:0 44px 0 36px}
+.wide .dy-th{padding-top:max(var(--sat),32px);min-height:calc(max(var(--sat),32px) + 44px)}
+.wide .dy-th h1{font-size:20px}
+.wide .dy-big{display:flex;align-items:flex-end;flex-wrap:wrap;gap:0 28px;margin-top:18px}
+.wide .dy-big h2{margin:0 0 0 -5px;font-size:104px;line-height:100px}
+.wide .dy-big p{margin:0 0 10px;font-size:21px;line-height:29px}
+.wide .dy-bar.big{margin-top:20px}
+.wide .dy-th2{margin-top:34px;font-size:22px;line-height:28px}
+.wide .dy-calls{display:flex;gap:24px;margin-top:12px}
+.wide .dy-calls li{flex:1 1 0;min-width:0;padding-right:24px;border-bottom:0;border-right:1px solid var(--d-line)}
+.wide .dy-calls li:last-child{border-right:0}
+.wide .dy-calls b{font-size:32px;line-height:38px}
+.wide .dy-calls small{font-size:17px;line-height:24px}
+.day.wide .dy-round{width:52px;height:52px;border-radius:26px}
+.wide .dy-links{justify-content:flex-start;gap:0 32px;margin-top:14px}
+.wide .dy-all{columns:2;column-gap:40px}
+.wide .dy-all li{break-inside:avoid}
+@media (min-width:700px) and (max-width:1000px){.wide .dy-team{padding:0 24px}.wide .dy-calls{display:block}.wide .dy-calls li{padding-right:0;border-right:0;border-bottom:1px solid var(--d-line)}.wide .dy-calls li:last-child{border-bottom:0}.wide .dy-big h2{font-size:84px;line-height:84px}}
+
+@media (max-width:360px){.dy-th{gap:8px}.dy-th h1{font-size:16px;white-space:nowrap}.day .dy-upd{font-size:14px;white-space:nowrap}.dy-hit b{font-size:28px;line-height:32px}}
+
+/* ---------- Find ---------- */
+#frame.day .app.dy-find-app{max-width:none;padding:0 0 calc(var(--navh) + 16px)}
+.dy-field{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:8px;padding:max(var(--sat),14px) 24px 8px;background:var(--d-page)}
+.dy-field label{display:flex;align-items:center;gap:12px;flex:1;min-width:0;height:56px;padding:0 20px;border-radius:28px;background:var(--d-soft)}
+.dy-field label svg{flex:none}
+.dy-field label:focus-within{outline:2px solid var(--d-ink);outline-offset:-2px}
+#frame.day .dy-field input{flex:1;min-width:0;width:100%;height:56px;padding:0;margin:0;border:0;border-radius:0;background:none;outline:none;font-size:20px;font-weight:500;color:var(--d-ink);-webkit-appearance:none}
+.dy-field input::-webkit-search-cancel-button{display:none}
+.day .dy-clear{flex:none;min-height:44px;font-size:16px;font-weight:600;color:var(--d-mute)}
+.day .dy-clear[hidden]{display:none}
+.dy-findp{padding:4px 24px 0}
+.day .dy-findp>button{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;min-height:53px;border-bottom:1px solid var(--d-line);border-radius:0;font-size:22px;font-weight:600;letter-spacing:-.01em;text-align:left;color:var(--d-ink)}
+.dy-findp small{font-size:16px;font-weight:400;letter-spacing:0;color:var(--d-mute);white-space:nowrap}
+.dy-hits{padding:0 24px}
+.dy-hits li{position:relative;border-bottom:1px solid var(--d-line)}
+.day .dy-hit{display:block;width:100%;padding:16px 0 18px;text-align:left;border-radius:0;color:var(--d-ink)}
+.dy-hit b{display:flex;align-items:center;min-height:48px;padding-right:60px;font-size:34px;line-height:38px;font-weight:600;letter-spacing:-.03em;overflow-wrap:anywhere}
+.dy-hit span{display:block;font-size:16px;line-height:24px;overflow-wrap:anywhere}
+.dy-hit .why{margin-top:4px;font-size:17px;font-weight:400;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.dy-hit .state{font-weight:400;color:var(--d-mute)}
+.dy-hit[aria-current] b{text-decoration:underline;text-underline-offset:6px;text-decoration-thickness:2px}
+.day .dy-hits .dy-round{position:absolute;top:16px;right:0}
+.day .dy-showmore{display:block;width:100%;min-height:48px;font-size:17px;font-weight:600;color:var(--d-ink)}
+.dy-other{padding:10px 24px 0}
+.day .dy-other button{display:flex;justify-content:space-between;align-items:center;gap:16px;width:100%;min-height:48px;padding:4px 0;border-radius:0;font-size:18px;font-weight:500;text-align:left;color:var(--d-ink)}
+.dy-other span{min-width:0;overflow-wrap:anywhere}
+.dy-other small{flex:none;max-width:45%;font-size:16px;font-weight:400;color:var(--d-mute);text-align:right}
+.dy-none{padding:16px 24px}
+.dy-none p{margin:0 0 14px;font-size:20px;line-height:28px;overflow-wrap:anywhere}
+.day .dy-add-new{max-width:100%;min-height:52px;padding:8px 28px;border-radius:26px;background:var(--d-btn);color:var(--d-btnink);font-size:18px;font-weight:600;overflow-wrap:anywhere}
+#frame.day.wide .app.dy-find-app{height:100%;padding:0}
+.wide .dy-find{display:grid;grid-template-columns:minmax(0,560px) minmax(0,1fr);grid-template-rows:minmax(0,1fr);height:100%}
+.wide .dy-fcol,.wide .dy-fpane{min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain}
+.wide .dy-fcol{padding-bottom:30px}
+.wide .dy-field{padding-top:max(var(--sat),32px)}
+.wide .dy-fpane{padding:max(var(--sat),32px) 28px 40px}
+@media (min-width:700px) and (max-width:1000px){.wide .dy-find{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+
 .day .dy-oldb{display:block;min-height:48px;margin-top:20px;font-size:17px;font-weight:600;text-decoration:underline;color:var(--d-ink)}
 @media (prefers-reduced-motion:reduce){.day *{animation:none!important;transition:none!important}}
 
@@ -234,3 +338,5 @@ html.dayon #frame.day{
 .dy-offer .later{padding:0 8px;color:var(--mute);font-weight:600}
 .dy-ended{display:contents}
 .dy-ended[hidden],.day .dy-sync[hidden]{display:none}
+/* the old page's period line sits between the back link and the capsule */
+.dy-old .top .stats{white-space:nowrap;font-size:12px}

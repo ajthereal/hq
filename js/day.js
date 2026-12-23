@@ -1,7 +1,11 @@
 /* Daylight look: the switch, the shell (three words and the +) and how old pages sit inside it.
    `tab` keeps its old values underneath; DY.tab is which of the three words is lit. */
 var DY={look:'old',tab:'today',html:'',min:-1,day:null,cache:{},nod:false,all:false,skip:{},pick:'',hold:0};
+/* Other parts add rows to To do:  DYTODO.push(function(){return [{id:'x',text:'Words',right:'note',tap:fn,tick:fn}]})
+   called on every draw; id unique across parts; right, tap and tick optional; render(true) follows a tick */
+var DYTODO=window.DYTODO||[];
 var DY_P={check:'<path d="M5 12.5l4.5 4.5L19 7.5"/>',plus:'<path d="M12 5v14M5 12h14"/>',right:'<path d="M9 5.5l6.5 6.5L9 18.5"/>',left:'<path d="M15 5.5L8.5 12l6.5 6.5"/>',
+ chat:'<path d="M20 11.5a7.5 7.5 0 0 1-11 6.6L4.5 19.5l1.4-4.2A7.5 7.5 0 1 1 20 11.5z"/>',
  mic:'<rect x="9" y="3.5" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v2.8"/>'};
 function dySvg(n,s,w){return '<svg aria-hidden="true" width="'+s+'" height="'+s+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="'+(w||1.8)+'" stroke-linecap="round" stroke-linejoin="round">'+DY_P[n]+'</svg>'}
 function dyOn(){return DY.look==='day'}
@@ -31,7 +35,8 @@ function dyNav(){
  if(n.innerHTML!==h)n.innerHTML=h}
 function dyGo(t){
  document.querySelectorAll('.sheet-bg').forEach(function(x){x.remove()});
- if(t==='team'){tab='team';teamTab='Focus'}else tab=t;
+ if(tab==='find')DYF.y=dyScroller().scrollTop;
+ if(t==='team'){tab='team';teamTab='Focus';MONPICK=''}else tab=t;
  if(t==='today')sel=TD;
  DY.html='';render()}
 
@@ -40,12 +45,16 @@ function dyRender(keep){
   FR.classList.add('day');FR.classList.toggle('wide',wide());
   if(tab==='gen'){tab='team';teamTab='Genealogy'}
   if(tab!=='today')FR.classList.remove('dy-close');
-  var app=$('#app');
+  var app=$('#app'),y=SC.scrollTop;
   if(tab==='today'){dyNav();dyPaint(keep)}
-  else if(tab==='find'){dyNav();app.className='app dy-old';app.innerHTML=dyFindPage();if(!keep)SC.scrollTop=0;dyTheme('')}
+  else if(tab==='find'){dyNav();app.className='app dy-find-app';
+   var box=$('#dyq'),focused=box&&document.activeElement===box,pos=focused?box.selectionStart:0,fy=box?dyScroller().scrollTop:DYF.y;
+   app.innerHTML=dyFindPage();SC.scrollTop=0;dyScroller().scrollTop=keep?fy:DYF.y;dyTheme('');
+   if(focused){var i=$('#dyq');i.focus();try{i.setSelectionRange(pos,pos)}catch(_){}}}
+  else if(tab==='team'&&teamTab==='Focus'&&!MONPICK){dyNav();app.className='app dy-team-app';app.innerHTML=dyTeamPage();SC.scrollTop=keep?y:0;dyTheme('')}
   else{
    app.className='app dy-old';renderInner(keep);
-   if(tab!=='team')app.insertAdjacentHTML('afterbegin','<button class="dy-find-back" data-dytab="find">'+dySvg('left',20,2)+'Find</button>');
+   dyBack(app,dyTabOf());
    if(tab==='more')app.insertAdjacentHTML('beforeend','<button class="dy-oldb" data-dy="old">Go back to the old HQ</button>');
    dyTheme('')}
  }catch(e){
@@ -53,6 +62,13 @@ function dyRender(keep){
   $('#app').className='app dy-old';DY.html='';
   $('#app').innerHTML='<div class="missed"><b>This screen did not load</b><p class="meta" style="margin:6px 0 0">Something in the data did not look right ('+esc(String(e&&e.message||e).slice(0,90))+'). Nothing was lost.</p><button class="btn" data-dy="retry">Try again</button><button class="btn alt" data-dy="old">Go back to the old HQ</button></div>';
   try{dyNav()}catch(_){}}}
+
+/* the way back sits on the same line as the old page's own buttons */
+function dyBack(app,to){
+ var top=app.querySelector('.top'),b='<button class="dy-find-back" data-dytab="'+to+'">'+dySvg('left',20,2)+(to==='team'?'Team':'Find')+'</button>';
+ if(!top){app.insertAdjacentHTML('afterbegin','<div class="top">'+b+'</div>');return}
+ var old=top.querySelector('.backl');if(old)old.remove();
+ top.insertAdjacentHTML('afterbegin',b)}
 
 /* the card at the top of the old Today */
 function dyOffer(){

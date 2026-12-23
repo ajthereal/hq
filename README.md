@@ -41,7 +41,7 @@ Library and Content (Studio) moved to their own apps, ajthereal/Library and ajth
 
 ## Tests
 
-`node tests/run.js` (no dependencies) runs `tests/*.test.js`: the merge guard `mgMerge` and where its base is kept (`mgbase.test.js`) in `js/sync.js` (loaded into a vm with stubbed globals), the stock logic between `STK-LOGIC-START` and `STK-LOGIC-END` in `js/stock.js`, `normPhone` in `js/people.js`, and the CRM logic in `crm.gs` (people diff, funnel summary, widget moves) plus the helpers between `CRM-LOGIC-START` and `CRM-LOGIC-END` in `js/crm.js`. Run it before pushing a change to those files.
+`node tests/run.js` (no dependencies) runs `tests/*.test.js`: the merge guard `mgMerge` and where its base is kept (`mgbase.test.js`) in `js/sync.js` (loaded into a vm with stubbed globals), the stock logic between `STK-LOGIC-START` and `STK-LOGIC-END` in `js/stock.js`, `normPhone` in `js/people.js`, the shifted task rows, no-reply list, personal goal and date wording (`repairs.test.js`), and the CRM logic in `crm.gs` (people diff, funnel summary, widget moves) plus the helpers between `CRM-LOGIC-START` and `CRM-LOGIC-END` in `js/crm.js`. Run it before pushing a change to those files.
 
 ## Sync notes
 

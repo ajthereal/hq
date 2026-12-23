@@ -160,7 +160,7 @@ function stockPage(){
  if(!STK.loaded)return h+emptyCard('Loading the stock','If this stays empty, check the message above or your connection.','<button class="btn sm" data-stk="pull">Try again</button>');
  h+='<div class="stk-new"><button class="btn" data-stk="arrived" style="margin:0">+ Arrived</button><button class="chip" data-stk="order">+ Order</button><button class="chip" data-stk="lend">+ Lend</button></div>';
  h+='<div class="search" style="position:static;padding:0 0 10px"><label>'+ic('search',18)+'<input id="sq" type="search" placeholder="Search products or people" autocomplete="off" value="'+esc(STKQ)+'"></label></div><div id="stkbody">'+stkBody()+'</div>';
- return h+'<p class="meta gfoot"><button class="chip" data-stk="pull">Refresh</button></p>'}
+ return h+'<p class="meta gfoot"><button class="chip" data-stk="pull">Refresh</button> <a class="chip" href="stock/">Open the Stock app</a></p>'}
 /* Resizes on the device: longest side 1600px, JPEG 0.8. Resolves {name,mime,base64,kb} */
 function stkPhoto(file,name){return new Promise(function(res,rej){
  var u=URL.createObjectURL(file),im=new Image();

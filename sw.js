@@ -1,5 +1,7 @@
-const V='hq-v49';
+const V='hq-v50';
 const SHELL=['./','manifest.webmanifest','css/app.css','css/day.css','js/core.js','js/press.js','js/kit.js','js/sync.js','js/tasks.js','js/data-who.js','js/health.js','js/people.js','js/lists.js','js/sample.js','js/today.js','js/people-page.js','js/monitoring.js','js/more.js','js/recordings.js','js/genealogy.js','js/render.js','js/trips.js','js/ui.js','js/gen-import.js','js/journal.js','js/stock.js','js/crm.js','js/handlers.js','js/notify.js','js/chat.js','js/closer-logic.js','js/day-logic.js','js/day.js','js/day-today.js','js/day-add.js','js/day-team.js','js/day-find.js','js/boot.js','assets/fonts/gabarito-500.woff2','assets/fonts/gabarito-600.woff2','assets/fonts/gabarito-700.woff2','assets/fonts/hanken-grotesk-latin-wght-normal.woff2','assets/fonts/hanken-grotesk-latin-ext-wght-normal.woff2','icons/icon-192.png','icons/apple-touch-icon.png'];
+// The Stock app (stock/) shares this worker and cache
+SHELL.push('stock/','stock/stock.css','stock/host.js','stock/stock-logic.js','stock/app.js','stock/manifest.webmanifest','stock/icons/icon-192.png','stock/icons/apple-touch-icon.png');
 const SHELLP=new Set(SHELL.map(u=>new URL(u,self.location).pathname));
 // Install saves the whole set or fails: one file that does not download keeps the old full set in use (no mix of old and new files).
 self.addEventListener('install',e=>{e.waitUntil(caches.open(V).then(c=>Promise.all(SHELL.map(u=>c.add(new Request(u,{cache:'reload'}))))).then(()=>self.skipWaiting()))});
@@ -19,7 +21,7 @@ self.addEventListener('fetch',e=>{
  e.respondWith(caches.match(req,{ignoreSearch:true}).then(m=>{
   if(m)return m;
   return fetch(req).then(r=>{if(own&&r&&r.ok){const c=r.clone();e.waitUntil(caches.open(V).then(x=>x.put(req,c)))}return r})
-   .catch(()=>nav?caches.match('./').then(x=>x||Response.error()):Response.error());
+   .catch(()=>nav?caches.match(/\/stock(\/|$)/.test(u.pathname)?'stock/':'./').then(x=>x||Response.error()):Response.error());
  }));
 });
 // Web Push from HQ's Apps Script (notify.gs). Tapping a notification opens HQ at its deep link (?go=...).

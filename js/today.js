@@ -53,7 +53,7 @@ function scoreP(p){if(p.st==='Not Now'||p.last===0||isWaiting(p))return null;var
  var ck=chkDue(p);if(ck){sc+=35;why.push('check-in day '+ck.day);kind='chk'+ck.day;ft='Check-in day '+ck.day}
  var bd=bdIn(p);if(bd!==null&&bd<=2){sc+=30;why.push(bd===0?'birthday today':'birthday '+(bd===1?'tomorrow':'in '+bd+' days'));if(!kind){kind='bd';ft='Birthday'}}
  var r=reo(p);if(r){sc+=25;why.push(r.rel<=0?'time to reorder':'reorder '+dueTxt(r.rel).toLowerCase());if(!kind){kind='reo';ft='Reorder'}}
- if(p.raw&&/^(1|true|yes|ya|y|hot)$/i.test(String(p.raw.hot||'').trim())){sc+=25;why.push('hot')}
+ if(isHot(p)){sc+=25;why.push('hot')}
  if(!why.length)return null;return {p:p,sc:sc,why:why,kind:kind,ft:ft}}
 function topThree(){return people.map(scoreP).filter(Boolean).sort(function(a,b){return b.sc-a.sc}).slice(0,5)}
 /* one look for Follow up in Focus and My group */
@@ -237,7 +237,7 @@ function leadSpeed(){
  if(nc.length)h+='<div class="list" style="margin-top:10px">'+nc.slice(0,8).map(function(p){var a=String(p.raw&&p.raw.added||'');return actRow(p,'Quiz lead'+(a?' · came in '+a:''),'','Quiz lead')}).join('')+'</div>';
  return h+'</div>'}
 function work_(){
- var h2='',late=lateTasks(),nod=tasks.filter(function(t){return t.day===null&&!t.done}),tm=tasks.filter(function(t){return t.day===TD+1}),rc=reconnectList(),ntk=needToKnow();
+ var h2='',late=lateTasks(),nod=tasks.filter(function(t){return t.day===null&&!t.done}),tm=tasks.filter(function(t){return t.day===TD+1}),rc=reconnectList(),nr=noReplyList(),ntk=needToKnow();
  var fu=computeQueue().fu.map(byPid).filter(Boolean),pile=grpP().filter(isPile).length;
   if(fu.length)h2+=gp('fu',FUG[0],FUG[1],'Follow up',fu.length)+(collapsed.fu?'':'<div class="list">'+fu.slice(0,30).map(function(p){return actRow(p,(p.next<0?'Overdue '+(-p.next)+'d':'Today')+(p.note?' · '+p.note.slice(0,60):''),'','Follow-up')}).join('')+(fu.length>30?'<p class="meta" style="margin:6px 4px">+'+(fu.length-30)+' more in My group</p>':'')+'</div>');
   if(pile)h2+='<p class="meta" style="margin:6px 4px 0">'+pile+' more in the overdue pile, see My group</p>';
@@ -245,6 +245,7 @@ function work_(){
  var hd=h;h='';
  h+=numStrip()+topCard()+h2+leadSpeed()+reorderCard();
  if(rc.length)h+=gp('rcn','eve','chat','Relationship Reconnect',rc.length)+(collapsed.rcn?'':'<div class="list">'+rc.slice(0,15).map(reconRow).join('')+(rc.length>15?'<p class="meta" style="margin:6px 4px">+'+(rc.length-15)+' more in People</p>':'')+'</div>');
+ if(nr.length)h+=gp('nrp','eve','clock','No reply for 2 weeks',nr.length)+(collapsed.nrp?'':'<div class="list">'+nr.slice(0,5).map(function(p){return actRow(p,(p.st||'No stage')+', messaged '+(TD-nrDay(p))+' days ago','','Follow-up')}).join('')+'<button class="btn sm alt" data-goto="people:Waiting">See all '+nr.length+'</button></div>');
  if(ntk.length)h+=gp('ntk','eve','eye','Need to know',ntk.length)+(collapsed.ntk?'':'<div class="list">'+ntk.map(bsRow).join('')+'</div>');
  if(!CFG.url)h+='<p class="note">Connect your Sheet to see numbers, people and follow-ups here.</p>';
  if(wide())return hd+'<div class="pwide"><div><div class="gap16"></div>'+h+'</div><div class="pdetail" id="pdetail"><p class="note">Pick someone to see their details here.</p></div></div>';

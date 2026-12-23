@@ -33,6 +33,12 @@ function undoContact(u){u.r.lastContact=u.prev.lc;u.r.nextDate=u.prev.nd;TLOG=TL
 var WAIT_DAYS=2,OUTC=['Replied','Ordered','No reply','Meeting set','Said yes','Not now'],METH=['Message','Call','Met in person'];
 function isOnHold(p){return !!(p.raw&&/^\s*on hold/i.test(String(p.raw.nextAction||'')))}
 function isWait(p){return !!(p.raw&&(String(p.raw.waiting)==='1'||isOnHold(p)))}
+/* messaged 2 weeks or more ago and never replied: shown on Focus so they do not drop out of sight */
+var NRW={'Closing':7,'TRME Active':6,'Prospect':5,'Warming Partner':4,'Customer':3,'Relationship':2,'Namelist':1};
+function nrDay(p){var d=dn(p.raw.sentDate);return d==null?dn(p.raw.lastContact):d}
+function isHot(p){return !!(p.raw&&/^(1|true|yes|ya|y|hot)$/i.test(String(p.raw.hot||'').trim()))}
+function noReplyList(){return grpP().filter(function(p){if(!isWait(p)||isOnHold(p)||p.st==='Not Now'||p.st==='Merged'||p.last===0)return false;var d=nrDay(p);return d!=null&&TD-d>=14})
+ .sort(function(a,b){return !!(b.phone||b.ig)-!!(a.phone||a.ig)||(NRW[b.st]||0)-(NRW[a.st]||0)||isHot(b)-isHot(a)||nrDay(a)-nrDay(b)})}
 function sentAgo(p){var d=dn(p.raw&&p.raw.sentDate);if(d==null)return '';var n=TD-d;return n<=0?'today':n===1?'yesterday':n+' days ago'}
 function grpOK(p){return p.st!=='Partner'}
 function grpP(){return people.filter(grpOK)}

@@ -1,6 +1,8 @@
 /* Stock: screens. The rules, the forms and saving are HQ's own (js/stock.js), restyled here. */
 tab='stock';
-var SA={view:'waiting',open:{},q:''};
+var SA={view:'waiting',open:{},q:'',rq:''};
+/* the forms from js/stock.js join item lists with a middle dot: commas here */
+var SASUM=stkSummary;stkSummary=function(l){return SASUM(l).replace(/ · /g,', ')};
 var SACAM='<svg viewBox="0 0 24 24" width="25" height="25" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8.500h3.2l1.6-2.500h6.4l1.6 2.500H20a1 1 0 0 1 1 1V18a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9.500a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.500" r="3.400"/></svg>';
 function saToday(){return isoOf(TD)}
 function saWidth(){return FR.offsetWidth}
@@ -21,20 +23,21 @@ function saPhone(name){var m=people.filter(function(p){return stkN(p.n)===stkN(n
 function saWaitingHtml(){
  var T=saToday(),rack=saRack(),w=saWaiting(),h=saHead('Stock',saTotal(rack)+' on the rack','c-dawn');
  if(w.length){var g=w[0],ph=saPhone(g.person),first=g.label.split(/\s+/)[0];
-  h+='<section class="hero c-'+saColor(g.days)+'"><p class="lead">'+(g.days?'Waiting '+stkDays(g.days):'Waiting since today')+'</p><h2 class="name">'+esc(g.label)+'</h2><p class="what">'+esc(saOwedText(g.lines,STK.prods))+'</p>'+
+  h+='<section class="hero c-'+saColor(g.days)+'"><p class="lead">'+(g.days?'Waiting '+stkDays(g.days):'Waiting since today')+'</p><h2 class="name"><button '+saDo('person',g.person)+'>'+esc(g.label)+'</button></h2><p class="what">'+esc(saOwedText(g.lines,STK.prods))+'</p>'+
    '<p class="soft">Paid. '+(g.coming?saItems(g.coming)+(g.coming===1?' is':' are')+' still on the way.':g.total===1?'1 item is set aside.':'All '+g.total+' items are set aside.')+'</p>'+
-   '<div class="row"><button class="pill fill" '+saDo('give',g.person)+'>Hand over</button>'+(ph?'<a class="pill line" href="https://wa.me/'+ph+'" target="_blank" rel="noopener">Message '+esc(first)+'</a>':'')+'</div></section>';
-  h+=w.slice(1).map(function(g){return '<button class="band c-'+saBandColor(g.days)+'" '+saDo('give',g.person)+'><span><b>'+esc(g.label)+'</b><small>'+esc(saOwedText(g.lines,STK.prods))+'</small></span><em>'+stkDays(g.days)+'</em></button>'}).join('')}
+   '<div class="row"><button class="pill fill" '+saDo('give',g.person)+'>Hand over</button>'+(ph?'<a class="pill line" href="https://wa.me/'+ph+'" target="_blank" rel="noopener">Message '+esc(first)+'</a>':'')+'</div><button class="text wide quiet" '+saDo('change',g.person)+'>Change items</button></section>';
+  h+=w.slice(1).map(function(g){return '<button class="band c-'+saBandColor(g.days)+'" '+saDo('person',g.person)+'><span><b>'+esc(g.label)+'</b><small>'+esc(saOwedText(g.lines,STK.prods))+'</small></span><em>'+stkDays(g.days)+'</em></button>'}).join('')}
  else{var gone=0,soon=0;rack.forEach(function(e){e.batches.forEach(function(b){var k=saLife(b.expiry,T);if(k==='gone')gone+=b.qty;if(k==='soon')soon+=b.qty})});
   h+='<section class="hero c-dawn"><p class="lead">Nobody is waiting</p><h2 class="name nw">'+saItems(saTotal(rack))+'</h2><p class="what">on the rack</p><p class="soft">'+
    (gone||soon?[gone?gone+' expired':'',soon?soon+(soon===1?' ends':' end')+' within 6 months':''].filter(Boolean).join(', ')+'.':'Nothing ends within 6 months.')+'</p><div class="row"><button class="pill fill" '+saDo('view','rack')+'>Look at the rack</button></div></section>'}
  var lent=stkGroupsBy(STK.bal,'lent',T),way=stkGroupsBy(STK.bal,'onway',T);
  var act=function(title,sub,label,a,v){return '<li><span><b>'+title+'</b><small>'+sub+'</small></span><button class="pill line sm" '+saDo(a,v)+'>'+label+'</button></li>'};
  if(lent.length)h+='<section class="sec"><h2>Lent out</h2><ul>'+lent.map(function(g){return act('With '+esc(g.label)+(g.since?' since '+saDate(g.since):''),esc(saList(g.lines)),'Returned','ret',g.person)}).join('')+'</ul></section>';
- if(way.length)h+='<section class="sec"><h2>Arriving</h2><ul>'+way.map(function(g){return act(esc(g.person||'For me'),esc(saList(g.lines)+(g.place?', '+g.place.replace(/ · /g,', '):'')),'Arrived','arr',g.person)}).join('')+'</ul></section>';
+ if(way.length)h+='<section class="sec"><h2>Arriving</h2><ul>'+way.map(function(g){return act(esc(g.person||'For me'),esc(saList(g.lines)+(g.place?', '+g.place.replace(/ · /g,', '):'')+(g.since?', since '+saDate(g.since):'')),'Arrived','arr',g.person)}).join('')+'</ul></section>';
  var use=saUseFirst(rack,T,3);
  if(use.length)h+='<section class="sec use"><h2>Use these first</h2><ul>'+use.map(function(u){return '<li><button '+saDo(u.items.length===1?'prod':'view',u.items.length===1?u.items[0].product:'rack')+'><i class="dot '+u.life+'"></i><b>'+esc(u.label)+'</b><small>'+u.when+'</small></button></li>'}).join('')+'</ul></section>';
- return h}
+ return h+saRefresh()}
+function saRefresh(){return '<p class="refresh"><button class="text" '+saDo('pull')+'>Refresh</button></p>'}
 function saLegend(){return '<div class="legend"><span>Ends within</span>'+[['soon','6 months'],['mid','a year'],['long','later'],['none','no date']].map(function(x){return '<span><i class="dot '+x[0]+'"></i>'+x[1]+'</span>'}).join('')+'</div>'}
 function saRow(e){return '<li><button class="prow" '+saDo('prod',e.product)+' aria-label="'+esc(saShort(e.product)+', '+e.total+' on the rack')+'"><span class="pn">'+esc(saShort(e.product))+'</span><span class="dots" aria-hidden="true">'+saDots(e.batches,saToday()).map(function(k){return '<i class="dot '+k+'"></i>'}).join('')+'</span><b>'+e.total+'</b></button></li>'}
 /* wide: every shelf open, Skin and Other share a column. Phone: TRME open, the others fold open in place */
@@ -48,6 +51,20 @@ function saShelvesHtml(wideRack){
  var first=sh.filter(function(s){return s.group==='TRME'})[0];
  return '<div class="pad">'+(first?ul(first.items):'')+'<ul class="folds">'+sh.filter(function(s){return s!==first}).map(function(s){var o=!!SA.open[s.group];
   return '<li><button class="fold" aria-expanded="'+o+'" '+saDo('fold',s.group)+'><span>'+esc(s.group)+'</span><small>'+esc(saShelfNote(s.items,saToday()))+'</small><b>'+s.total+'</b></button>'+(o?ul(s.items):'')+'</li>'}).join('')+'</ul></div>'}
+/* Rack tab on iPad: TRME left, the other shelves right, each count next to its circles */
+function saRackCols(){var sh=saShelves(saRack(),STK.prods);if(!sh.length)return saShelvesHtml(false);
+ var col=function(list){return '<div>'+list.map(function(s){return '<section class="shelf"><h3>'+esc(s.group)+'</h3><ul class="rows">'+s.items.map(saRow).join('')+'</ul></section>'}).join('')+'</div>'};
+ return '<div class="cols">'+col(sh.filter(function(s){return s.group==='TRME'}))+col(sh.filter(function(s){return s.group!=='TRME'}))+'</div>'}
+/* search on the Rack tab: products on the shelf, and people with something owed, lent or on the way */
+function saRackBody(wideRack){
+ var q=SA.rq.trim().toLowerCase();if(!q)return wideRack?saRackCols():saShelvesHtml(false);
+ var hit=function(t){return t.toLowerCase().indexOf(q)>-1},h='';
+ var prods=saRack().filter(function(e){return hit(e.product+' '+saShort(e.product))});
+ if(prods.length)h+='<div class="pad"><ul class="rows">'+prods.map(saRow).join('')+'</ul></div>';
+ [['owed','Waiting for','person'],['lent','Lent to','ret'],['onway','Arriving for','arr']].forEach(function(k){
+  var g=stkGroupsBy(STK.bal,k[0],saToday()).filter(function(x){return hit(x.label+' '+x.lines.map(function(l){return l.product}).join(' '))});
+  if(g.length)h+='<section class="sec"><h2>'+k[1]+'</h2><ul>'+g.map(function(x){return '<li><button class="found" '+saDo(k[2],x.person)+'><b>'+esc(x.label)+'</b><small>'+esc(saList(x.lines))+'</small></button></li>'}).join('')+'</ul></section>'});
+ return h||'<p class="empty">Nothing matches.</p>'}
 function saHistoryList(){
  var q=SA.q.trim().toLowerCase(),T=saToday(),day=null,h='';
  var all=stkBatches(STK.moves,STK.moves.length).filter(function(b){if(!q)return true;var s=saStory(b);
@@ -55,7 +72,7 @@ function saHistoryList(){
  all.slice(0,q?200:80).forEach(function(b){
   if(b.date!==day){if(day!==null)h+='</ul>';day=b.date;h+='<h2>'+saDayHead(b.date,T)+'</h2><ul>'}
   var s=saStory(b),id=(b.photo.match(/\/d\/([\w-]+)|[?&]id=([\w-]+)/)||[]),pid=id[1]||id[2];
-  h+='<li><span><b>'+esc(s.title)+'</b>'+[s.detail,b.place,b.ref,b.notes].filter(Boolean).map(function(x){return '<small>'+esc(x)+'</small>'}).join('')+'</span>'+
+  h+='<li><span><b>'+esc(s.title)+'</b>'+[s.detail,b.place,b.ref,b.notes,b.id].filter(Boolean).map(function(x){return '<small>'+esc(x)+'</small>'}).join('')+'</span>'+
    (/^https?:/.test(b.photo)?'<a class="photo" href="'+esc(b.photo)+'" target="_blank" rel="noopener" aria-label="Open the photo">'+(pid?'<img alt="" loading="lazy" src="https://drive.google.com/thumbnail?id='+pid+'&sz=w160" onerror="this.parentNode.textContent=\'Photo\'">':'Photo')+'</a>':'')+'</li>'});
  return h?h+'</ul>':'<p class="empty">'+(q?'Nothing matches.':'Nothing has moved yet.')+'</p>'}
 function saNav(){
@@ -71,28 +88,33 @@ function render(){
  else if(v==='waiting'){h=saWaitingHtml();
   if(two)h='<div class="split"><div class="col">'+saErr()+h+'</div><div class="col rack"><div class="rackhead"><h2>Rack</h2>'+saLegend()+'</div>'+saShelvesHtml(true)+'</div></div>';
   else h=saErr()+h+(rail?'<div class="rack below"><div class="rackhead"><h2>Rack</h2>'+saLegend()+'</div>'+saShelvesHtml(true)+'</div>':'')}
- else if(v==='rack')h=saErr()+saHead('Rack','One circle, one item')+'<div class="rack '+(rail?'full':'phone')+'">'+saLegend()+saShelvesHtml(rail)+'</div>';
- else h=saErr()+saHead('History','')+'<div class="hist"><input id="saq" type="search" aria-label="Search history" placeholder="Search a name or product" autocomplete="off" value="'+esc(SA.q)+'"><div id="sah">'+saHistoryList()+'</div></div>';
- var keep=$('#saq')&&document.activeElement===$('#saq');
+ else if(v==='rack')h=saErr()+saHead('Rack','One circle, one item')+'<div class="rack '+(rail?'full':'phone')+'">'+saLegend()+'<div class="find"><input id="sar" type="search" aria-label="Search the rack" placeholder="Search products or people" autocomplete="off" value="'+esc(SA.rq)+'"></div><div id="sarb">'+saRackBody(rail)+'</div></div>';
+ else h=saErr()+saHead('History','')+'<div class="hist"><input id="saq" type="search" aria-label="Search history" placeholder="Search a name or product" autocomplete="off" value="'+esc(SA.q)+'"><div id="sah">'+saHistoryList()+'</div>'+saRefresh()+'</div>';
+ var act=document.activeElement,keep=act&&/^sa[qr]$/.test(act.id)?act.id:'';
  var col=a.querySelector('.col'),top=col?col.scrollTop:0;
  a.className=two&&v==='waiting'?'two':'';a.innerHTML=h;
  if(col&&a.querySelector('.col'))a.querySelector('.col').scrollTop=top;
- if(keep)$('#saq').focus();
+ if(keep&&$('#'+keep))$('#'+keep).focus();
  saFit();saTheme()}
 /* long names shrink until they fit in two lines */
-function saFit(){[].forEach.call(document.querySelectorAll('.name'),function(e){e.style.fontSize='';var s=parseFloat(getComputedStyle(e).fontSize);
- while(s>36&&(e.scrollWidth>e.clientWidth+1||e.offsetHeight>s*2.3)){s-=4;e.style.fontSize=s+'px'}})}
+function saFit(){[].forEach.call(document.querySelectorAll('.name'),function(e){e.style.fontSize='';e.style.overflowWrap='normal';var s=parseFloat(getComputedStyle(e).fontSize);
+ while(s>24&&(e.scrollWidth>e.clientWidth+1||e.offsetHeight>s*2.3)){s-=4;e.style.fontSize=s+'px'}
+ e.style.overflowWrap=''})}
 /* the colour under the status bar follows the top of the screen */
 function saTheme(){var e=document.querySelector('.full-bg .give')||document.querySelector('.strip');if(e)$('meta[name=theme-color]').content=getComputedStyle(e).backgroundColor}
 /* ---- sheets ---- */
 function saSheet(title,body,cls){var s=sheet('<div class="shead"><h3>'+title+'</h3><button class="text" data-close="1">Cancel</button></div>'+body);s.classList.add('mine');if(cls)s.classList.add(cls);return s}
 function saClose(){[].forEach.call(document.querySelectorAll('.sheet-bg'),function(x){x.remove()});render()}
 function saPick(title,items){return saSheet(title,items.map(function(x){return '<button class="big" '+saDo(x[1],x[2])+'><b>'+esc(x[0])+'</b>'+(x[3]?'<small>'+esc(x[3])+'</small>':'')+'</button>'}).join(''))}
-function saCamera(){saPick('What happened?',[['Something arrived','in',null],['I am handing something over','out',null],['I am lending something','lend',null]])}
+function saCamera(){saPick('What happened?',[['Something arrived','in',null],['I am handing something over','out',null],['I am lending something','lend',null],['I ordered something','order',null]])}
 function saArrive(){var w=stkGroupsBy(STK.bal,'onway',saToday());if(!w.length){stkArrived();return}
  saPick('What arrived?',w.map(function(g){return[g.person||'For me','arr',g.person,saList(g.lines)]}).concat([['Something else','new',null]]))}
 function saHandWho(){var w=saWaiting();if(!w.length){stkGiveRack('',[]);return}
  saPick('Who is it for?',w.map(function(g){return[g.label,'give',g.person,saOwedText(g.lines,STK.prods)]}).concat([['Someone else','rackgive',null]]))}
+/* one waiting person: everything the old page offered next to a name */
+function saPerson(name){var ph=saPhone(name);
+ var s=saSheet(esc(name),'<button class="big" '+saDo('give',name)+'><b>Hand over</b></button>'+(ph?'<a class="big" href="https://wa.me/'+ph+'" target="_blank" rel="noopener"><b>Message '+esc(name.split(/\s+/)[0])+'</b></a>':'')+
+  '<button class="big" '+saDo('change',name)+'><b>Change items</b><small>Swap or edit what is owed</small></button><button class="big" '+saDo('rackgive',name)+'><b>Add from my rack</b><small>Hand over extra from your own stock</small></button>')}
 /* Hand over: what is owed, one month or all of it */
 function saGive(person){
  var owed=stkOwedOf(STK.bal,'owed',person);if(!owed.length){toast('Nothing is owed to '+person+' any more');render();return}
@@ -141,7 +163,7 @@ function saProduct(product){
   box.innerHTML='<p class="count">'+(e?e.total:0)+' on the rack</p><ul class="batches">'+batches.map(function(b){var k=saLife(b.expiry,T);return '<li><i class="dot '+k+'"></i><b>'+b.qty+'</b><span>'+(!b.expiry?(b.qty===1?'has no date':'have no date'):(k==='gone'?'expired ':(b.qty===1?'ends ':'end '))+saMonth(b.expiry))+'</span></li>'}).join('')+'</ul>'+
    (none?'<div class="add"><h4>Add an expiry date</h4><div class="addrow"><input type="month" aria-label="Expiry month" value="'+month+'"><div class="step"><button data-n="-1" aria-label="Fewer items">−</button><b aria-live="polite">'+n+'</b><button data-n="1" aria-label="More items">+</button></div></div><p class="flag stkerr" role="alert" hidden></p><button class="pill fill" data-date="1">Save date</button></div>':'')+
    (oth.length?'<h4>With people</h4><ul class="batches">'+oth.map(function(l){return '<li><b>'+l.qty+'</b><span>'+(l.place==='owed'?'owed to ':'lent to ')+esc(l.person)+'</span></li>'}).join('')+'</ul>':'')+
-   '<div class="row"><button class="pill line" '+saDo('count',product)+'>Count again</button>'+(e?'<button class="pill line" '+saDo('lend',product)+'>Lend</button>':'')+'</div>'}
+   '<div class="row">'+(e?'<button class="pill line" '+saDo('givep',product)+'>Give</button>':'')+'<button class="pill line" '+saDo('count',product)+'>Count again</button>'+(e?'<button class="pill line" '+saDo('lend',product)+'>Lend</button>':'')+'</div>'}
  box.addEventListener('input',function(ev){if(ev.target.type==='month')month=ev.target.value});
  box.addEventListener('click',function(ev){var b=ev.target.closest('button');if(!b)return;var e=entry();
   if(b.dataset.n){var none=e.batches.reduce(function(a,x){return a+(x.expiry?0:x.qty)},0);n=Math.max(1,Math.min(none,n+ +b.dataset.n));b.parentNode.querySelector('b').textContent=n;return}
@@ -180,10 +202,11 @@ FR.addEventListener('click',function(e){
  if(a==='connect'){saConnect();return}
  if(!STK.loaded){toast('The stock has not loaded yet');return}
  [].forEach.call(document.querySelectorAll('.sheet-bg'),function(x){x.remove()});
- if(a==='cam')saCamera();else if(a==='in')saArrive();else if(a==='new')stkArrived();else if(a==='out')saHandWho();else if(a==='rackgive')stkGiveRack('',[]);
+ if(a==='cam')saCamera();else if(a==='in')saArrive();else if(a==='new')stkArrived();else if(a==='out')saHandWho();else if(a==='rackgive')stkGiveRack(v||'',[]);else if(a==='givep')stkGiveRack('',[v]);else if(a==='order')stkOrder();else if(a==='change')stkChange(v);else if(a==='person')saPerson(v);
  else if(a==='lend')stkLend(v?[v]:[]);else if(a==='give')saGive(v);else if(a==='ret')stkReturned(v);else if(a==='prod')saProduct(v);else if(a==='count')saCount(v);
  else if(a==='arr'){var g=stkGroupsBy(STK.bal,'onway',saToday()).filter(function(x){return x.key===stkN(v)})[0];if(g)stkArrived(g);else toast('That is not on the way any more')}});
-FR.addEventListener('input',function(e){if(e.target.id==='saq'){SA.q=e.target.value;$('#sah').innerHTML=saHistoryList()}});
+FR.addEventListener('input',function(e){if(e.target.id==='saq'){SA.q=e.target.value;$('#sah').innerHTML=saHistoryList()}
+ if(e.target.id==='sar'){SA.rq=e.target.value;$('#sarb').innerHTML=saRackBody(saWidth()>=700)}});
 /* theme as in HQ: the device, or the choice made in HQ */
 (function(){var t='auto';try{t=localStorage.getItem('hq-theme')||'auto'}catch(e){}var m=window.matchMedia('(prefers-color-scheme: dark)');
  function set(){document.documentElement.dataset.theme=t==='auto'?(m.matches?'dark':'light'):t;saTheme()}set();if(m.addEventListener)m.addEventListener('change',set)})();

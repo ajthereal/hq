@@ -10,6 +10,9 @@ function avc(p){return AVC[p.id%AVC.length]}
 var MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 function dueTxt(n){if(n===null)return '';if(n<0)return 'Overdue '+(-n)+'d';if(n===0)return 'Today';if(n===1)return 'Tomorrow';if(n<7)return WD[wdOf(TD+n)].slice(0,3);var d=dateOf(TD+n);return d.getUTCDate()+' '+MON[d.getUTCMonth()]}
 
+/* past-only dates, n days ago (follow-ups keep dueTxt) */
+function agoTxt(n){if(n<=0)return 'Today';if(n===1)return 'Yesterday';if(n>730)return Math.floor(n/365)+' years ago';if(n>60)return Math.floor(n/30.4)+' months ago';return n+' days ago'}
+
 /* ---------- team data ---------- */
 /* Leader list (display name, legal-name key, panelist flag) lives in the Sheet: teamdata rows with type "lead". Nothing about the team is stored in this repo. */
 var LEAD=[],LKEY={};

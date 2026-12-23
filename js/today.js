@@ -36,7 +36,7 @@ function supDue(p){if(PURA!==PUR||PURN!==PUR.length){PURA=PUR;PURN=PUR.length;PU
 function reoRel(p){if(p.st!=='Customer'&&p.st!=='TRME Active')return null;var due=supDue(p);if(due==null){if(p.ord==null)return null;due=TD-p.ord+30}return due-TD}
 function reo(p){var r=reoRel(p);return (r!==null&&r<=7&&r>=-365)?{rel:r}:null}
 function reorderList(){return people.filter(function(p){return !(p.next!==null&&p.next<=0)&&p.last!==0}).map(function(p){var r=reo(p);return r?{p:p,r:r}:null}).filter(Boolean).sort(function(a,b){return a.r.rel-b.r.rel})}
-function birthdayList(){return people.filter(function(p){return p.last!==0}).map(function(p){var d=bdIn(p);return d!==null&&d<=3?{p:p,d:d}:null}).filter(Boolean).sort(function(a,b){return a.d-b.d})}
+function birthdayList(){return people.filter(function(p){return !isMerged(p)&&p.last!==0}).map(function(p){var d=bdIn(p);return d!==null&&d<=3?{p:p,d:d}:null}).filter(Boolean).sort(function(a,b){return a.d-b.d})}
 var CHKD=[7,30,60,90];
 function resOf(pd,day){return RES.filter(function(x){return x.pid===pd&&String(x.day)===String(day)})[0]}
 function chkDue(p){if(p.st!=='TRME Active'||!p.raw)return null;var t0=dn(p.raw.trmeStart);if(t0==null)return null;var age=TD-t0,id=pid(p);
@@ -48,7 +48,7 @@ function funnel(){var c=function(f){return people.filter(f).length},st=function(
  var steps=[['Prospects',st('Namelist','Relationship','Prospect','Warming Partner','Closing','Customer','TRME Active','Partner')],['Closing',st('Closing','Customer','TRME Active','Partner')],['Customer',st('Customer','TRME Active','Partner')],['Results (TRME)',st('TRME Active','Partner')],['Builder',st('Partner')]];
  return steps.map(function(x,i){var pc=i&&steps[i-1][1]?Math.round(x[1]/steps[i-1][1]*100)+'% of '+steps[i-1][0]:'';return '<div class="lt" style="margin-top:8px"><b>'+x[0]+'</b><span class="meta">'+x[1]+(pc?' · '+pc:'')+'</span></div>'}).join('')}
 function isWaiting(p){return !!(p&&p.raw&&/^\s*(waiting|on hold)/i.test(String(p.raw.nextAction||'')))}
-function scoreP(p){if(p.st==='Not Now'||p.last===0||isWaiting(p))return null;var W={'Closing':50,'Prospect':35,'Warming Partner':30,'TRME Active':28,'Partner':20,'Customer':15,'Namelist':10,'Relationship':5},sc=W[p.st]||0,why=[],kind='',ft='Follow-up';
+function scoreP(p){if(isMerged(p)||p.st==='Not Now'||p.last===0||isWaiting(p))return null;var W={'Closing':50,'Prospect':35,'Warming Partner':30,'TRME Active':28,'Partner':20,'Customer':15,'Namelist':10,'Relationship':5},sc=W[p.st]||0,why=[],kind='',ft='Follow-up';
  if(p.next!==null&&p.next<=0){sc+=20+Math.min(-p.next,14)*2;why.push(p.next<0?'overdue '+(-p.next)+(p.next===-1?' day':' days'):'follow-up today')}
  var ck=chkDue(p);if(ck){sc+=35;why.push('check-in day '+ck.day);kind='chk'+ck.day;ft='Check-in day '+ck.day}
  var bd=bdIn(p);if(bd!==null&&bd<=2){sc+=30;why.push(bd===0?'birthday today':'birthday '+(bd===1?'tomorrow':'in '+bd+' days'));if(!kind){kind='bd';ft='Birthday'}}
@@ -67,7 +67,7 @@ function top3Today(){var k=isoOf(TD),rows=T3.filter(function(r){return r.date===
   var add=topThree().filter(function(x){return !have[pid(x.p)]}).slice(0,5-rows.length);
   if(add.length){add.forEach(function(x){var r={date:k,pid:pid(x.p),why:x.p.st+' · '+x.why.join(' · '),kind:x.kind,ft:x.ft};T3.push(r);rows.push(r)});saveTop3()}}
  if(!rows.length)return SYNCOK.top3?[]:topThree().map(function(x){return {p:x.p,sub:x.p.st+' · '+x.why.join(' · '),kind:x.kind,ft:x.ft,done:false}});
- var out=[];rows.forEach(function(r){var p=people.filter(function(x){return pid(x)===r.pid})[0];if(p&&(p.last===0||!isWaiting(p))){var sc=scoreP(p);out.push({p:p,sub:sc?p.st+' · '+sc.why.join(' · '):p.st,kind:r.kind,ft:r.ft,done:p.last===0})}});return out}
+ var out=[];rows.forEach(function(r){var p=people.filter(function(x){return pid(x)===r.pid})[0];if(p&&!isMerged(p)&&(p.last===0||!isWaiting(p))){var sc=scoreP(p);out.push({p:p,sub:sc?p.st+' · '+sc.why.join(' · '):p.st,kind:r.kind,ft:r.ft,done:p.last===0})}});return out}
 function t3Row(x){if(!x.done)return actRow(x.p,x.sub,x.kind,x.ft,1);var p=x.p;
  return '<div class="task done"><div class="ic '+avIc(p)+'">'+ic('chat',17)+'</div><button class="tb" data-pdet="'+p.id+'"><b>'+esc(p.n)+'</b><small>'+esc(x.sub)+'</small></button><button class="ck" tabindex="-1" aria-label="Contacted today"><i>'+ic('check',14)+'</i></button></div>'}
 function topCard(){if(!CFG.url)return '';var t=top3Today();if(!t.length)return '';var n=t.filter(function(x){return x.done}).length;
@@ -223,7 +223,7 @@ function dayBody(D){
  return h}
 /* Leads speed: AJ's own quiz leads (tag Quiz lead), the same numbers coaches see on alvacy.com/leads */
 function leadSpeed(){
- var L=people.filter(function(p){return /quiz lead/i.test(p.tags||'')});
+ var L=people.filter(function(p){return !isMerged(p)&&/quiz lead/i.test(p.tags||'')});
  if(!L.length)return '';
  var td=isoOf(TD),cust=function(p){return p.st==='Customer'||p.st==='TRME Active'},off=function(p){return p.st==='Not Now'};
  var nc=L.filter(function(p){return p.last>=9999&&!off(p)&&!cust(p)}),

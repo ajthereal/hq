@@ -9,7 +9,7 @@ function counts(){var c={};c['Follow-up']=grpP().filter(function(p){return p.nex
 var PITEMS=[],PSHOWN=0,PIO=null;
 function buildItems(){
  var out=[],q=pq.trim();
- if(q){var ql=q.toLowerCase(),L=people.filter(function(p){return (p.n+' '+p.note+' '+(p.st||'')+' '+(p.tags||'')).toLowerCase().indexOf(ql)>-1}).sort(byname);
+ if(q){var ql=q.toLowerCase(),L=people.filter(function(p){return !isMerged(p)&&(p.n+' '+p.note+' '+(p.st||'')+' '+(p.tags||'')).toLowerCase().indexOf(ql)>-1}).sort(byname);
   out.push({k:'n',txt:L.length+' results for "'+q+'"'});L.forEach(function(p){out.push({k:'qr',p:p,m:isWait(p)?'wait':'fu'})});return out}
  if(pview==='Queue'){if(!QORD)QORD=computeQueue();
   var nn=grpP().filter(noNext).length,pile=grpP().filter(isPile).length;
@@ -72,7 +72,7 @@ function renderPeopleBody(){
  if(PIO)PIO.disconnect();
  if('IntersectionObserver' in window){PIO=new IntersectionObserver(function(e){if(e[0].isIntersecting)appendChunk()},{root:SC,rootMargin:'600px'});PIO.observe($('#psent'))}
  var rail=$('#rail');var show=tab==='people'&&pview==='Everyone'&&PFIL==='All'&&!pq.trim();rail.hidden=!show;
- if(show){var letters={};people.forEach(function(p){letters[p.n[0].toUpperCase()]=1});rail.innerHTML=Object.keys(letters).sort().map(function(l){return '<button data-jump="'+l+'" aria-label="Jump to '+l+'">'+l+'</button>'}).join('')}
+ if(show){var letters={};people.forEach(function(p){if(!isMerged(p))letters[p.n[0].toUpperCase()]=1});rail.innerHTML=Object.keys(letters).sort().map(function(l){return '<button data-jump="'+l+'" aria-label="Jump to '+l+'">'+l+'</button>'}).join('')}
  if(wide()&&$('#pdetail')){var p=people[selPid];$('#pdetail').innerHTML=p?pdetail(p):'<p class="note">Pick someone to see their details and log what happened.</p>'}}
 var FACTS=['Has 2 kids, the youngest is in kindergarten','Office job, irregular lunch hours','Likes running on weekend mornings','Partner is skeptical about supplements','Just moved to BSD','Tried keto, stopped at week 3','Birthday in December'];
 var TPT=['WhatsApp','Call','Met up','Zoom'],TPR=['Replies fast','Has not replied','Interested','Asked for a little time','Send a plate photo'];

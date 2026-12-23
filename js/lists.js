@@ -28,5 +28,5 @@ function promoItems(){var out=[],seen={},prods=[];PUR.forEach(function(x){if(x.p
  out.push({k:'pp',prods:prods});
  if(!pprod){out.push({k:'n',txt:prods.length?'Pick a product to see who has bought it.':'No purchases logged yet. Log one from a person\'s details, or send the data to Claude to merge.'});return out}
  var best={};PUR.filter(function(x){return x.product===pprod}).forEach(function(x){if(!best[x.pid]||x.date>best[x.pid].date)best[x.pid]=x});
- var L=Object.keys(best).map(function(k){var p=byPid(k);return p?{p:p,x:best[k]}:null}).filter(Boolean).sort(function(a,b){return a.x.date<b.x.date?1:-1});
+ var L=Object.keys(best).map(function(k){var p=byPid(k);return p&&!isMerged(p)?{p:p,x:best[k]}:null}).filter(Boolean).sort(function(a,b){return a.x.date<b.x.date?1:-1});
  out.push({k:'n',txt:L.length+' people bought '+pprod});L.forEach(function(o){out.push({k:'pr',p:o.p,x:o.x})});return out}

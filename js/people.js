@@ -37,11 +37,13 @@ function isWait(p){return !!(p.raw&&(String(p.raw.waiting)==='1'||isOnHold(p)))}
 var NRW={'Closing':7,'TRME Active':6,'Prospect':5,'Warming Partner':4,'Customer':3,'Relationship':2,'Namelist':1};
 function nrDay(p){var d=dn(p.raw.sentDate);return d==null?dn(p.raw.lastContact):d}
 function isHot(p){return !!(p.raw&&/^(1|true|yes|ya|y|hot)$/i.test(String(p.raw.hot||'').trim()))}
-function noReplyList(){return grpP().filter(function(p){if(!isWait(p)||isOnHold(p)||p.st==='Not Now'||p.st==='Merged'||p.last===0)return false;var d=nrDay(p);return d!=null&&TD-d>=14})
+function noReplyList(){return grpP().filter(function(p){if(!isWait(p)||isOnHold(p)||p.st==='Not Now'||p.last===0)return false;var d=nrDay(p);return d!=null&&TD-d>=14})
  .sort(function(a,b){return !!(b.phone||b.ig)-!!(a.phone||a.ig)||(NRW[b.st]||0)-(NRW[a.st]||0)||isHot(b)-isHot(a)||nrDay(a)-nrDay(b)})}
 function sentAgo(p){var d=dn(p.raw&&p.raw.sentDate);if(d==null)return '';var n=TD-d;return n<=0?'today':n===1?'yesterday':n+' days ago'}
 function grpOK(p){return p.st!=='Partner'}
-function grpP(){return people.filter(grpOK)}
+/* rows merged into another person are kept for reference only. grpOK stays as it is: gvMonth uses it, and their purchases still count */
+function isMerged(p){return p.st==='Merged'}
+function grpP(){return people.filter(function(p){return grpOK(p)&&!isMerged(p)})}
 function gvMonth(){var m=isoOf(TD).slice(0,7),tot=0,out={};people.forEach(function(p){if(!grpOK(p))out[pid(p)]=1});
  PUR.forEach(function(x){if(String(x.date||'').slice(0,7)===m&&!out[x.pid])tot+=Number(String(x.gv||'').replace(/,/g,''))||0});return tot}
 function markSent(p){var r=p.raw;if(!r)return null;
@@ -57,7 +59,7 @@ function byname(a,b){return a.n<b.n?-1:1}
 function contactedToday(){var s={},d=isoOf(TD);TLOG.forEach(function(x){if(dIso(x.date)===d)s[x.pid]=1});return Object.keys(s).length}
 function newNamesToday(){var d=isoOf(TD);return RAW.filter(function(r){return r.added===d}).length}
 function isPile(p){return p.next!==null&&p.next<-PILE_DAYS&&['Namelist','Relationship','Prospect'].indexOf(p.st)>-1&&!isWait(p)}
-function dueQ(p){return grpOK(p)&&!isWait(p)&&p.st!=='Not Now'&&p.next!==null&&p.next<=0&&!isPile(p)}
+function dueQ(p){return grpOK(p)&&!isMerged(p)&&!isWait(p)&&p.st!=='Not Now'&&p.next!==null&&p.next<=0&&!isPile(p)}
 function computeQueue(){var seen={},chk=[],fu=[];
  chkList().forEach(function(o){var k=pid(o.p);if(!grpOK(o.p)||seen[k])return;seen[k]=1;chk.push({id:k,k:'chk',day:o.c.day})});
  reorderList().forEach(function(o){var k=pid(o.p);if(!grpOK(o.p)||seen[k]||isWait(o.p))return;seen[k]=1;chk.push({id:k,k:'reo'})});

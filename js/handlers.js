@@ -59,7 +59,7 @@ document.addEventListener('click',function(e){
   var ab=sheet('<h3>Add names</h3><textarea id="bt" rows="8" placeholder="One name per line. Add a phone number or note after the name, like: Budi 0812 3456 7890" autocomplete="off" autocapitalize="words"></textarea>'+(act2.length?'<div class="lbl">Also add to a list (optional)</div><div class="chips" style="flex-wrap:wrap">'+act2.map(function(l){return '<button class="chip" data-al="'+esc(l.id)+'" aria-pressed="false">'+esc(l.name)+'</button>'}).join('')+'</div>':'')+'<div id="bp" class="note" style="margin:0">Type or paste names. A preview shows here before anything is saved.</div><button class="btn" id="bgo" style="margin-top:0" disabled>Save</button><button class="btn alt" data-close="1" style="margin-top:0">Close</button>'),bt=ab.querySelector('#bt'),bpv=ab.querySelector('#bp'),bgo=ab.querySelector('#bgo'),PR={nw:[],ex:[]};
   var lname=function(){var l=pickL&&lById(pickL);return l?l.name:''};
   var prev=function(){var L=parseNameLines(bt.value),seen={},nm={},ph={};PR={nw:[],ex:[]};
-   RAW.forEach(function(r){if(r.name)nm[String(r.name).toLowerCase().trim()]=r;var q=normPhone(r.phone);if(q.length>=9)ph[q]=r});
+   RAW.forEach(function(r){if(r.stage==='Merged')return;if(r.name)nm[String(r.name).toLowerCase().trim()]=r;var q=normPhone(r.phone);if(q.length>=9)ph[q]=r});
    var dup=0;L.forEach(function(x){var k=x.name.toLowerCase();if(seen[k]){dup++;return}seen[k]=1;var q=normPhone(x.phone),r=nm[k]||(q.length>=9?ph[q]:null);if(r)PR.ex.push({x:x,r:r});else PR.nw.push(x)});
    if(!L.length&&!L.bad){bpv.textContent='Type or paste names. A preview shows here before anything is saved.';bgo.disabled=true;bgo.textContent='Save';return}
    var h='';
@@ -99,7 +99,7 @@ document.addEventListener('click',function(e){
   var bk=sheet('<h3>Paste many names into '+esc(BL.name)+'</h3><textarea id="bt" rows="8" placeholder="One name per line" style="width:100%"></textarea><button class="btn" id="bgo" style="margin-top:0">Add</button><button class="btn alt" data-close="1" style="margin-top:0">Close</button><p class="meta" style="margin:0">Names already in your data are not duplicated, just added to the list.</p>');
   bk.querySelector('#bgo').onclick=function(){var seen={},names=bk.querySelector('#bt').value.split(/\n/).map(function(x){return x.replace(/^[\s\-*\u2022\d.)]+/,'').trim()}).filter(function(x){if(!x)return false;var k=x.toLowerCase();if(seen[k])return false;seen[k]=1;return true});
    if(!names.length){toast('No names yet');return}
-   var nw=0,ad=0,i=0;names.forEach(function(nm){var ex=people.filter(function(p){return p.n.toLowerCase()===nm.toLowerCase()})[0];
+   var nw=0,ad=0,i=0;names.forEach(function(nm){var ex=people.filter(function(p){return !isMerged(p)&&p.n.toLowerCase()===nm.toLowerCase()})[0];
     if(!ex){RAW.push({added:isoOf(TD),id:nm.toLowerCase().replace(/[^a-z0-9]+/g,'-')+'-'+Date.now().toString(36)+(i++),name:nm,stage:'Namelist',tags:'',market:'',phone:'',email:'',lastContact:'',lastOrder:'',nextDate:'',nextAction:'',hot:'',notes:'',verify:'',trmeStart:'',sponsor:'',birthday:'',created:isoOf(TD)});buildPeople();ex=people[people.length-1];nw++}
     if(!mOf(BL.id,pid(ex))){LM.push({lid:BL.id,pid:pid(ex),status:isEv(BL)?'Not yet':'',product:'',added:isoOf(TD),done:'',doneDate:'',tid:'',plc:'',pnd:''});ad++}});
    savePeople();saveX('listmembers');bk.remove();render(true);toast(nw+' new people, '+ad+' added to '+BL.name);haptic()};return}
@@ -114,7 +114,7 @@ document.addEventListener('click',function(e){
  if(d.laddm){var L0=lById(d.laddm);if(!L0)return;
   var ab2=sheet('<h3>Add to '+esc(L0.name)+'</h3><input id="am" type="text" placeholder="Type a name" autocomplete="off"><div id="amr" class="chips" style="flex-wrap:wrap"></div>'),inp=ab2.querySelector('#am'),res=ab2.querySelector('#amr');
   var show=function(){var q=inp.value.trim().toLowerCase();if(!q){res.innerHTML='<p class="meta" style="margin:0">People already in your data show up here, so there are no duplicates.</p>';return}
-   var m=people.filter(function(p){return p.n.toLowerCase().indexOf(q)>-1}).slice(0,8),ex=people.some(function(p){return p.n.toLowerCase()===q});
+   var m=people.filter(function(p){return !isMerged(p)&&p.n.toLowerCase().indexOf(q)>-1}).slice(0,8),ex=people.some(function(p){return !isMerged(p)&&p.n.toLowerCase()===q});
    res.innerHTML=m.map(function(p){var inl=!!mOf(L0.id,pid(p));return '<button class="chip" data-amp="'+p.id+'">'+esc(p.n)+(inl?' (already there)':'')+'</button>'}).join('')+(ex?'':'<button class="chip" data-amnew="1">+ New person: '+esc(inp.value.trim())+'</button>')};
   show();inp.addEventListener('input',show);
   ab2.addEventListener('click',function(e){var c=e.target.closest('[data-amp],[data-amnew]');if(!c)return;var p;
@@ -172,7 +172,7 @@ document.addEventListener('click',function(e){
  if(d.rmo){RH.mo=d.rmo;RH.open='';rhSave();render(true);return}
  if(d.rop){RH.open=RH.open===d.rop?'':d.rop;render(true);return}
  if(d.copy){var rt=reportText();if(rt.indexOf('No data yet')===0){toast('No team volume yet, report not copied');return}copy(rt,'Copied. Open WhatsApp and paste.');return}
- if(d.wa){var wq=String(d.wa).toLowerCase(),wp=people.filter(function(x){return String(x.n||'').toLowerCase().indexOf(wq)>=0&&x.phone&&x.phone.length>=9})[0];if(wp){var wl=document.createElement('a');wl.href='https://wa.me/'+wp.phone+'?text='+encodeURIComponent(greetFor(wp));wl.target='_blank';wl.rel='noopener';document.body.appendChild(wl);wl.click();wl.remove()}else toast('WhatsApp number for '+d.wa+' is not in the People tab');return}
+ if(d.wa){var wq=String(d.wa).toLowerCase(),wp=people.filter(function(x){return !isMerged(x)&&String(x.n||'').toLowerCase().indexOf(wq)>=0&&x.phone&&x.phone.length>=9})[0];if(wp){var wl=document.createElement('a');wl.href='https://wa.me/'+wp.phone+'?text='+encodeURIComponent(greetFor(wp));wl.target='_blank';wl.rel='noopener';document.body.appendChild(wl);wl.click();wl.remove()}else toast('WhatsApp number for '+d.wa+' is not in the People tab');return}
  if(d.gotab){tab=d.gotab;render();return}
  if(d.act==='menu'){var si=syncInfo();var sm=sheet('<h3>Settings</h3><div class="syrow" data-s="'+si.s+'"><i></i><span>'+esc(si.t)+'</span></div>'+(si.s==='err'?'<button class="btn alt" id="syretry" style="margin-top:6px">Try again</button>':'')+(si.code?'<button class="btn alt" data-close="1" data-sync="1" style="margin-top:6px">Re-enter secret code</button>':'')+'<div class="lbl">Appearance</div><div class="chips"><button class="chip" data-theme-set="auto">Auto</button><button class="chip" data-theme-set="light">Light</button><button class="chip" data-theme-set="dark">Dark</button></div><div class="lbl">Sync</div><button class="btn alt" data-close="1" data-sync="1" style="margin-top:10px">'+(CFG.url?'Set up sync':'Connect Google Sheet')+'</button>');sm.querySelectorAll('[data-theme-set]').forEach(function(b){b.setAttribute('aria-pressed',b.dataset.themeSet===theme)});var sr=sm.querySelector('#syretry');if(sr)sr.onclick=function(){sm.remove();toast('Trying again...');pullTasks()};return}
 });

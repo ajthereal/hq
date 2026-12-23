@@ -98,8 +98,9 @@ function render(){
  saFit();saTheme()}
 /* long names shrink until they fit in two lines */
 function saFit(){[].forEach.call(document.querySelectorAll('.name'),function(e){e.style.fontSize='';e.style.overflowWrap='normal';var s=parseFloat(getComputedStyle(e).fontSize);
- var t=e.firstElementChild||e;
- while(s>24&&(t.scrollWidth>t.clientWidth+1||e.offsetHeight>s*2.3)){s-=4;e.style.fontSize=s+'px'}
+ /* the text itself is measured: a button does not report a word that sticks out of it */
+ var r=document.createRange();r.selectNodeContents(e.firstElementChild||e);
+ while(s>24&&(r.getBoundingClientRect().width>e.clientWidth+1||e.offsetHeight>s*2.3)){s-=4;e.style.fontSize=s+'px'}
  e.style.overflowWrap=''})}
 /* the colour under the status bar follows the top of the screen */
 function saTheme(){var e=document.querySelector('.full-bg .give')||document.querySelector('.strip');if(e)$('meta[name=theme-color]').content=getComputedStyle(e).backgroundColor}

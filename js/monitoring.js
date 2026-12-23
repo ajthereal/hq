@@ -73,13 +73,13 @@ function histCard(){
  var sel=histSel,isOrg=sel==='ORG TOV';
  var val=function(d){var r=THIST.filter(function(x){return x.date===d&&x.name===sel})[0];return r?nf(r.gsv):0};
  var pts=days.map(function(d){return {d:+d.slice(8,10),v:val(d)}});
- var goal=0;try{var T=pvData();goal=T?(T.tree.orgGoal||0)*1000:0}catch(e){pvWarn(e)}
- var top=Math.max.apply(null,pts.map(function(p){return p.v}).concat([isOrg?goal:3000])),ym=Math.ceil(top*1.08/(isOrg?10000:1000))*(isOrg?10000:1000);
+ var goal=0;try{var T=pvData();goal=T?goalOrg(T):0}catch(e){pvWarn(e)}
+ var own=sel===LKEY['AJ']?goalMe():3000,top=Math.max.apply(null,pts.map(function(p){return p.v}).concat([isOrg?goal:own])),ym=Math.ceil(top*1.08/(isOrg?10000:1000))*(isOrg?10000:1000);
  var W=340,H=200,L=44,R=12,T0=14,B=26,X=function(d){return L+(d-1)/(dim-1)*(W-L-R)},Y=function(v){return T0+(1-Math.min(v,ym)/ym)*(H-T0-B)};
  var sv='<svg class="chart" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Daily movement">';
  for(var i=0;i<=4;i++){var gv=ym*i/4;sv+='<line class="g" x1="'+L+'" x2="'+(W-R)+'" y1="'+Y(gv)+'" y2="'+Y(gv)+'"/><text x="'+(L-6)+'" y="'+(Y(gv)+3)+'" text-anchor="end">'+(gv>=1000?num(gv/1000)+'K':num(gv))+'</text>'}
  [1,8,15,22,dim].forEach(function(d){sv+='<text x="'+X(d)+'" y="'+(H-8)+'" text-anchor="middle">'+d+'</text>'});
- var tgt=isOrg?goal:3000;
+ var tgt=isOrg?goal:own;
  if(tgt)sv+='<path class="p" d="M'+X(1)+' '+Y(0)+' L'+X(dim)+' '+Y(tgt)+'"/>';
  sv+='<path class="a" d="'+pts.map(function(p,i){return (i?'L':'M')+X(p.d).toFixed(1)+' '+Y(p.v).toFixed(1)}).join(' ')+'"/>';
  pts.forEach(function(p){sv+='<circle cx="'+X(p.d)+'" cy="'+Y(p.v)+'" r="3" fill="var(--chart)"/>'});
@@ -161,7 +161,7 @@ function teamRhythm(){
  var b='<div class="card"><h2>Who\'s on track</h2><p>'+MS+'. Bar to 10K, the mark is 3,000.</p>';
  rows.forEach(function(r,i){
   var p3=early?(r.hit3?'<span class="rpl ok">3K done</span>':'<span class="rpl">'+num(3000-r.now)+' to go by the 12th</span>'):(r.hit3?'<span class="rpl ok">3K by the 12th</span>':'<span class="rpl warn">Missed 3K by the 12th ('+rhK(r.by12)+')</span>');
-  var pace=r.done?'10K done':(T.live&&left>0?'needs '+num((10000-r.now)/left)+' a day':num(10000-r.now)+' short of 10K');
+  var pace=r.done?'10K done':(T.live?'needs '+num((10000-r.now)/daysLeft())+' a day':num(10000-r.now)+' short of 10K');
   b+='<div class="lrow'+(i?'':' first')+'"><div class="lt"><b>'+esc(r.n)+'</b><span class="meta" style="font-size:14px;font-weight:700;color:var(--ink)">'+num(r.now)+'</span></div><div class="trk'+(r.done?' reached':'')+'"><b style="width:'+Math.min(100,r.now/100)+'%"></b><i style="left:calc(30% - 1px)"></i></div><div class="mt">'+p3+'<span class="rpl'+(r.done?' ok':'')+'">'+esc(pace)+'</span></div></div>'});
  b+='</div>';
  var c='<div class="card full"><h2>The climb, day by day</h2><p>'+MO+' in blue, the month before in grey. Dashed line is 10K, the circle is 3,000 on the 12th.</p><div class="rgrid">';
@@ -221,10 +221,10 @@ function teamConv(){var C=convData();
 function reportText(){
  var P=pvData(),M=teamModel();
  if(!P||!M)return 'No team volume from the Sheet yet. Upload the Genealogy PDF first, the report is not made from sample numbers.';
- var o=M.rows[0],goal=(P.tree.orgGoal||0)*1000,pp=pvPace(P),pc=pp.pc,L=[];
+ var o=M.rows[0],goal=goalOrg(P),pp=pvPace(P),pc=pp.pc,L=[];
  L.push('Monitoring AJ · '+dLab(P.hi));L.push('');
  L.push('TOV '+num(o.c)+(goal?' / '+num(goal)+' ('+Math.round(o.c/goal*100)+'%)':''));
- if(goal&&pp.live){var dim=new Date(+P.p.slice(0,4),+P.p.slice(5,7),0).getDate(),dd=+isoOf(TD).slice(8,10),pace=goal*dd/dim;L.push('Pace '+Math.round(o.c/pace*100)+'%, need '+num((goal-o.c)/Math.max(1,dim-dd))+' per day')}
+ if(goal&&pp.live){var dim=new Date(+P.p.slice(0,4),+P.p.slice(5,7),0).getDate(),dd=+isoOf(TD).slice(8,10),pace=goal*dd/dim;L.push('Pace '+Math.round(o.c/pace*100)+'%, need '+num((goal-o.c)/daysLeft())+' per day')}
  L.push('');
  P.tree.sections.forEach(function(sc){
   if(sc.legKey&&P.m[sc.legKey]&&sc.legGoal)L.push('Leg '+sc.title+' '+num(P.m[sc.legKey].l)+' / '+num(sc.legGoal*1000));
@@ -273,7 +273,7 @@ function monInfo(P){var I={};
   walk(sc.nodes)});
  return I}
 function monPerson(P,I,T,m){
- var key=m.key,x=key?P.m[key]:null,f=(key&&I[key])||{},goal=f.goal||3000,v=x?x.g:0,pace=goal*T.frac;
+ var key=m.key,x=key?P.m[key]:null,f=(key&&I[key])||{},goal=m.root&&P.p===isoOf(TD).slice(0,7)?goalMe():f.goal||3000,v=x?x.g:0,pace=goal*T.frac;
  var o={n:m.n,key:key,has:!!x,pan:m.pan,v:v,goal:goal,pace:pace,st:pvSt({v:v,pan:m.pan},pace,goal),tov:x?x.l:0,tg:f.tg||0};
  o.down=!!x&&!!(f.leg||f.kids||o.tov-v>0.5);
  o.tpace=o.tg*T.frac;o.tst=o.tg?pvSt({v:o.tov,pan:0},o.tpace,o.tg):'';
@@ -288,7 +288,7 @@ function monBR(P,withRoot){
   var isRoot=k===root||/^PT\.?\s+ALVACY/.test(k);if(isRoot&&!withRoot)return;
   var L=byKey[k],n=L?L.n:(names[k]||title(k));
   if(used[n])n=n+' ('+title(k)+')';used[n]=1;
-  out.push({n:n,key:k,pan:L?L.pan:0,i:L?L.i:1e6,v:P.m[k].g,l:P.m[k].l,goal:(I[k]&&I[k].goal)||3000})});
+  out.push({n:n,key:k,root:isRoot,pan:L?L.pan:0,i:L?L.i:1e6,v:P.m[k].g,l:P.m[k].l,goal:(I[k]&&I[k].goal)||3000})});
  return out.sort(function(a,b){return a.i!==b.i?a.i-b.i:(a.n<b.n?-1:1)})}
 function monBehind(st){return st==='behind'||st==='urgent'}
 function monBar(v,goal,pace,live,st){
@@ -363,9 +363,9 @@ function monNudges(){
  if(dd>=20)ppl.filter(function(p){return monBehind(p.st)}).sort(low).forEach(function(p){
   add({k:'goal',n:p.n,pri:3,t:p.n+' is behind pace for '+(p.goal>=10000?'10K':num(p.goal)),d:num(p.v)+' of '+num(p.goal)+', pace line '+num(p.pace)+'. '+T.left+(T.left===1?' day':' days')+' left.',c:'peach',i:'users'})});
  var M=null;try{M=teamModel()}catch(e){}
- var goal=(P.tree.orgGoal||0)*1000;
+ var goal=goalOrg(P);
  if(M&&goal&&T.live&&dd>=5){var o=M.rows[0],pace=goal*T.frac;
-  if(o.c<pace*.9)add({k:'org',pri:4,t:'Org TOV is behind pace',d:'Pace '+Math.round(o.c/Math.max(1,pace)*100)+'%, '+num(o.c)+' of '+num(goal)+'. Needs '+num((goal-o.c)/Math.max(1,T.dim-T.dd))+' a day.',c:'peach',i:'chart'})}
+  if(o.c<pace*.9)add({k:'org',pri:4,t:'Org TOV is behind pace',d:'Pace '+Math.round(o.c/Math.max(1,pace)*100)+'%, '+num(o.c)+' of '+num(goal)+'. Needs '+num((goal-o.c)/daysLeft())+' a day.',c:'peach',i:'chart'})}
  if(mo===isoOf(TD).slice(0,7)){var me0=LEAD.filter(function(m){return m.n==='AJ'})[0],my0=me0?me0.v:0,nx=myDl(mo).filter(function(x){return !x.def&&my0<x.g&&dn(x.d)>=TD})[0];
   if(nx){var s0=myDlState(my0,nx);add({k:'mine',pri:0,t:'Personal '+num(nx.g)+' by '+myDlLab(nx.d),d:num(my0)+' now, short by '+num(nx.g-my0)+'. '+(s0.left===1?'Last day':s0.left+' days left')+', need '+num((nx.g-my0)/s0.left)+' a day.',c:'peach',i:'chart'})}}
  if(age>=2)add({k:'stale',pri:5,t:'Team data is '+age+' days old',d:'Upload the latest Genealogy PDF',c:'sand',i:'chart'});
@@ -381,10 +381,16 @@ function monNeeds(){
  if(rows.length>8)h+='<p class="meta" style="margin-top:8px">and '+(rows.length-8)+' more</p>';
  return h+'</div>'}
 
-/* ---- Personal deadlines: teamdata rows type pdl, period yyyy-mm-dd (deadline), value = personal GSV target. Without rows: 3,000 by month end. ---- */
+/* ---- One personal goal everywhere: this month's largest pdl target, else cfg goal_personal, else 10,000. Leaders keep 3,000 and 10K. ---- */
+function goalMe(){var mo=isoOf(TD).slice(0,7),g=0;TDATA.forEach(function(r){if(r.type==='pdl'&&myDlDay(r.period).slice(0,7)===mo)g=Math.max(g,nf(r.value))});
+ if(g>0)return g;var c=TDATA.filter(function(r){return r.type==='cfg'&&r.scope==='goal_personal'})[0];return (c&&nf(c.value)>0)?nf(c.value):10000}
+function goalOrg(P){return (P.tree.orgGoal||0)*1000}
+/* days left in this month, today included */
+function daysLeft(){var t=isoOf(TD);return new Date(+t.slice(0,4),+t.slice(5,7),0).getDate()-(+t.slice(8,10))+1}
+/* ---- Personal deadlines: teamdata rows type pdl, period yyyy-mm-dd (deadline), value = personal GSV target. Passed ones are dropped from this month; with none left: goalMe() by month end. ---- */
 function myDlDay(v){v=String(v||'');if(/^\d{4}-\d\d-\d\d/.test(v))return v.slice(0,10);var d=new Date(v);return isNaN(d)?'':d.toLocaleDateString('en-CA',{timeZone:'Asia/Jakarta'})}
-function myDl(mo){var a=TDATA.filter(function(r){return r.type==='pdl'}).map(function(r){return {d:myDlDay(r.period),g:nf(r.value)}}).filter(function(x){return x.d.slice(0,7)===mo}).filter(function(x){return x.g>0}).sort(function(a,b){return a.d<b.d?-1:1});
- if(!a.length){var y=+mo.slice(0,4),m=+mo.slice(5,7);a=[{d:mo+'-'+String(new Date(y,m,0).getDate()).padStart(2,'0'),g:3000,def:1}]}return a}
+function myDl(mo){var a=TDATA.filter(function(r){return r.type==='pdl'}).map(function(r){return {d:myDlDay(r.period),g:nf(r.value)}}).filter(function(x){return x.d.slice(0,7)===mo}).filter(function(x){return x.g>0&&(mo!==isoOf(TD).slice(0,7)||dn(x.d)>=TD)}).sort(function(a,b){return a.d<b.d?-1:1});
+ if(!a.length){var y=+mo.slice(0,4),m=+mo.slice(5,7);a=[{d:mo+'-'+String(new Date(y,m,0).getDate()).padStart(2,'0'),g:goalMe(),def:1}]}return a}
 function myDlLab(d){var x=new Date(d+'T00:00:00Z');return ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][x.getUTCDay()]+' '+x.getUTCDate()+' '+['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][x.getUTCMonth()]}
 function myDlState(mine,x){var left=dn(x.d)-TD+1;
  if(mine>=x.g)return {k:'done',left:left,t:'reached'};
@@ -396,9 +402,9 @@ function myDlHtml(mine){var mo=monMonth(),L=myDl(mo),h='<div class="lt" style="m
  return h}
 /* ---- Focus ---- */
 function monOrg(P,T){
- var M=teamModel(),goal=(P.tree.orgGoal||0)*1000,bn=badNums();
+ var M=teamModel(),goal=goalOrg(P),bn=badNums();
  var h='<div class="card full" style="margin-top:0"><div class="lt"><b>'+pLab(P.p)+'</b></div>'+(bn?'<div class="flag" style="margin-top:8px">'+bn+' number'+(bn>1?'s':'')+' in the teamdata tab could not be read. Totals may be low.</div>':'');
- if(M){var o=M.rows[0],left=Math.max(1,T.dim-T.dd);
+ if(M){var o=M.rows[0],left=daysLeft();
   h+='<div class="lt" style="margin-top:12px"><b>Org TOV</b><span class="meta">'+num(o.c)+(goal?' / '+num(goal):'')+'</span></div>';
   if(goal){var pace=goal*T.frac,pcnt=Math.round(o.c/Math.max(1,pace)*100);
    h+='<div class="trk'+(o.c>=goal?' reached':'')+'"><b style="width:'+Math.min(100,o.c/goal*100)+'%"></b>'+(T.live?'<i style="left:calc('+Math.min(100,T.frac*100)+'% - 1px)"></i>':'')+'</div>';

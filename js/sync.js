@@ -87,7 +87,7 @@ function mgCanon(r){if(!r||typeof r!=='object')return String(r);var k=Object.key
 function mgStr(r){var o={};Object.keys(r).forEach(function(k){var v=r[k];o[k]=v==null?'':(typeof v==='object'?JSON.stringify(v):String(v))});return o}
 function mgId(r){return r&&r.id!=null&&r.id!==''?'id:'+r.id:'row:'+mgCanon(r)}
 var MG={
- tasks:{arr:function(){return tasks},from:function(r){return normTask(r)},cache:'hq-tasks2'},
+ tasks:{arr:function(){return tasks},from:function(r){return normTask(r)},cache:'hq-tasks2',key:function(r){var s=shiftId(r);return s?'id:'+s:mgId(r)},fix:function(r){return shiftId(r)?normTask(r):r}},
  people:{arr:function(){return RAW},cache:'hq-people',after:function(){buildPeople()},key:function(r){return r.id?'id:'+r.id:'nm:'+String(r.name||'').trim().toLowerCase()}},
  habitlog:{arr:function(){return HLOG},cache:'hq-hlog',key:function(r){return r.hid?'h:'+r.date+'|'+r.hid:mgId(r)}},
  top3:{arr:function(){return T3},cache:'hq-top3',key:function(r){return 't:'+r.date+'|'+r.pid}},
@@ -105,6 +105,7 @@ function mgKeep(n){var w=PEND[n]===true||(typeof DIRTY!=='undefined'&&DIRTY[n]==
 /* three-way merge: base = the Sheet as HQ last read it, local = this device now, remote = the Sheet now */
 function mgMerge(n,base,localEls,remote){var c=mgCfg(n),K=c.key,cmpS=function(r){return mgCanon(mgStr(c.to(c.from(r))))},cmpL=function(x){return mgCanon(mgStr(c.to(x)))};
  var local=localEls.map(function(x){return c.to(x)});
+ if(c.fix){remote=remote.map(c.fix);if(base)base=base.map(c.fix)}
  if(n==='people'){var lid={};local.forEach(function(r){if(r.id)lid[String(r.name||'').trim().toLowerCase()]=r.id});var rid={};remote.forEach(function(r){if(r.id)rid[r.id]=1});
   var fix=function(r){if(!r.id){var g=lid[String(r.name||'').trim().toLowerCase()];if(g&&!rid[g]){r=Object.assign({},r,{id:g})}}return r};remote=remote.map(fix);if(base)base=base.map(fix)}
  var B={},L={},used={},out=[],ext=[];

@@ -35,7 +35,7 @@ var PURK=null,PURA=null,PURN=-1;
 function supDue(p){if(PURA!==PUR||PURN!==PUR.length){PURA=PUR;PURN=PUR.length;PURK={};PUR.forEach(function(x){var o=PURK[x.pid];if(!o||x.date>o.date)PURK[x.pid]=x})}var b=PURK[pid(p)]||null;if(!b)return null;var d0=dn(b.date);if(d0==null)return null;return d0+(Number(b.days)||supCycle(b.product)*(Number(b.qty)||1))}
 function reoRel(p){if(p.st!=='Customer'&&p.st!=='TRME Active')return null;var due=supDue(p);if(due==null){if(p.ord==null)return null;due=TD-p.ord+30}return due-TD}
 function reo(p){var r=reoRel(p);return (r!==null&&r<=7&&r>=-365)?{rel:r}:null}
-function reorderList(){return people.filter(function(p){return !(p.next!==null&&p.next<=0)&&p.last!==0}).map(function(p){var r=reo(p);return r?{p:p,r:r}:null}).filter(Boolean).sort(function(a,b){return a.r.rel-b.r.rel})}
+function reorderList(){return people.filter(function(p){return !(p.next!==null&&p.next<=0)&&p.last!==0}).map(function(p){var r=reo(p);return r?{p:p,r:r}:null}).filter(Boolean).sort(function(a,b){return !!(b.p.phone||b.p.ig)-!!(a.p.phone||a.p.ig)||a.r.rel-b.r.rel})}
 function birthdayList(){return people.filter(function(p){return !isMerged(p)&&p.last!==0}).map(function(p){var d=bdIn(p);return d!==null&&d<=3?{p:p,d:d}:null}).filter(Boolean).sort(function(a,b){return a.d-b.d})}
 var CHKD=[7,30,60,90];
 function resOf(pd,day){return RES.filter(function(x){return x.pid===pd&&String(x.day)===String(day)})[0]}

@@ -151,7 +151,7 @@ function hxOverview(){
   +'<div class="hx-nums">'+a.F.filter(function(f){return /^(Weight|Height|BMI|Body fat)$/.test(f.k)}).map(function(f){return '<span><small>'+esc(f.k)+'</small><b>'+esc(f.v)+'</b></span>'}).join('')+'</div>'
   +(first?'<p class="meta" style="margin:8px 0 0">'+esc(first.txt)+'</p>':'')
   +(a.DUE.length?'<p class="hx-due">'+ic('clock',14)+esc(a.DUE[0])+(a.DUE.length>1?' (+'+(a.DUE.length-1)+' more)':'')+'</p>':'')+'</button>'});
- return s+'</div><p class="meta" style="margin:14px 2px 0">A screening aid. It does not replace the doctor. Children are scored against WHO growth references, adults against standard screening ranges.</p>'}
+ return s+'</div><p class="meta" style="margin:14px 2px 0">A screening aid. It does not replace the doctor. Children are scored against WHO growth references, adults against standard screening ranges.</p><p class="meta"><a class="chip" href="health/">Open the Health app</a></p>'}
 function hxProfile(p){
  var a=hxAssess(p),t=hxToday(),s='<div class="card"><div class="hx-h"><b style="font-size:18px">'+esc(p.name)+'</b></div><p class="meta" style="margin:4px 0 0">'+esc(a.age)+', born '+esc(p.dob)+(p.sex==='f'?', female':', male')+'</p>';
  s+='<div class="chips" style="margin-top:12px"><button class="chip" data-hx="om">+ Omron scan</button><button class="chip" data-hx="ck">+ Checkup or labs</button><button class="chip" data-hx="visit">+ Doctor visit</button><button class="chip" data-hx="sum">Summary for a doctor</button></div></div>';

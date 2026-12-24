@@ -25,8 +25,9 @@ function gpParse(pages){
   var bad=function(){if(t.length>=3&&GP_MON.indexOf(String(t[1]).toLowerCase())<0)errors.push('This line could not be read, so nothing is saved: "'+L.txt.slice(0,90)+'"')};
   if(t.length<6){bad();return}
   var n=t.length,fx=t[n-1],lt=t[n-2],gs=t[n-3],bb=t[n-4],mid=t.slice(1,n-4);
-  /* a new month starts with every figure shown as "-" (zero), so a dash is accepted in all four number columns */
-  if(!/^\d+$|^-$/.test(bb)||!/^\d+$|^-$/.test(fx)||!/^[\d,]+\.\d+$|^-$/.test(lt)||!/^[\d,]+\.\d+$|^-$/.test(gs)){bad();return}
+  /* a new month starts with every figure shown as "-" (zero), so a dash is accepted in all four number columns.
+     Nu Skin also prints a bare "0" for a new Brand Representative, so only that is accepted in GSV and LTSV besides 0.00 style; "12" or "1,000" is still refused */
+  if(!/^\d+$|^-$/.test(bb)||!/^\d+$|^-$/.test(fx)||!/^[\d,]+\.\d+$|^[-0]$/.test(lt)||!/^[\d,]+\.\d+$|^[-0]$/.test(gs)){bad();return}
   var name,title,m=GP_TITLE.exec(' '+mid.join(' ').replace(/\s+/g,' '));
   if(m){title=m[1];name=(' '+mid.join(' ').replace(/\s+/g,' ')).slice(0,m.index).trim()}
   else if(mid.length>=2){title=mid[mid.length-1];name=mid.slice(0,-1).join(' ')}

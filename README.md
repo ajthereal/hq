@@ -54,7 +54,7 @@ Device-only keys: `hq-day` (today's people to message), `hq-who` (your answer to
 
 ## Tests
 
-`node tests/run.js` (no dependencies) runs `tests/*.test.js`: the Daylight rules in `js/day-logic.js` (`day.test.js`), the merge guard `mgMerge` and where its base is kept (`mgbase.test.js`) in `js/sync.js` (loaded into a vm with stubbed globals), the stock logic between `STK-LOGIC-START` and `STK-LOGIC-END` in `js/stock.js`, `normPhone` in `js/people.js`, the shifted task rows, no-reply list, personal goal and date wording (`repairs.test.js`), and the CRM logic in `crm.gs` (people diff, funnel summary, widget moves) plus the helpers between `CRM-LOGIC-START` and `CRM-LOGIC-END` in `js/crm.js`. Run it before pushing a change to those files.
+`node tests/run.js` (no dependencies) runs `tests/*.test.js`: the Daylight rules in `js/day-logic.js` (`day.test.js`), the merge guard `mgMerge` and where its base is kept (`mgbase.test.js`) in `js/sync.js` (loaded into a vm with stubbed globals), the stock logic between `STK-LOGIC-START` and `STK-LOGIC-END` in `js/stock.js`, `normPhone` in `js/people.js`, the shifted task rows, no-reply list, personal goal and date wording (`repairs.test.js`), and the CRM logic in `crm.gs` (people diff, funnel summary, widget moves) plus the helpers between `CRM-LOGIC-START` and `CRM-LOGIC-END` in `js/crm.js`, and the genealogy PDF parser between `GP-PARSER-START` and `GP-PARSER-END` in `js/gen-import.js` (`genimport.test.js`). Run it before pushing a change to those files.
 
 ## Sync notes
 

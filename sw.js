@@ -1,4 +1,4 @@
-const V='hq-v51';
+const V='hq-v52';
 const SHELL=['./','manifest.webmanifest','css/app.css','css/day.css','js/core.js','js/press.js','js/kit.js','js/sync.js','js/tasks.js','js/data-who.js','js/health.js','js/people.js','js/lists.js','js/sample.js','js/today.js','js/people-page.js','js/monitoring.js','js/more.js','js/recordings.js','js/genealogy.js','js/render.js','js/trips.js','js/ui.js','js/gen-import.js','js/journal.js','js/stock.js','js/crm.js','js/handlers.js','js/notify.js','js/chat.js','js/closer-logic.js','js/day-logic.js','js/day.js','js/day-today.js','js/day-add.js','js/day-team.js','js/day-find.js','js/boot.js','assets/fonts/gabarito-500.woff2','assets/fonts/gabarito-600.woff2','assets/fonts/gabarito-700.woff2','assets/fonts/hanken-grotesk-latin-wght-normal.woff2','assets/fonts/hanken-grotesk-latin-ext-wght-normal.woff2','icons/icon-192.png','icons/apple-touch-icon.png'];
 // The Stock app (stock/) shares this worker and cache
 SHELL.push('stock/','stock/stock.css','stock/host.js','stock/stock-logic.js','stock/app.js','stock/manifest.webmanifest','stock/icons/icon-192.png','stock/icons/apple-touch-icon.png');

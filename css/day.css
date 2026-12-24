@@ -340,3 +340,5 @@ html.dayon #frame.day{
 .dy-ended[hidden],.day .dy-sync[hidden]{display:none}
 /* the old page's period line sits between the back link and the capsule */
 .dy-old .top .stats{white-space:nowrap;font-size:12px}
+/* phone Monitoring: that line does not fit beside the capsule, and the date is shown again below */
+#frame.day:not(.wide) .dy-mon .top .meta-l{display:none}

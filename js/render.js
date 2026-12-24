@@ -28,7 +28,7 @@ function renderInner(keep){
  var y=SC.scrollTop;
  /* Recordings reads the device store the first time its tab is shown (runs once) */
  if(tab==='recordings')rcInit();
- $('#app').innerHTML={today:today,work:work_,people:people_,team:team,trips:tripsPage,health:healthPage,stock:stockPage,chat:chatPage,lists:listsPage,recordings:recordingsPage,more:more}[tab]();
+ $('#app').innerHTML={today:today,work:work_,people:people_,team:team,trips:tripsPage,health:healthPage,stock:stockPage,chat:chatPage,lists:listsPage,recordings:recordingsPage,more:more,'class':clsPage}[tab]();
  $('#rail').hidden=true;
  if(PGRP.indexOf(tab)>-1){var hr=document.querySelector('#app .hrow');if(hr){var h1=hr.querySelector('h1');if(h1)h1.textContent='People';hr.insertAdjacentHTML('beforeend','<a class="chip" href="'+LOG_URL+'" target="_blank" rel="noopener" style="color:inherit;text-decoration:none">'+ic('chat',16)+'Log</a>');var col=wide()&&document.querySelector('#app .pwide>div');if(col)col.insertAdjacentHTML('afterbegin',gseg());else hr.insertAdjacentHTML('afterend',gseg())}}
  if(tab==='people')renderPeopleBody();

@@ -2,10 +2,10 @@
 /* ---------- Team ---------- */
 var TDATA=[];try{TDATA=JSON.parse(localStorage.getItem('hq-team')||'[]')}catch(e){}buildLead();
 var THIST=[],histSel='ORG TOV';try{THIST=JSON.parse(localStorage.getItem('hq-thist')||'[]')}catch(e){}
-var TERR=0;
+var TERR=0,TLOADED=false;
 /* the device copy keeps every row except snaps older than 60 days (the Sheet has them) */
 function teamSave(){var c=isoOf(TD-60);try{localStorage.setItem('hq-team',JSON.stringify(TDATA.filter(function(r){return r.type!=='snap'||String(r.period||'').slice(0,10)>=c})))}catch(e){lsFull()}}
-function pullTeam(){if(!CFG.url)return;getTab('teamdata').then(function(j){if(j.error||!j.rows){TERR=1;if(tab==='team'&&!document.querySelector('.sheet-bg'))renderBg();return}TERR=0;TDATA=j.rows.filter(function(r){return r.type});buildLead();teamSave();if(!document.querySelector('.sheet-bg'))renderBg()}).catch(function(){TERR=1;if(tab==='team'&&!document.querySelector('.sheet-bg'))renderBg()})}
+function pullTeam(){if(!CFG.url)return;getTab('teamdata').then(function(j){if(j.error||!j.rows){TERR=1;if(tab==='team'&&!document.querySelector('.sheet-bg'))renderBg();return}TERR=0;TLOADED=true;TDATA=j.rows.filter(function(r){return r.type});buildLead();teamSave();if(!document.querySelector('.sheet-bg'))renderBg()}).catch(function(){TERR=1;if(tab==='team'&&!document.querySelector('.sheet-bg'))renderBg()})}
 function tErr(){return TERR&&CFG.url?'<div class="flag" style="margin:6px 0">Could not reach your Sheet. '+(TDATA.length?'These are the last numbers saved on this device.':'Check your connection and open Monitoring again.')+'</div>':''}
 var MONID=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 function nfp(s){s=String(s==null?'':s).trim().replace(/\s/g,'');if(s==='')return null;
@@ -186,6 +186,7 @@ function mtgData(){
  var o={rcp:[],msm:[],bse1:[],bse2:[]},n=0;
  TDATA.forEach(function(r){if(r.type!=='mtg')return;var set={};try{JSON.parse(r.note).forEach(function(x){set[String(x).toUpperCase()]=1})}catch(e){return}
   if(o[r.scope]){o[r.scope].push({d:r.period,set:set});n++}});
+ if(typeof clsMtg==='function')n+=clsMtg(o);
  if(!n)return null;
  ['rcp','msm','bse1','bse2'].forEach(function(k){o[k].sort(function(x,y){return x.d<y.d?-1:1})});
  return o}
@@ -518,6 +519,7 @@ function team(){
  h+='<div class="hrow"><h1>Monitoring</h1><button class="chip" data-mpick="1" aria-label="Choose month" style="min-height:44px;padding:0 14px;font-size:14px">'+pLab(monEff(P,M))+' ▾</button></div><p class="sub">PT. Alvacy Hana Utama</p>';
  h+=tErr()+'<div class="mfresh">'+(P?(MONPICK&&MONPICK<isoOf(TD).slice(0,7)?'<span class="cs pan">Past month</span> <span class="meta">as of '+dLab(P.hi)+'</span>':fresh(P)):'<span class="meta">'+(MONPICK?'No numbers for '+pLab(MONPICK)+' in the Sheet':'No genealogy data yet')+'</span>')+(P&&teamTab!=='Genealogy'?'<button class="lnk" data-genup="1">Upload new PDF</button>':'')+'</div>';
  h+=segc(MTABS.map(function(t){return [t,t]}),teamTab,'data-tt','Monitoring views');
+ h+='<button class="cls-old" data-cls="open">RCP attendance</button>';
  if(teamTab==='Genealogy')return h+genealogyPage();
  var c=teamTab==='Focus'?monFocus(P):teamTab==='Team'?monTeam(P):teamTab==='Rising'?monRising():monRhythm();
  return h+(wide()?'<div class="tgrid">'+c.join('')+'</div>':c.join(''))}

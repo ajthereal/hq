@@ -62,6 +62,7 @@ function dyBtns(ev,p,main){
  var out=[],place=dyPlace(ev.loc),link=dyLink(ev.loc,ev.t),cls=function(){return 'dy-b'+(out.length?'':' main')};
  if(place)out.push('<a class="'+cls()+'" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(String(ev.loc).trim())+'">Directions</a>');
  if(link)out.push('<a class="'+cls()+'" target="_blank" rel="noopener" href="'+esc(link)+'">Join</a>');
+ if(cxIsEvent(ev.t))out.push('<button class="'+cls()+'" data-cls="open">Attendance</button>');
  if(p&&(p.phone||p.ig))out.push('<button class="'+cls()+'" data-dy="msg" data-v="'+esc(pid(p))+'"><span>Message '+esc(CL.bigName(p.raw))+'</span></button>');
  return out.join('')}
 function dyAskWho(M,ask,other){
@@ -87,7 +88,8 @@ function dyFreeHero(C){
   o+='<h2 class="dy-names">'+esc(names.join(', '))+'</h2><p class="dy-wait">'+(more?'and '+more+' more ':'')+(n===1?'is':'are')+' waiting to hear from you. About '+Math.max(5,Math.round(n*3/5)*5)+' minutes.</p>'+
    '<div class="dy-btns"><button class="dy-b main" data-dy="queue"><span>Start with '+esc(names[0])+'</span></button></div>';
  }else if(q)o+='<h2 class="dy-names">'+(q.done.length?'Everyone has heard from you today.':'No one is waiting today.')+'</h2>';
- return o+'</section>'}
+ var rcp=C.now>=360&&dyTimed(dyEvents(TD)).some(function(x){return x.a>C.now&&cxIsEvent(x.ev.t)});
+ return o+(rcp?'<div class="dy-btns"><button class="dy-b" data-cls="open">Attendance</button></div>':'')+'</section>'}
 
 function dyAnsBtns(ev,long){
  var k=esc(evKey(ev));
@@ -121,6 +123,7 @@ function dyEnded(C){
 function dyNoted(C){
  var day=C.cday,iso=isoOf(day),L=[],mtg={};
  TDATA.forEach(function(r){if(r.type==='mtg'&&dIso(r.period)===iso){try{mtg[r.scope]=JSON.parse(r.note).length}catch(e){}}});
+ var ticked=clsCameCount(iso);if(ticked)mtg.rcp=Math.max(mtg.rcp||0,ticked);
  dyTimed(dyEvents(day)).forEach(function(x){
   if(day===TD&&x.b>C.now)return;
   var a=dyAnswered(evKey(x.ev)),name=dyTitle(x.ev.t).name;

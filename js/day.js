@@ -28,7 +28,7 @@ function dySetLook(v){
  if(DY.look==='day'){sel=TD}
  dyFrame();SC.scrollTop=0;render()}
 
-function dyTabOf(){return tab==='today'?'today':tab==='team'||tab==='gen'?'team':'find'}
+function dyTabOf(){if(tab==='class')return CLS.from==='team'?'team':CLS.from==='today'?'today':'find';return tab==='today'?'today':tab==='team'||tab==='gen'?'team':'find'}
 function dyNav(){
  DY.tab=dyTabOf();
  var n=$('#nav'),h='<div class="dy-tabs">'+[['today','Today'],['team','Team'],['find','Find']].map(function(x){return '<button class="dy-tab" data-dytab="'+x[0]+'"'+(DY.tab===x[0]?' aria-current="page"':'')+'>'+x[1]+'</button>'}).join('')+'</div><button class="dy-plus" data-dy="add" aria-label="Add anything">'+dySvg('plus',24,2)+'</button>';
@@ -51,6 +51,7 @@ function dyRender(keep){
    var box=$('#dyq'),focused=box&&document.activeElement===box,pos=focused?box.selectionStart:0,fy=box?dyScroller().scrollTop:DYF.y;
    app.innerHTML=dyFindPage();SC.scrollTop=0;dyScroller().scrollTop=keep?fy:DYF.y;dyTheme('');
    if(focused){var i=$('#dyq');i.focus();try{i.setSelectionRange(pos,pos)}catch(_){}}}
+  else if(tab==='class'){dyNav();app.className='app dy-class-app';app.innerHTML=clsPage();if(CLS.q)clsSearch();SC.scrollTop=keep?y:0;dyTheme('')}
   else if(tab==='team'&&teamTab==='Focus'&&!MONPICK){dyNav();app.className='app dy-team-app';app.innerHTML=dyTeamPage();SC.scrollTop=keep?y:0;dyTheme('')}
   else{
    app.className='app dy-old'+(tab==='team'?' dy-mon':'');renderInner(keep);

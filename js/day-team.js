@@ -38,7 +38,7 @@ function dyPlot(P,list,calls,W){
 function dyTeamPage(){
  var P=null,M=null;try{P=pvData();M=teamModel()}catch(e){pvWarn(e)}
  var mo=P?P.p:M?M.cur:isoOf(TD).slice(0,7),age=P&&dn(P.hi)!=null?TD-dn(P.hi):null;
- var h='<div class="dy-team"><header class="dy-th"><h1>Team, '+RMN[+mo.slice(5,7)-1]+'</h1>'+(age!=null?'<button class="dy-upd'+(age>=2?' stale':'')+'" data-genup="1">'+dyUpdated(age)+'</button>':CFG.url?'<button class="dy-upd stale" data-genup="1">Upload the PDF</button>':'')+'</header>'+tErr();
+ var h='<div class="dy-team"><header class="dy-th"><h1>Team, '+RMN[+mo.slice(5,7)-1]+'</h1>'+(age!=null?'<button class="dy-upd'+(age>=2?' stale':'')+'" data-genup="1">'+dyUpdated(age)+'</button>':CFG.url?'<button class="dy-upd stale" data-genup="1">Upload the PDF</button>':'')+'</header>'+tErr()+clsTeamRow();
  var W=Math.max(272,$('#app').clientWidth-(wide()?($('#app').clientWidth<900?48:80):48));
  var links=['Genealogy','Rising','Rhythm'].map(function(t){return '<button data-tt="'+t+'">'+t+'</button>'}).join('')+'<button data-mpick="1">Past months</button>'+(P&&M?'<button data-dy="report">Copy report</button>':'');
  var lines=dyTeamLines().map(function(l){return l.go?'<button class="dy-line" data-tt="'+l.go+'">'+esc(l.t)+'</button>':'<p class="dy-line">'+esc(l.t)+'</p>'}).join('');

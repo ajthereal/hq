@@ -104,3 +104,99 @@ t('class postmeeting text, event and rows with or without the new fields',functi
  var m=plain(S.mgMerge('classlog',[log('2026-12-24','a','1')],[Object.assign(log('2026-12-24','a','1'),{post:''})],[Object.assign(log('2026-12-24','a','1'),{post:'09:02'})]));
  eq(m.rows[0].post,'09:02')});
 t('class came often and now gone is marked',function(){eq([box.cxCare({visits:5,streak:2}),box.cxCare({visits:4,streak:3}),box.cxCare({visits:8,streak:1})],[true,false,false])});
+
+/* couples split in two */
+function row(id,name,keys,more){return Object.assign({id:id,name:name,keys:JSON.stringify(keys),off:'',under:'',added:''},more||{})}
+function pair(more){return [row('a','Ann',['ANN BOB','ANN LEGAL','ANN']),row('b','Bob',['BOB'],Object.assign({pair:'a',split:'2026-12-10'},more||{}))]}
+function two(rows){var all=box.cxPeople(rows||pair()),f=function(i){return all.filter(function(p){return p.id===i})[0]};return {all:all,a:f('a'),b:f('b')}}
+var SH=box.cxRec([mtg('2026-12-08',['Ann Bob']),mtg('2026-12-09',['Someone']),mtg('2026-12-15',['Ann Legal']),mtg('2026-12-16',['Bob'])]);
+function came(x,day,rec,G){return [box.cxCame(x.a,day,rec,G),box.cxCame(x.b,day,rec,G)]}
+function tap(x,who,day,rec,rows){var w=box.cxTap(x[who],x.all,day,rec,box.cxLogs(rows));if(!w)return null;
+ plain(w).forEach(function(v){var r=rows.filter(function(l){return l.date===day&&l.pid===v[0]})[0];if(r)r.came=v[1];else rows.push(log(day,v[0],v[1]))});
+ return came(x,day,rec,box.cxLogs(rows))}
+t('pair: shared history until the split, own after it',function(){
+ var x=two(),G=box.cxLogs([log('2026-12-10','a','1'),log('2026-12-11','a','1')]);
+ eq([came(x,'2026-12-08',SH,G),came(x,'2026-12-09',SH,G),came(x,'2026-12-10',SH,G),came(x,'2026-12-11',SH,G)],[[true,true],[false,false],[true,true],[true,false]]);
+ eq([came(x,'2026-12-15',SH,G),came(x,'2026-12-16',SH,G)],[[true,false],[false,true]],'old lists after the split');
+ eq(came(x,'2026-12-08',SH,box.cxLogs([log('2026-12-08','b','0')])),[true,false],'own 0 wins');
+ eq(came(x,'2026-12-09',SH,box.cxLogs([log('2026-12-09','b','1')])),[false,true]);
+ eq(box.cxDates({},box.cxLogs([log('2026-12-09','b','0')])),[])});
+t('pair: lists that already held them apart are not mirrored, ticks still are',function(){
+ var rec=box.cxRec([mtg('2026-12-01',['Bob']),mtg('2026-12-02',['Ann'])]),x=two();
+ eq(came(x,'2026-12-02',rec,{}),[true,false]);
+ eq(came(x,'2026-12-03',rec,box.cxLogs([log('2026-12-03','a','1')])),[true,true]);
+ eq(tap(x,'b','2026-12-01',rec,[]),null,'own old list stays ticked')});
+t('pair: unticking either half leaves the other as shown',function(){
+ var x=two(),d='2026-12-09',rows=[];
+ eq(tap(x,'a',d,SH,rows),[true,true]);
+ eq(tap(x,'a',d,SH,rows),[false,true],'first unticked');
+ eq(tap(x,'b',d,SH,rows),[false,false]);
+ rows=[log(d,'a','1')];
+ eq(tap(x,'b',d,SH,rows),[true,false],'mirrored second unticked');
+ eq(rows.filter(function(r){return r.pid==='b'})[0].came,'0');
+ eq(tap(x,'b',d,SH,rows),[true,true]);
+ eq(tap(x,'b','2026-12-08',SH,[]),[true,false],'second mirrored from an old list can be cleared');
+ eq(tap(x,'a','2026-12-08',SH,[]),null);
+ rows=[log('2026-12-11','a','1'),log('2026-12-11','b','1')];
+ eq(tap(x,'a','2026-12-11',SH,rows),[false,true]);
+ eq(rows.length,2)});
+t('pair: the quiet line says so while the last record is shared',function(){
+ var x=two(),D=box.cxDates(SH,{}),line=function(p,day){return box.cxLine(box.cxStats(p,day,D,SH,{}),'',day)};
+ eq([line(x.a,'2026-12-09'),line(x.b,'2026-12-09')],['As a pair, came last time','As a pair, came last time']);
+ eq(line(x.b,'2026-12-10'),'As a pair, missed last time, last came 8 Dec');
+ eq([line(x.a,'2026-12-16'),line(x.b,'2026-12-16')],['Came last time','Missed the last 2, last came 8 Dec'])});
+t('pair: Monitoring counts the couple once, under the first',function(){
+ var x=two(),lead=[{n:'Ann',key:'ANN LEGAL'},{n:'Bob',key:'OTHER BOB'}];
+ var out=plain(box.cxAddTicks([{d:'2026-12-16',set:{'BOB':1}}],x.all,box.cxLogs([log('2026-12-17','b','1'),log('2026-12-17','a','1'),log('2026-12-18','b','0')]),lead));
+ eq(out.map(function(e){return [e.d,e.set['ANN LEGAL'],e.set['OTHER BOB']]}),[['2026-12-16',1,undefined],['2026-12-17',1,undefined]])});
+t('pair: the second sits right after the first, before their downlines, without joining names',function(){
+ var P=function(under){return box.cxPeople([row('1','Lea',['LEA LIM']),row('2','Mo',['MO TAN']),row('3','Nina',['NINA GO']),row('1b','Sam',['SAM'],{pair:'1',split:'2026-12-10'}),row('2b','Tara',['TARA'],{pair:'2',split:'2026-12-10',under:under||''}),row('9','Pia',['PIA SUTEJA'])])};
+ var T=box.cxTeams({people:P(),gens:[GEN1],trees:[TREE],rising:[],alias:[],owner:['OWNER CO','Owner']});
+ eq(shape(T),[['Lea','','1:0 1b:0'],['Mo Team','Under Lea','2:0 2b:0 3:1'],['Direct to you','','9:0']]);
+ eq([T.of['1b'].under,T.of['2b'].under,T.of['2'].under,T.of['3'].under],['Direct to you','Under Lea Sam','Under Lea Sam','Under Mo Tara']);
+ eq(plain(T.choices('2')).map(function(c){return c.v}).indexOf('2b'),-1,'no circle through the partner');
+ T=box.cxTeams({people:P('9'),gens:[GEN1],trees:[TREE],rising:[],alias:[],owner:['OWNER CO','Owner']});
+ eq([T.of['2b'].under,T.of['2b'].team],['Under Pia','me']);
+ var H=P();H.filter(function(p){return p.id==='2'})[0].off=true;
+ T=box.cxTeams({people:H,gens:[GEN1],trees:[TREE],rising:[],alias:[],owner:['OWNER CO','Owner']});
+ eq(shape(T)[1],['Mo Team','Under Lea','3:0 2b:0'])});
+t('pair: follows a merged first half, and splits, undoes, joins and splits again',function(){
+ var m=box.cxPeople(pair().concat([row('z','Zed',['ZED'])]).map(function(r){return r.id==='a'?Object.assign(r,{off:'into:z'}):r}));
+ eq(plain(m.filter(function(p){return p.id==='b'})[0].of.id),'z');
+ var rows=[row('a','Ann Bob',['ANN BOB'])],was=JSON.stringify(rows);
+ var split=function(){return box.cxSplit(rows,box.cxPeople(rows),'a','Ann','Bob','2026-12-24')};
+ var u=split();
+ eq([rows[0].name,plain(JSON.parse(rows[0].keys)),rows[1].name,rows[1].keys,rows[1].pair,rows[1].split],['Ann',['ANN BOB','ANN'],'Bob','["BOB"]','a','2026-12-24']);
+ eq(rows[1].id,box.cxId('a|pair'),'two devices give the same id');
+ box.cxUnsplit(rows,u);eq(JSON.stringify(rows),was);
+ split();rows[0].name='Ann Bob';rows[1].off='into:a';eq(box.cxPeople(rows).length,1);
+ var u2=split();eq([rows.length,rows[1].off,box.cxPeople(rows).length],[2,'',2]);
+ box.cxUnsplit(rows,u2);eq([rows.length,rows[1].off,rows[0].name],[2,'into:a','Ann Bob'])});
+t('pair: first name in messages',function(){eq(['Dan (Vera)','Dan(Vera)','Ann'].map(box.cxFirst),['Dan','Dan','Ann'])});
+t('pair: a split keeps today apart unless the couple already came',function(){
+ var p=box.cxPeople([row('a','Ann Bob',['ANN BOB'])])[0],day=function(G){return box.cxSplitDay(p,'2026-12-24','2026-12-23',{},box.cxLogs(G))};
+ eq([day([]),day([log('2026-12-24','a','1')])],['2026-12-23','2026-12-24']);
+ eq(box.cxSplitDay(p,'2026-12-24','2026-12-23',box.cxRec([mtg('2026-12-24',['Ann Bob'])]),{}),'2026-12-24');
+ var x=two(pair({split:'2026-12-23'}));
+ eq(came(x,'2026-12-24',{},box.cxLogs([log('2026-12-24','a','1')])),[true,false])});
+t('pair: no split day only sets two people side by side',function(){
+ var x=two(pair({split:''})),G=box.cxLogs([log('2026-12-09','a','1')]);
+ eq([came(x,'2026-12-09',SH,G),came(x,'2026-12-08',SH,G),came(x,'2026-12-16',SH,G)],[[true,false],[true,false],[false,true]]);
+ eq(box.cxLine(box.cxStats(x.b,'2026-12-10',box.cxDates(SH,G),SH,G),'','2026-12-10'),'Not joined yet');
+ eq(plain(box.cxTap(x.a,x.all,'2026-12-09',SH,G)),[['a','']]);
+ var out=plain(box.cxAddTicks([],x.all,box.cxLogs([log('2026-12-17','b','1')]),[{n:'Ann',key:'ANN LEGAL'}]));
+ eq(out[0].set['ANN LEGAL'],undefined)});
+t('pair: a second with their own row keeps their downline, and still sits by the first',function(){
+ var P=function(split){return box.cxPeople([row('1','Lea',['LEA LIM']),row('2','Pia',['PIA SUTEJA']),row('2b','Nina',['NINA GO'],{pair:'2',split:split}),row('r','Rudi Hand',['RUDI HAND'])])};
+ var go=function(split,gen){return box.cxTeams({people:P(split),gens:[gen||GEN1],trees:[TREE],rising:[],alias:[],owner:['OWNER CO','Owner']})};
+ eq([go('').of.r.under,go('').of['2b'].under],['Under Nina','Direct to you']);
+ eq(shape(go(''))[1],['Direct to you','','2:0 2b:0 r:1']);
+ var T=go('',[{name:'OWNER CO',up:''},{name:'NINA GO',up:'OWNER CO'},{name:'PIA SUTEJA',up:'NINA GO'}]);
+ eq([T.of['2'].under,T.of['2b'].under,T.of['2'].team],['Direct to you','Direct to you','me'],'the first under the second never loops')});
+t('pair: a second with other rows counted into them is still a half',function(){
+ var rows=pair().concat([row('c','Bobby',['BOBBY'],{off:'into:b'})]),x=two(rows);
+ eq([x.all.length,plain(x.b.ids),x.b.of.id,x.a.half.id],[2,['b','c'],'a','b']);
+ eq(came(x,'2026-12-11',{},box.cxLogs([log('2026-12-11','c','1')])),[false,true]);
+ rows[1].off='into:a';eq(box.cxPeople(rows).length,1);
+ box.cxSplit(rows,box.cxPeople(rows),'a','Ann','Bob','2026-12-23');x=two(rows);
+ eq([rows.length,plain(x.b.ids),x.b.of.id],[3,['b','c'],'a'])});

@@ -35,7 +35,9 @@ function cxFill(d){
   return {id:cxId(p.key),name:p.lead||cxTidy(p.tree||long),keys:JSON.stringify(keys),phone:'',off:'',added:'',under:''}})
   .sort(function(a,b){return a.name<b.name?-1:1})}
 
-/* the classpeople rows as people. off: '' here, '1' does not need to attend, 'into:<id>' is the same person as that row */
+/* the classpeople rows as people. off: '' here, '1' does not need to attend, 'into:<id>' is the same person as that row.
+   A couple split in two: the second row has pair (the first row's id) and split (that day). Its person gets .of (the first), the first gets .half.
+   An empty split only sets two people side by side: nothing is shared between them */
 function cxPeople(rows){
  var by={},out={};(rows||[]).forEach(function(r){if(r.id)by[r.id]=r});
  function root(id){var seen=[],r;while((r=by[id])&&String(r.off).indexOf('into:')===0&&by[r.off.slice(5)]){
@@ -44,13 +46,56 @@ function cxPeople(rows){
   var p=out[k]||(out[k]={id:k,under:String(r.under||''),name:String(r.name||'').trim()||'No name',off:String(r.off)==='1',added:r.added||'',phone:String(r.phone||''),keys:[],ids:[],parts:[]});
   p.ids.push(id);cxList(by[id].keys).forEach(function(n){n=cxNorm(n);if(n&&p.keys.indexOf(n)<0)p.keys.push(n)});
   if(id!==k){p.parts.push({id:id,name:by[id].name});if(!p.phone)p.phone=String(by[id].phone||'');if(!p.under)p.under=String(by[id].under||'')}});
+ Object.keys(out).forEach(function(k){var r=by[k],a=r.pair&&by[r.pair]?root(r.pair):'',p=out[k],q=out[a];
+  if(!q||a===k||p.half||q.of||q.half)return;
+  p.split=q.split=cxDay(r.split);p.of={id:q.id,name:q.name,ids:q.ids,keys:q.keys};q.half={id:p.id,name:p.name,ids:p.ids,keys:p.keys}});
  return Object.keys(out).map(function(k){return out[k]})}
 /* classlog by date|person */
 function cxLogs(rows,cls){var o={};(rows||[]).forEach(function(r){if((r['class']||'rcp')===(cls||'rcp'))o[cxDay(r.date)+'|'+r.pid]=r});return o}
-function cxCame(p,day,rec,logs){
- if(p.ids.some(function(id){var r=logs[day+'|'+id];return r&&String(r.came)==='1'}))return true;
- var s=rec[day];return !!s&&p.keys.some(function(k){return s[k]})}
+/* came: '1' ticked, '0' not there (only for the second half of a pair), '' says nothing */
+function cxTicked(p,day,logs,v){return p.ids.some(function(id){var r=logs[day+'|'+id];return !!r&&String(r.came)===v})}
 function cxFromRec(p,day,rec){var s=rec[day];return !!s&&p.keys.some(function(k){return s[k]})}
+/* old lists that already held the second half on their own are never read for them through the first */
+function cxApart(b,split,rec){return Object.keys(rec).some(function(d){return d<=split&&cxFromRec(b,d,rec)})}
+/* until the split we only know the pair came: on such a date, with nothing of their own, the second half follows the first */
+function cxShared(p,day,rec,logs){
+ var a=p.of||p,b=p.of?p:p.half;
+ if(!(p.of||p.half)||day>p.split||cxTicked(b,day,logs,'1')||cxTicked(b,day,logs,'0')||cxFromRec(b,day,rec))return false;
+ return cxTicked(a,day,logs,'1')||!cxApart(b,p.split,rec)}
+function cxCame(p,day,rec,logs){
+ if(cxTicked(p,day,logs,'1')||cxFromRec(p,day,rec))return true;
+ return !!p.of&&cxShared(p,day,rec,logs)&&(cxTicked(p.of,day,logs,'1')||cxFromRec(p.of,day,rec))}
+/* what a tap on the circle writes, as [[row id, came]]. null: an old list holds the tick */
+function cxTap(p,all,day,rec,logs){
+ if(!cxCame(p,day,rec,logs))return [[p.id,'1']];
+ if(cxFromRec(p,day,rec))return null;
+ var w=[];
+ /* unticking the first half must not take the second half's tick with it */
+ if(p.half)all.forEach(function(q){if(q.id===p.half.id&&cxShared(q,day,rec,logs)&&cxCame(q,day,rec,logs))w.push([q.id,'1'])});
+ p.ids.forEach(function(i){var r=logs[day+'|'+i];if(r&&String(r.came)==='1')w.push([i,''])});
+ if(p.of&&day<=p.split&&(cxTicked(p.of,day,logs,'1')||(!cxApart(p,p.split,rec)&&cxFromRec(p.of,day,rec))))w.push([p.id,'0']);
+ return w}
+
+/* a tick today after the split must count for one of them only, unless the couple already came today */
+function cxSplitDay(p,today,yesterday,rec,logs){return cxCame(p,today,rec,logs)?today:yesterday}
+/* "Ann Bob" becomes Ann (the same row) and Bob (a new row, or the one counted as one again before). Returns what cxUnsplit needs */
+function cxSplit(rows,all,id,one,two,day){
+ var a=rows.filter(function(r){return r.id===id})[0],p=all.filter(function(q){return q.id===id})[0];
+ function free(n){return !all.some(function(q){return q.id!==id&&q.keys.indexOf(n)>-1})}
+ function add(row,n){var k=cxList(row.keys);n=cxNorm(n);if(k.indexOf(n)<0&&free(n))k.push(n);return JSON.stringify(k)}
+ var b=rows.filter(function(r){return r.id!==id&&p.ids.indexOf(r.id)>-1&&p.ids.indexOf(r.pair)>-1})[0],
+  u={id:id,name:a.name,keys:a.keys,old:b?Object.assign({},b):null};
+ a.name=one;a.keys=add(a,one);
+ if(b)Object.assign(b,{name:two,keys:add(b,two),off:'',pair:id,split:day});
+ else{var n=cxId(id+'|pair');while(rows.some(function(r){return r.id===n}))n=cxId(n);
+  b={id:n,name:two,keys:add({},two),phone:'',off:'',added:a.added||'',under:'',pair:id,split:day};rows.push(b)}
+ u.two=b.id;return u}
+function cxUnsplit(rows,u){
+ for(var i=rows.length-1;i>=0;i--){var r=rows[i];
+  if(r.id===u.id){r.name=u.name;r.keys=u.keys}
+  else if(r.id===u.two){if(u.old)Object.assign(r,u.old);else rows.splice(i,1)}}}
+/* "Dan (Vera)" is greeted as Dan */
+function cxFirst(name){return String(name).replace(/\([^)]*\)?/g,' ').trim().split(/\s+/)[0]||String(name)}
 /* the latest time in a classlog field: reminded (before class) or post (asked to the postmeeting) */
 function cxStamp(p,day,logs,f){var t='';p.ids.forEach(function(id){var r=logs[day+'|'+id];if(r&&r[f]&&String(r[f])>t)t=String(r[f])});return t}
 function cxReminded(p,day,logs){return cxStamp(p,day,logs,'reminded')}
@@ -61,13 +106,17 @@ function cxDates(rec,logs){var o={};Object.keys(rec).forEach(function(d){o[d]=1}
 function cxStats(p,day,dates,rec,logs){
  var s={visits:0,total:0,streak:0,last:''};
  dates.forEach(function(d){if(d>=day)return;s.total++;if(cxCame(p,d,rec,logs)){s.visits++;s.streak=0;s.last=d}else s.streak++});
- s.g=!s.visits?'never':s.streak?'miss':'last';return s}
+ s.g=!s.visits?'never':s.streak?'miss':'last';
+ var prev=dates.filter(function(d){return d<day}).pop();if(prev&&cxShared(p,prev,rec,logs))s.pair=true;
+ return s}
 /* came often, now gone: the quiet line is written in full ink */
 function cxCare(s){return s.visits>=5&&s.streak>=2}
 var CX_MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 function cxShort(d){return +d.slice(8,10)+' '+CX_MON[+d.slice(5,7)-1]}
 /* the quiet line under a name */
 function cxLine(s,added,day){
+ var t=cxOwnLine(s,added,day);return s.pair?'As a pair, '+t.charAt(0).toLowerCase()+t.slice(1):t}
+function cxOwnLine(s,added,day){
  if(s.g==='last')return 'Came last time';
  if(s.g==='miss')return (s.streak===1?'Missed last time':'Missed the last '+s.streak)+', last came '+cxShort(s.last);
  return added&&(Date.parse(day)-Date.parse(added))/864e5<=14?'New':'Not joined yet'}
@@ -87,12 +136,15 @@ function cxText(first,day,today,now,came){
 function cxAddTicks(list,people,logs,lead){
  var by={},out=[];
  function entry(d,raw){var e=by[d];if(!e){e=by[d]={d:raw,set:{}};out.push(e)}return e}
+ function names(p){return p.keys.concat([cxNorm(p.name)])}
+ /* the second half of a pair also marks the first half's keys, so a leader couple is counted once, under the first */
+ function mark(e,p){var a=p.of&&p.split?names(p.of):names(p);
+  a.concat(names(p)).forEach(function(n){e.set[n]=1});
+  (lead||[]).forEach(function(l){if(l.key&&a.indexOf(cxNorm(l.n))>-1)e.set[cxNorm(l.key)]=1})}
  list.forEach(function(x){var e=entry(cxDay(x.d)||x.d,x.d);Object.keys(x.set).forEach(function(k){e.set[k]=1})});
  Object.keys(logs).forEach(function(k){var r=logs[k];if(String(r.came)!=='1')return;var i=k.indexOf('|'),d=k.slice(0,i),id=k.slice(i+1);
-  var p=people.filter(function(x){return x.ids.indexOf(id)>-1})[0];if(!p)return;
-  var e=entry(d,d),names=p.keys.concat([cxNorm(p.name)]);
-  names.forEach(function(n){e.set[n]=1});
-  (lead||[]).forEach(function(l){if(l.key&&names.indexOf(cxNorm(l.n))>-1)e.set[cxNorm(l.key)]=1})});
+  var p=people.filter(function(x){return x.ids.indexOf(id)>-1})[0];if(p)mark(entry(d,d),p)});
+ people.forEach(function(p){if(p.of&&p.split)out.forEach(function(e){if(p.keys.some(function(k){return e.set[k]}))mark(e,p)})});
  return out.sort(function(a,b){return a.d<b.d?-1:1})}
 
 /* ---------- who is under who ----------
@@ -112,6 +164,15 @@ function cxTeams(d){
   if(s.length){join(s);names.forEach(function(n){if(s.indexOf(n)<0)loose.push([n,s[0]])})}
   else names.forEach(function(n){loose.push([n,''])})}
  var people=d.people||[],own=(d.owner||[]).map(cxNorm).filter(Boolean),main=(d.trees||[])[0]||[];
+ /* a second half takes the place of the first, unless they have their own choice of upline. One split off a couple is left out of all name
+    matching. One who always had their own row (no split day) keeps the names nobody else carries, so their downline still finds them */
+ var solo=people.filter(function(p){return !p.of}),mate={};
+ people.forEach(function(p){if(p.of&&!p.under)mate['p:'+p.id]='p:'+p.of.id});
+ var taken={},own2={};
+ function namesOf(p){return p.keys.concat([cxNorm(p.name)])}
+ solo.forEach(function(p){namesOf(p).forEach(function(n){taken[n]=1})});
+ var linked=people.filter(function(p){if(!p.of||p.split)return false;
+  var mine=namesOf(p).filter(function(n){return !taken[n]&&namesOf(p.of).indexOf(n)<0});own2[p.id]=mine;return mine.length});
  join(own);
  (d.gens||[]).forEach(function(g){g.forEach(function(x){mention([x.name],1);if(x.up)mention([x.up],1)})});
  (d.alias||[]).forEach(function(a){var n=cxNorm(a[0]),k=cxNorm(a[1]);if(!n||!k)return;add(k);if(n.indexOf(' ')>-1)join([k,n]);else loose.push([n,k])});
@@ -119,7 +180,8 @@ function cxTeams(d){
  main.forEach(function(sc){var k=cxNorm(sc.legKey);if(k){add(k);mention([k,sc.title],0)}
   walk(sc.nodes,function(n){var key=cxNorm(n.key);if(key)add(key);mention([key,n.name,String(n.name||'').replace(/\([^)]*\)/g,' ')],0);
    if(key&&String(n.name||'').trim().indexOf(' ')<0)loose.push([cxNorm(n.name),key])},'')});
- people.forEach(function(p){mention(p.keys.concat([cxNorm(p.name)]),0)});
+ solo.forEach(function(p){mention(namesOf(p),0)});
+ linked.forEach(function(p){mention(own2[p.id],0)});
  (d.rising||[]).forEach(function(r){mention([r.n],0);mention([r.sp],0)});
  /* one-word names, after every full name is in */
  var by={};Object.keys(up).forEach(function(n){words(n).forEach(function(w){var o=by[w]||(by[w]={});if(n.indexOf(' ')>-1)o[find(n)]=1})});
@@ -142,23 +204,30 @@ function cxTeams(d){
  main.forEach(function(sc){var u=resolve(sc.legKey);if(u&&u!==ME&&!lead[u]){lead[u]={name:String(sc.title||'').trim()||cxTidy(sc.legKey),key:cxNorm(sc.legKey)};leaders.push(u)}});
  /* a node is a listed or hidden person, or a unit nobody on the list carries */
  var unitOf={},holder={},byId={};
- people.forEach(function(p){p.ids.forEach(function(i){byId[i]=p});
+ people.forEach(function(p){p.ids.forEach(function(i){byId[i]=p})});
+ solo.forEach(function(p){
   var names=p.keys.concat([cxNorm(p.name)]),u='';names.some(function(n){if(n.indexOf(' ')>-1&&n in up)u=find(n);return u});
   if(!u)names.some(function(n){u=resolve(n);return u});
   if(u===ME)u='';unitOf[p.id]=u;if(u&&(!holder[u]||(!holder[u].on&&!p.off)))holder[u]={id:p.id,on:!p.off}});
+ /* their downline finds them, but a leader's team is never headed by them */
+ linked.forEach(function(p){var u='';own2[p.id].some(function(n){u=resolve(n);return u});
+  if(u&&u!==ME&&!lead[u]&&!holder[u]){unitOf[p.id]=u;holder[u]={id:p.id,on:!p.off}}});
  function node(u){return !u?'':u===ME?'me':holder[u]?'p:'+holder[u].id:'u:'+u}
  function hand(v){if(!v)return '';if(v==='me')return 'me';if(v.indexOf('key:')===0)return node(resolve(v.slice(4)));return byId[v]?'p:'+byId[v].id:''}
  function parent(n){if(n==='me')return '';
   if(n.charAt(0)==='u')return node(par[n.slice(2)]);
   var p=byId[n.slice(2)],h=hand(p.under),u=unitOf[p.id];
-  if(h&&h!==n)return h;
+  if(h&&h!==n&&mate[h]!==n)return h;
+  if(p.of)return parent('p:'+p.of.id);
   if(!u)return '';
   /* the second name of a leader couple sits under the first */
-  return lead[u]&&holder[u].id!==p.id?'p:'+holder[u].id:node(par[u])}
+  if(lead[u]&&holder[u].id!==p.id)return 'p:'+holder[u].id;
+  var v=par[u],r=node(v);for(var i=0;r&&mate[r]===n&&i<9;i++){v=par[v];r=node(v)}
+  return r}
  var isLead={};leaders.forEach(function(u){isLead[node(u)]=u});
  function chain(n){var out=[],seen={};while(n&&!seen[n]){seen[n]=1;out.push(n);if(n==='me')break;n=parent(n)}return out}
- function teamOf(c){for(var i=0;i<c.length;i++){if(isLead[c[i]])return c[i];if(c[i]==='me')return 'me'}return 'none'}
- function label(n){if(!n)return '';if(n==='me')return 'you';if(n.charAt(0)==='p')return byId[n.slice(2)].name;
+ function teamOf(c){for(var i=0;i<c.length;i++){var x=mate[c[i]]||c[i];if(isLead[x])return x;if(c[i]==='me')return 'me'}return 'none'}
+ function label(n){if(!n)return '';if(n==='me')return 'you';if(n.charAt(0)==='p'){var q=byId[n.slice(2)];return q.half?q.name+' '+q.half.name:q.name}
   var u=n.slice(2);if(lead[u])return lead[u].name;var t='';
   main.forEach(function(sc){walk(sc.nodes,function(x,me){if(!t&&x.name&&resolve(me)===u)t=x.name},'')});
   if(!t)gens.some(function(g){g.some(function(x){if(resolve(x.name)===u)t=cxTidy(x.name);return t});return t});
@@ -170,13 +239,16 @@ function cxTeams(d){
   if(!p.off)(members[team]=members[team]||[]).push(p)});
  function byName(a,b){return a.name.toUpperCase()<b.name.toUpperCase()?-1:1}
  function order(team){
-  var list=(members[team]||[]).slice().sort(byName),inTeam={},kids={},out=[],done={};
+  var list=(members[team]||[]).slice().sort(byName),inTeam={},kids={},two={},out=[],done={};
   list.forEach(function(p){inTeam['p:'+p.id]=p});
-  list.forEach(function(p){var c=of[p.id].chain,a='';for(var i=1;i<c.length&&c[i-1]!==team;i++)if(inTeam[c[i]]){a=c[i];break}
+  function beside(p){var m=mate['p:'+p.id];return inTeam[m]?m:''}
+  list.forEach(function(p){if(beside(p)){(two[beside(p)]=two[beside(p)]||[]).push(p);return}var c=of[p.id].chain,a='';for(var i=1;i<c.length&&c[i-1]!==team;i++)if(inTeam[c[i]]){a=c[i];break}
    (kids[a]=kids[a]||[]).push(p)});
   if(kids[''])kids[''].sort(function(a,b){return ('p:'+b.id===team)-('p:'+a.id===team)||byName(a,b)});
-  function go(p,depth){if(done[p.id])return;done[p.id]=1;of[p.id].depth=Math.min(depth,2);out.push(p.id);(kids['p:'+p.id]||[]).forEach(function(k){go(k,depth+1)})}
-  (kids['']||[]).forEach(function(p){go(p,0)});list.forEach(function(p){go(p,0)});return out}
+  function go(p,depth){if(done[p.id])return;var row=[p].concat(two['p:'+p.id]||[]);
+   row.forEach(function(q){done[q.id]=1;of[q.id].depth=Math.min(depth,2);out.push(q.id)});
+   row.slice().reverse().forEach(function(q){(kids['p:'+q.id]||[]).forEach(function(k){go(k,depth+1)})})}
+  (kids['']||[]).forEach(function(p){go(p,0)});list.forEach(function(p){if(!beside(p))go(p,0)});return out}
  var groups=[],seenT={};
  function above(n){var c=chain(n);for(var i=1;i<c.length;i++)if(isLead[c[i]]&&c[i]!==n)return c[i];return ''}
  function team(n){if(seenT[n])return;seenT[n]=1;
@@ -188,7 +260,7 @@ function cxTeams(d){
  if(members.none)groups.push({key:'none',name:'Not placed yet',under:'',ids:order('none')});
 
  /* who can be chosen as the upline of someone: not themselves, nobody below them */
- function choices(id){var self=id&&byId[id]?'p:'+byId[id].id:'',ok=function(n){return !self||chain(n).indexOf(self)<0},out=[];
+ function choices(id){var self=id&&byId[id]?'p:'+byId[id].id:'',ok=function(n){return !self||chain(n).every(function(x){return x!==self&&mate[x]!==self})},out=[];
   people.forEach(function(p){if(!p.off&&ok('p:'+p.id))out.push({v:p.id,name:p.name})});
   leaders.forEach(function(u){var n=node(u),h=holder[u];if((!h||!h.on)&&ok(n))out.push({v:'key:'+lead[u].key,name:lead[u].name})});
   return [{v:'me',name:'Direct to you'}].concat(out.sort(byName))}

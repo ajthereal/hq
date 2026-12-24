@@ -32,7 +32,7 @@ function cxFill(d){
  return list.map(function(p){
   var keys=Object.keys(p.names).filter(function(n){return owners[n]===1||of[n]===p}).sort();
   var long=Object.keys(p.names).sort(function(a,b){return b.length-a.length||(a<b?-1:1)})[0]||p.key;
-  return {id:cxId(p.key),name:p.lead||cxTidy(p.tree||long),keys:JSON.stringify(keys),phone:'',off:'',added:''}})
+  return {id:cxId(p.key),name:p.lead||cxTidy(p.tree||long),keys:JSON.stringify(keys),phone:'',off:'',added:'',under:''}})
   .sort(function(a,b){return a.name<b.name?-1:1})}
 
 /* the classpeople rows as people. off: '' here, '1' does not need to attend, 'into:<id>' is the same person as that row */
@@ -41,9 +41,9 @@ function cxPeople(rows){
  function root(id){var seen=[],r;while((r=by[id])&&String(r.off).indexOf('into:')===0&&by[r.off.slice(5)]){
    if(seen.indexOf(id)>-1)return seen.slice(seen.indexOf(id)).sort()[0];seen.push(id);id=r.off.slice(5)}return id}
  Object.keys(by).forEach(function(id){var k=root(id),r=by[k];
-  var p=out[k]||(out[k]={id:k,name:String(r.name||'').trim()||'No name',off:String(r.off)==='1',added:r.added||'',phone:String(r.phone||''),keys:[],ids:[],parts:[]});
+  var p=out[k]||(out[k]={id:k,under:String(r.under||''),name:String(r.name||'').trim()||'No name',off:String(r.off)==='1',added:r.added||'',phone:String(r.phone||''),keys:[],ids:[],parts:[]});
   p.ids.push(id);cxList(by[id].keys).forEach(function(n){n=cxNorm(n);if(n&&p.keys.indexOf(n)<0)p.keys.push(n)});
-  if(id!==k){p.parts.push({id:id,name:by[id].name});if(!p.phone)p.phone=String(by[id].phone||'')}});
+  if(id!==k){p.parts.push({id:id,name:by[id].name});if(!p.phone)p.phone=String(by[id].phone||'');if(!p.under)p.under=String(by[id].under||'')}});
  return Object.keys(out).map(function(k){return out[k]})}
 /* classlog by date|person */
 function cxLogs(rows,cls){var o={};(rows||[]).forEach(function(r){if((r['class']||'rcp')===(cls||'rcp'))o[cxDay(r.date)+'|'+r.pid]=r});return o}
@@ -51,7 +51,9 @@ function cxCame(p,day,rec,logs){
  if(p.ids.some(function(id){var r=logs[day+'|'+id];return r&&String(r.came)==='1'}))return true;
  var s=rec[day];return !!s&&p.keys.some(function(k){return s[k]})}
 function cxFromRec(p,day,rec){var s=rec[day];return !!s&&p.keys.some(function(k){return s[k]})}
-function cxReminded(p,day,logs){var t='';p.ids.forEach(function(id){var r=logs[day+'|'+id];if(r&&r.reminded&&String(r.reminded)>t)t=String(r.reminded)});return t}
+/* the latest time in a classlog field: reminded (before class) or post (asked to the postmeeting) */
+function cxStamp(p,day,logs,f){var t='';p.ids.forEach(function(id){var r=logs[day+'|'+id];if(r&&r[f]&&String(r[f])>t)t=String(r[f])});return t}
+function cxReminded(p,day,logs){return cxStamp(p,day,logs,'reminded')}
 /* the dates that have a record: an old list, or at least one tick */
 function cxDates(rec,logs){var o={};Object.keys(rec).forEach(function(d){o[d]=1});Object.keys(logs).forEach(function(k){if(String(logs[k].came)==='1')o[k.split('|')[0]]=1});return Object.keys(o).sort()}
 
@@ -60,10 +62,8 @@ function cxStats(p,day,dates,rec,logs){
  var s={visits:0,total:0,streak:0,last:''};
  dates.forEach(function(d){if(d>=day)return;s.total++;if(cxCame(p,d,rec,logs)){s.visits++;s.streak=0;s.last=d}else s.streak++});
  s.g=!s.visits?'never':s.streak?'miss':'last';return s}
-/* missed first (most past visits, then the longest absence), then never joined, then came last time */
-function cxOrder(list){var G={miss:0,never:1,last:2};
- return list.slice().sort(function(a,b){var x=a.s,y=b.s;
-  return G[x.g]-G[y.g]||(x.g==='miss'?y.visits-x.visits||y.streak-x.streak:0)||(a.p.name<b.p.name?-1:1)}).map(function(o){return {id:o.p.id,g:o.s.g}})}
+/* came often, now gone: the quiet line is written in full ink */
+function cxCare(s){return s.visits>=5&&s.streak>=2}
 var CX_MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 function cxShort(d){return +d.slice(8,10)+' '+CX_MON[+d.slice(5,7)-1]}
 /* the quiet line under a name */
@@ -74,6 +74,10 @@ function cxLine(s,added,day){
 /* RCP runs Tuesday to Friday */
 function cxClassDay(day){var w=new Date(day+'T00:00:00Z').getUTCDay();return w>=2&&w<=5}
 function cxIsEvent(title){return /^\s*rcp\b(?!.*post)/i.test(String(title||''))}
+function cxIsPost(title){return /^\s*rcp\b.*post/i.test(String(title||''))}
+/* the invite to the postmeeting. start is its calendar time as HH:MM, or '' without an event */
+function cxPostText(first,start){var m=/^(\d\d?)[:.](\d\d)/.exec(start||'');
+ return 'Makasih uda join RCP, '+first+'! Lanjut ke postmeeting yuk'+(m?', jam '+(+m[1])+(m[2]==='00'?'':'.'+m[2])+' ya':'')}
 /* the message, by when it is sent. now is minutes from midnight */
 function cxText(first,day,today,now,came){
  if(day>today)return 'Pagi '+first+'! Besok jam 8 RCP ya, sampe ketemu di sana';
@@ -90,3 +94,102 @@ function cxAddTicks(list,people,logs,lead){
   names.forEach(function(n){e.set[n]=1});
   (lead||[]).forEach(function(l){if(l.key&&names.indexOf(cxNorm(l.n))>-1)e.set[cxNorm(l.key)]=1})});
  return out.sort(function(a,b){return a.d<b.d?-1:1})}
+
+/* ---------- who is under who ----------
+   d: {people: cxPeople() rows, gens: [[{name,up}] newest team snapshot with hand rows, then older ones], trees: [goals tree sections, newest first],
+       rising: [{n,sp}], alias: [[name,key]], owner: [his names]}
+   A unit is one person (a couple written as one node is one). Its names come from all of these. A one-word name that nobody carries in full
+   joins a unit only when it is a whole word of exactly one. */
+function cxTeams(d){
+ var up={},at={};
+ function find(a){while(up[a]!==a)a=up[a]=up[up[a]];return a}
+ function add(n){if(!(n in up))up[n]=n;return n}
+ function join(list){list=list.filter(Boolean);list.forEach(add);list.forEach(function(n){up[find(n)]=find(list[0])})}
+ function words(n){return n.replace(/\([^)]*\)/g,' ').split(/[^A-Z0-9\u00c0-\u00de]+/).filter(Boolean)}
+ var full={},loose=[];
+ function mention(names,strong){names=names.map(cxNorm).filter(Boolean);
+  var s=names.filter(function(n){return n.indexOf(' ')>-1||strong});
+  if(s.length){join(s);names.forEach(function(n){if(s.indexOf(n)<0)loose.push([n,s[0]])})}
+  else names.forEach(function(n){loose.push([n,''])})}
+ var people=d.people||[],own=(d.owner||[]).map(cxNorm).filter(Boolean),main=(d.trees||[])[0]||[];
+ join(own);
+ (d.gens||[]).forEach(function(g){g.forEach(function(x){mention([x.name],1);if(x.up)mention([x.up],1)})});
+ (d.alias||[]).forEach(function(a){var n=cxNorm(a[0]),k=cxNorm(a[1]);if(!n||!k)return;add(k);if(n.indexOf(' ')>-1)join([k,n]);else loose.push([n,k])});
+ function walk(ns,fn,parent){(ns||[]).forEach(function(n){var me=cxNorm(n.key||n.name);fn(n,me,parent);walk(n.children,fn,me||parent)})}
+ main.forEach(function(sc){var k=cxNorm(sc.legKey);if(k){add(k);mention([k,sc.title],0)}
+  walk(sc.nodes,function(n){var key=cxNorm(n.key);if(key)add(key);mention([key,n.name,String(n.name||'').replace(/\([^)]*\)/g,' ')],0);
+   if(key&&String(n.name||'').trim().indexOf(' ')<0)loose.push([cxNorm(n.name),key])},'')});
+ people.forEach(function(p){mention(p.keys.concat([cxNorm(p.name)]),0)});
+ (d.rising||[]).forEach(function(r){mention([r.n],0);mention([r.sp],0)});
+ /* one-word names, after every full name is in */
+ var by={};Object.keys(up).forEach(function(n){words(n).forEach(function(w){var o=by[w]||(by[w]={});if(n.indexOf(' ')>-1)o[find(n)]=1})});
+ function resolve(n){n=cxNorm(n);if(!n)return '';if(n in up)return find(n);var h=Object.keys(by[n]||{}).map(find);return h.length&&h.every(function(x){return x===h[0]})?h[0]:''}
+ loose.sort(function(a,b){return !a[1]-!b[1]}).forEach(function(l){var n=l[0];
+  if(l[1]){join([l[1],n]);return}
+  if(n in up)return;
+  var h={};Object.keys(by[n]||{}).forEach(function(x){h[find(x)]=1});h=Object.keys(h);add(n);if(h.length===1)up[n]=h[0]});
+
+ /* the upline of each unit: newest genealogy, goals tree, rising, then older genealogy */
+ var par={},rank={};
+ function link(child,parent,r){var c=resolve(child),p=resolve(parent);if(!c||!p||c===p||(rank[c]!=null&&rank[c]<=r))return;par[c]=p;rank[c]=r}
+ var gens=d.gens||[];
+ (gens[0]||[]).forEach(function(x){link(x.name,x.up,0)});
+ main.forEach(function(sc){walk(sc.nodes,function(n,me,parent){link(me,parent||cxNorm(sc.legKey),1)},'')});
+ (d.rising||[]).forEach(function(r){link(r.n,r.sp,2)});
+ gens.slice(1).forEach(function(g,i){g.forEach(function(x){link(x.name,x.up,3+i)})});
+
+ var ME=own.length?find(own[0]):'',lead={},leaders=[];
+ main.forEach(function(sc){var u=resolve(sc.legKey);if(u&&u!==ME&&!lead[u]){lead[u]={name:String(sc.title||'').trim()||cxTidy(sc.legKey),key:cxNorm(sc.legKey)};leaders.push(u)}});
+ /* a node is a listed or hidden person, or a unit nobody on the list carries */
+ var unitOf={},holder={},byId={};
+ people.forEach(function(p){p.ids.forEach(function(i){byId[i]=p});
+  var names=p.keys.concat([cxNorm(p.name)]),u='';names.some(function(n){if(n.indexOf(' ')>-1&&n in up)u=find(n);return u});
+  if(!u)names.some(function(n){u=resolve(n);return u});
+  if(u===ME)u='';unitOf[p.id]=u;if(u&&(!holder[u]||(!holder[u].on&&!p.off)))holder[u]={id:p.id,on:!p.off}});
+ function node(u){return !u?'':u===ME?'me':holder[u]?'p:'+holder[u].id:'u:'+u}
+ function hand(v){if(!v)return '';if(v==='me')return 'me';if(v.indexOf('key:')===0)return node(resolve(v.slice(4)));return byId[v]?'p:'+byId[v].id:''}
+ function parent(n){if(n==='me')return '';
+  if(n.charAt(0)==='u')return node(par[n.slice(2)]);
+  var p=byId[n.slice(2)],h=hand(p.under),u=unitOf[p.id];
+  if(h&&h!==n)return h;
+  if(!u)return '';
+  /* the second name of a leader couple sits under the first */
+  return lead[u]&&holder[u].id!==p.id?'p:'+holder[u].id:node(par[u])}
+ var isLead={};leaders.forEach(function(u){isLead[node(u)]=u});
+ function chain(n){var out=[],seen={};while(n&&!seen[n]){seen[n]=1;out.push(n);if(n==='me')break;n=parent(n)}return out}
+ function teamOf(c){for(var i=0;i<c.length;i++){if(isLead[c[i]])return c[i];if(c[i]==='me')return 'me'}return 'none'}
+ function label(n){if(!n)return '';if(n==='me')return 'you';if(n.charAt(0)==='p')return byId[n.slice(2)].name;
+  var u=n.slice(2);if(lead[u])return lead[u].name;var t='';
+  main.forEach(function(sc){walk(sc.nodes,function(x,me){if(!t&&x.name&&resolve(me)===u)t=x.name},'')});
+  if(!t)gens.some(function(g){g.some(function(x){if(resolve(x.name)===u)t=cxTidy(x.name);return t});return t});
+  return t||cxTidy(u)}
+
+ var of={},members={};
+ people.forEach(function(p){var n='p:'+p.id,c=chain(n),up1=parent(n),team=teamOf(c);
+  of[p.id]={team:team,chain:c,under:!up1?'Not placed yet':up1==='me'?'Direct to you':'Under '+label(up1),up:up1,depth:0};
+  if(!p.off)(members[team]=members[team]||[]).push(p)});
+ function byName(a,b){return a.name.toUpperCase()<b.name.toUpperCase()?-1:1}
+ function order(team){
+  var list=(members[team]||[]).slice().sort(byName),inTeam={},kids={},out=[],done={};
+  list.forEach(function(p){inTeam['p:'+p.id]=p});
+  list.forEach(function(p){var c=of[p.id].chain,a='';for(var i=1;i<c.length&&c[i-1]!==team;i++)if(inTeam[c[i]]){a=c[i];break}
+   (kids[a]=kids[a]||[]).push(p)});
+  if(kids[''])kids[''].sort(function(a,b){return ('p:'+b.id===team)-('p:'+a.id===team)||byName(a,b)});
+  function go(p,depth){if(done[p.id])return;done[p.id]=1;of[p.id].depth=Math.min(depth,2);out.push(p.id);(kids['p:'+p.id]||[]).forEach(function(k){go(k,depth+1)})}
+  (kids['']||[]).forEach(function(p){go(p,0)});list.forEach(function(p){go(p,0)});return out}
+ var groups=[],seenT={};
+ function above(n){var c=chain(n);for(var i=1;i<c.length;i++)if(isLead[c[i]]&&c[i]!==n)return c[i];return ''}
+ function team(n){if(seenT[n])return;seenT[n]=1;
+  if(members[n]){var a=above(n);groups.push({key:n,name:lead[isLead[n]].name,under:a?'Under '+lead[isLead[a]].name:'',ids:order(n)})}
+  leaders.forEach(function(u){var k=node(u);if(above(k)===n)team(k)})}
+ leaders.forEach(function(u){var k=node(u);if(!above(k))team(k)});
+ leaders.forEach(function(u){team(node(u))});
+ if(members.me)groups.push({key:'me',name:'Direct to you',under:'',ids:order('me')});
+ if(members.none)groups.push({key:'none',name:'Not placed yet',under:'',ids:order('none')});
+
+ /* who can be chosen as the upline of someone: not themselves, nobody below them */
+ function choices(id){var self=id&&byId[id]?'p:'+byId[id].id:'',ok=function(n){return !self||chain(n).indexOf(self)<0},out=[];
+  people.forEach(function(p){if(!p.off&&ok('p:'+p.id))out.push({v:p.id,name:p.name})});
+  leaders.forEach(function(u){var n=node(u),h=holder[u];if((!h||!h.on)&&ok(n))out.push({v:'key:'+lead[u].key,name:lead[u].name})});
+  return [{v:'me',name:'Direct to you'}].concat(out.sort(byName))}
+ return {groups:groups,of:of,choices:choices}}

@@ -63,6 +63,7 @@ function dyBtns(ev,p,main){
  if(place)out.push('<a class="'+cls()+'" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(String(ev.loc).trim())+'">Directions</a>');
  if(link)out.push('<a class="'+cls()+'" target="_blank" rel="noopener" href="'+esc(link)+'">Join</a>');
  if(cxIsEvent(ev.t))out.push('<button class="'+cls()+'" data-cls="open">Attendance</button>');
+ else if(cxIsPost(ev.t))out.push('<button class="'+cls()+'" data-cls="open" data-v="in">Attendance</button>');
  if(p&&(p.phone||p.ig))out.push('<button class="'+cls()+'" data-dy="msg" data-v="'+esc(pid(p))+'"><span>Message '+esc(CL.bigName(p.raw))+'</span></button>');
  return out.join('')}
 function dyAskWho(M,ask,other){

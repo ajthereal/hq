@@ -42,7 +42,7 @@ Hosted on GitHub Pages. Data lives in a Google Sheet through `apps-script.gs`. W
 | `js/day-add.js` | Daylight Add screen (task, meeting, person) |
 | `js/day-team.js` | Daylight Team: org goal, three calls, one circle per person |
 | `js/day-find.js` | Daylight Find: one search field over people, tasks, lists, trips, purchases, recordings; a way into the other pages |
-| `js/class-logic.js` | RCP attendance, pure rules: first fill, joining names, came from ticks or old lists, order, message text; tested |
+| `js/class-logic.js` | RCP attendance, pure rules: first fill, joining names, came from ticks or old lists, teams (who is under who), message texts; tested |
 | `js/day-class.js` | RCP attendance page (Team, Find, Today; a link on Monitoring in the old look). Sheet tabs `classpeople` and `classlog`; old `teamdata` mtg rows are read only |
 | `js/boot.js` | start-up, new day reload, new version notice |
 

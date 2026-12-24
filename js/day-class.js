@@ -3,7 +3,7 @@
 var CLP=[],CLG=[];try{CLP=JSON.parse(localStorage.getItem('hq-clpeople')||'[]');CLG=JSON.parse(localStorage.getItem('hq-cllog')||'[]')}catch(e){}
 XT.classpeople=['hq-clpeople',function(){return CLP},function(r){CLP=r}];
 XT.classlog=['hq-cllog',function(){return CLG},function(r){CLG=r}];
-var CLS={day:'',from:'today',fromTT:'Focus',q:'',sel:'',hidden:false,ord:null};
+var CLS={day:'',from:'today',fromTT:'Focus',q:'',sel:'',hidden:false,f:'all',keep:{}};
 
 /* ---------- data ---------- */
 function clsToday(){return isoOf(TD)}
@@ -21,7 +21,7 @@ function clsFill(){
  brs=brs.filter(function(b){var base=b.key.replace(/\s*\(\s*LT\s*\)/i,'').trim();return base===b.key||!have[base]});
  var rows=cxFill({brs:brs,lead:LEAD.filter(function(m){return m.n!=='AJ'}).map(function(m){return {n:m.n,key:LKEY[m.n]||''}}),tree:tree,rec:cxRec(TDATA),skip:skip});
  if(!rows.length)return;
- CLP=rows;saveX('classpeople')}
+ CLP=rows;clsSavePeople()}
 function clsModel(){
  clsFill();
  var rec=cxRec(TDATA),logs=cxLogs(CLG,'rcp'),people=cxPeople(CLP);
@@ -37,6 +37,20 @@ function clsSummary(){
  if(n)return n+' of '+M.on.length+' today';
  return clsHasClass(day,M)?'Not taken today':'No class today'}
 function clsTeamRow(){return '<button class="cls-entry" data-cls="open"><b>RCP attendance</b><span>'+esc(clsSummary())+'</span></button>'}
+/* who is under who, from the genealogy (newest team snapshot and the rows added by hand), the goals tree and the rising list */
+function clsTeams(M){
+ var keep=MONPICK,now=[];MONPICK='';try{now=genX()}finally{MONPICK=keep}
+ function team(rows){var id={};rows.forEach(function(n){id[n.id]=n});
+  return rows.filter(function(n){return n.tree==='team'}).map(function(n){return {name:n.name,up:id[n.parent]?id[n.parent].name:n.hand?n.sp:''}})}
+ var snaps={},gens=[team(now)];
+ GENALL.forEach(function(r){if(r.tree==='team')(snaps[r.snap]=snaps[r.snap]||[]).push(r)});
+ Object.keys(snaps).sort().reverse().slice(1).forEach(function(s){gens.push(team(snaps[s]))});
+ var trees=[],alias=[],walk=function(ns){(ns||[]).forEach(function(n){if(n.key&&n.name)alias.push([n.name,n.key]);walk(n.children)})};
+ TDATA.filter(function(r){return r.type==='mon'&&r.scope==='tree'}).sort(function(a,b){return String(a.period)<String(b.period)?1:-1}).forEach(function(r){
+  var t=jparse(r.note,null);if(t&&t.sections){trees.push(t.sections);t.sections.forEach(function(sc){walk(sc.nodes)})}});
+ LEAD.forEach(function(m){if(m.n!=='AJ'&&LKEY[m.n])alias.push([m.n,LKEY[m.n]])});
+ var R=risRows(),rising=[];Object.keys(R).sort().reverse().forEach(function(mo){rising=rising.concat(R[mo])});
+ return cxTeams({people:M.all,gens:gens,trees:trees,rising:rising,alias:alias,owner:[LKEY['AJ']||'','AJ']})}
 /* used by mtgData in monitoring.js */
 function clsMtg(o){
  var logs=cxLogs(CLG,'rcp');
@@ -45,30 +59,34 @@ function clsMtg(o){
  return o.rcp.length}
 
 /* ---------- open and leave ---------- */
-function clsOpen(){
+function clsOpen(f){
  if(tab!=='class'){CLS.from=tab;CLS.fromTT=teamTab}
  document.querySelectorAll('.sheet-bg').forEach(function(x){x.remove()});
  var M=clsModel(),t=clsToday();
- CLS.day=clsHasClass(t,M)?t:clsStep(t,-1,M)||t;CLS.q='';CLS.sel='';CLS.hidden=false;CLS.ord=null;
+ CLS.day=clsHasClass(t,M)?t:clsStep(t,-1,M)||t;CLS.q='';CLS.sel='';CLS.hidden=false;CLS.f=f||'all';CLS.keep={};
  tab='class';SC.scrollTop=0;if(typeof DY!=='undefined')DY.html='';render()}
 function clsBack(){tab=CLS.from==='class'?'today':CLS.from;teamTab=CLS.fromTT;SC.scrollTop=0;if(typeof DY!=='undefined')DY.html='';render()}
 
 /* ---------- drawing ---------- */
-/* the order is fixed when the page opens, so a tick never moves a row */
-function clsOrder(M){
- var list=M.on.map(function(p){return {p:p,s:cxStats(p,CLS.day,M.dates,M.rec,M.logs)}}),fresh=cxOrder(list),O=CLS.ord;
- if(!O||O.day!==CLS.day||!O.fixed)CLS.ord=O={day:CLS.day,list:fresh,fixed:clsLoaded()||!navigator.onLine||!inGrace()};
- else fresh.forEach(function(f){if(!O.list.some(function(x){return x.id===f.id})){var i=O.list.length;while(i&&O.list[i-1].g!==f.g)i--;O.list.splice(i||O.list.length,0,f)}});
- var by={};list.forEach(function(x){by[x.p.id]=x});
- return O.list.filter(function(x){return by[x.id]}).map(function(x){return {p:by[x.id].p,s:by[x.id].s,g:x.g}})}
-function clsRow(M,x){
- var p=x.p,came=cxCame(p,CLS.day,M.rec,M.logs),rem=cxReminded(p,CLS.day,M.logs),line=(rem?'Reminded '+rem+'. ':'')+cxLine(x.s,p.added,CLS.day);
- return '<li class="cls-row'+(CLS.sel===p.id&&wide()?' sel':'')+'" data-n="'+esc((p.name+' '+p.keys.join(' ')).toLowerCase())+'"'+(clsMatch(p)?'':' hidden')+'>'+
+function clsRow(M,p,depth){
+ var day=CLS.day,came=cxCame(p,day,M.rec,M.logs),rem=cxReminded(p,day,M.logs),post=cxStamp(p,day,M.logs,'post'),s=cxStats(p,day,M.dates,M.rec,M.logs),
+  line=(post?'Asked to postmeeting '+post+'. ':'')+(rem?'Reminded '+rem+'. ':'')+cxLine(s,p.added,day);
+ return '<li class="cls-row'+(depth?' d'+depth:'')+(CLS.sel===p.id&&wide()?' sel':'')+'" data-n="'+esc((p.name+' '+p.keys.join(' ')).toLowerCase())+'"'+(clsMatch(p)?'':' hidden')+'>'+
   '<button class="cls-tick" data-cls="tick" data-v="'+esc(p.id)+'" aria-pressed="'+came+'" aria-label="Joined: '+esc(p.name)+'"><span>'+dySvg('check',18,2.8)+'</span></button>'+
-  '<button class="cls-who" data-cls="who" data-v="'+esc(p.id)+'"><b>'+esc(p.name)+'</b><small>'+esc(line)+'</small></button>'+
+  '<button class="cls-who" data-cls="who" data-v="'+esc(p.id)+'"><b>'+esc(p.name)+'</b><small'+(cxCare(s)?' class="care"':'')+'>'+esc(line)+'</small></button>'+
   '<button class="cls-msg" data-cls="msg" data-v="'+esc(p.id)+'" aria-label="Message '+esc(p.name)+'">'+dySvg('chat',22)+'</button></li>'}
 function clsMatch(p){var q=CLS.q.trim().toLowerCase();return !q||(p.name+' '+p.keys.join(' ')).toLowerCase().indexOf(q)>-1}
-var CLS_HEAD={miss:'Missed last time',never:'Not joined yet',last:'Came last time'};
+/* the teams in order. A row ticked or unticked under a filter stays until he taps a filter or leaves the day */
+function clsList(M,came){
+ var by={},f=CLS.f,T=clsTeams(M),h='';M.on.forEach(function(p){by[p.id]=p});
+ T.groups.forEach(function(g){
+  var n=g.ids.filter(function(id){return came[id]}).length,
+   rows=g.ids.filter(function(id){return f==='all'||CLS.keep[id]||(f==='in')===!!came[id]});
+  if(!rows.length)return;
+  h+='<section class="cls-team"><h2 class="cls-g"><span>'+esc(g.name)+(g.under?'<small>'+esc(g.under)+'</small>':'')+'</span><em>'+n+' of '+g.ids.length+'</em></h2>'+
+   (g.key==='none'?'<p class="cls-note">Tap a name to choose who they are under.</p>':'')+
+   '<ul class="cls-list">'+rows.map(function(id){return clsRow(M,by[id],T.of[id].depth)}).join('')+'</ul></section>'});
+ return h||'<p class="cls-empty">'+(f==='in'?'Nobody joined yet':'Everyone joined')+'</p>'}
 function clsPage(){
  var M=clsModel(),t=clsToday();if(!CLS.day)CLS.day=t;
  var day=CLS.day,d=dn(day),x=dateOf(d),prev=clsStep(day,-1,M),next=clsStep(day,1,M);
@@ -82,27 +100,29 @@ function clsPage(){
    !clsLoaded()?(inGrace()?['Loading the class list','This needs your Sheet the first time.','']:['The class list did not load','HQ could not read your Sheet. Check the connection and try again.','<button class="cls-b" data-cls="retry">Try again</button>']):
    ['No names yet','Upload the Genealogy PDF to fill this list, or add people one by one.','<button class="cls-b" data-cls="add">Add someone</button>'];
   return h+emptyCard(why[0],why[1],why[2])+'</div></div>'}
- var rows=clsOrder(M),came=rows.filter(function(r){return cxCame(r.p,day,M.rec,M.logs)}).length;
- h+='<p class="cls-big" role="status">'+(came?came+' of '+rows.length+' joined':rows.length+(rows.length===1?' person':' people'))+'</p>';
+ var came={},n=0,all=M.on.length;M.on.forEach(function(p){if(cxCame(p,day,M.rec,M.logs)){came[p.id]=1;n++}});
+ h+='<p class="cls-big" role="status">'+(n?n+' of '+all+' joined':all+(all===1?' person':' people'))+'</p>';
  if(day<t||(day===t&&dyNow()>=540)){
-  var rem=rows.filter(function(r){return cxReminded(r.p,day,M.logs)}),j=rem.filter(function(r){return cxCame(r.p,day,M.rec,M.logs)}).length;
+  var rem=M.on.filter(function(p){return cxReminded(p,day,M.logs)}),j=rem.filter(function(p){return came[p.id]}).length;
   h+='<p class="cls-after">'+(rem.length?'You reminded '+rem.length+', '+j+' joined':'')+'</p>'}
- if(rows.length>15)h+='<input class="cls-q" id="clsq" type="search" placeholder="Find a name" aria-label="Find a name" autocomplete="off" autocorrect="off" enterkeyhint="search" value="'+esc(CLS.q)+'">';
- var g='';
- rows.forEach(function(r){if(r.g!==g){h+=(g?'</ul>':'')+'<h2 class="cls-g">'+CLS_HEAD[r.g]+'</h2><ul class="cls-list">';g=r.g}h+=clsRow(M,r)});
- if(g)h+='</ul>';
+ h+='<div class="cls-f" role="group" aria-label="Show">'+[['all','All',all],['in','Joined',n],['out','Not joined',all-n]].map(function(b){return '<button data-cls="filter" data-v="'+b[0]+'" aria-pressed="'+(CLS.f===b[0])+'">'+b[1]+' '+b[2]+'</button>'}).join('')+'</div>';
+ if(all>15)h+='<input class="cls-q" id="clsq" type="search" placeholder="Find a name" aria-label="Find a name" autocomplete="off" autocorrect="off" enterkeyhint="search" value="'+esc(CLS.q)+'">';
+ if(CLS.f==='in'&&day===t){var asked=M.on.filter(function(p){return came[p.id]&&cxStamp(p,day,M.logs,'post')}).length;
+  if(asked)h+='<p class="cls-asked">Asked '+asked+' of '+n+' to the postmeeting</p>'}
+ h+=clsList(M,came);
  h+='<button class="cls-b cls-add" data-cls="add">Add someone</button>';
  if(M.off.length)h+='<button class="cls-link" data-cls="hidden" aria-expanded="'+CLS.hidden+'">'+(CLS.hidden?'Hide them again':'Show '+M.off.length+' hidden')+'</button>'+
   (CLS.hidden?'<ul class="cls-list">'+M.off.map(function(p){return '<li class="cls-off"><span>'+esc(p.name)+'</span><button class="cls-link" data-cls="on" data-v="'+esc(p.id)+'">Bring back</button></li>'}).join('')+'</ul>':'');
  h+='</div>';
- if(wide()){var s=CLS.sel&&clsFind(M,CLS.sel);h+='<div class="cls-pane">'+(s&&!s.off?clsDetail(M,s):'<p class="cls-hint">Tap a name to see their last classes.</p>')+'</div>'}
+ if(wide()){var sel=CLS.sel&&clsFind(M,CLS.sel);h+='<div class="cls-pane">'+(sel&&!sel.off?clsDetail(M,sel):'<p class="cls-hint">Tap a name to see their last classes.</p>')+'</div>'}
  return h+'</div>'}
-/* headings with nothing under them step aside while searching */
+/* teams with nobody left step aside while searching */
 function clsSearch(){
  var q=CLS.q.trim().toLowerCase();
  document.querySelectorAll('.cls-row').forEach(function(li){li.hidden=!!q&&li.dataset.n.indexOf(q)<0});
- document.querySelectorAll('.cls-g').forEach(function(h){h.hidden=!h.nextElementSibling.querySelector('.cls-row:not([hidden])')})}
-document.addEventListener('input',function(e){if(e.target.id==='clsq'){CLS.q=e.target.value;clsSearch()}});
+ document.querySelectorAll('.cls-team').forEach(function(s){s.hidden=!s.querySelector('.cls-row:not([hidden])')})}
+document.addEventListener('input',function(e){if(e.target.id==='clsq'){CLS.q=e.target.value;clsSearch()}
+ else if(e.target.id==='clsuq'){var q=e.target.value.trim().toLowerCase();e.target.closest('.sheet').querySelectorAll('.cls-list li').forEach(function(li){li.hidden=li.textContent.toLowerCase().indexOf(q)<0})}});
 function clsDraw(){render(true);if(CLS.q)clsSearch()}
 
 /* one person: last 10 classes, number, name, and the two ways off the list */
@@ -111,6 +131,7 @@ function clsDetail(M,p){
  var dots=upto.slice(-10).map(function(d){var c=cxCame(p,d,M.rec,M.logs),x=dateOf(dn(d));
   return '<li role="img" aria-label="'+x.getUTCDate()+' '+RMN[x.getUTCMonth()]+', '+(c?'came':'did not come')+'"><i class="'+(c?'on':'')+'"></i><span aria-hidden="true">'+x.getUTCDate()+'<br>'+MON[x.getUTCMonth()]+'</span></li>'}).join('');
  return '<div class="cls-detail" data-id="'+v+'"><h3>'+esc(p.name)+'</h3>'+(upto.length?'<p>Came '+came+' of '+upto.length+'</p><ul class="cls-dots">'+dots+'</ul>':'<p>No class on record yet</p>')+
+  '<div class="cls-under"><p><small>Under</small>'+esc(clsTeams(M).of[p.id].under.replace(/^Under /,''))+'</p><button class="cls-b" data-cls="under" data-v="'+v+'">Change</button></div>'+
   '<label>WhatsApp number<span><input type="tel" class="cls-in-phone" inputmode="tel" autocomplete="off" value="'+esc(p.phone)+'" placeholder="'+(clsHqPhone(p)?'From People: '+esc(clsHqPhone(p)):'Not saved')+'"><button class="cls-b" data-cls="phone" data-v="'+v+'">Save</button></span></label>'+
   '<label>Name<span><input type="text" class="cls-in-name" autocomplete="off" value="'+esc(p.name)+'"><button class="cls-b" data-cls="rename" data-v="'+v+'">Rename</button></span></label>'+
   p.parts.map(function(q){return '<button class="cls-b" data-cls="split" data-v="'+esc(q.id)+'">Separate '+esc(q.name)+' again</button>'}).join('')+
@@ -127,29 +148,34 @@ function clsAfter(){
 /* ---------- changes ---------- */
 function clsRaw(id){return CLP.filter(function(r){return r.id===id})[0]}
 function clsSet(id,o){var r=clsRaw(id);if(r)Object.assign(r,o);return r}
-function clsSavePeople(){saveX('classpeople')}
+/* every row carries every field, so the Sheet keeps the column */
+function clsSavePeople(){CLP.forEach(function(r){if(r.under==null)r.under=''});saveX('classpeople')}
+function clsSaveLog(){CLG.forEach(function(r){if(r.post==null)r.post=''});saveX('classlog')}
 function clsStamp(){var m=dyNow();return ('0'+Math.floor(m/60)).slice(-2)+':'+('0'+m%60).slice(-2)}
 function clsLog(day,pid_){var id=day+'|rcp|'+pid_,r=CLG.filter(function(x){return x.id===id})[0];
- if(!r){r={id:id,date:day,'class':'rcp',pid:pid_,reminded:'',came:'',at:''};CLG.push(r)}
+ if(!r){r={id:id,date:day,'class':'rcp',pid:pid_,reminded:'',came:'',at:'',post:''};CLG.push(r)}
  r.at=new Date().toISOString();return r}
-function clsFix(){if(CLS.ord)CLS.ord.fixed=true}
 function clsTick(id){
  var M=clsModel(),p=clsFind(M,id);if(!p||!clsOpenForEdit())return;
- var day=CLS.day,was=cxCame(p,day,M.rec,M.logs);clsFix();
+ var day=CLS.day,was=cxCame(p,day,M.rec,M.logs);
  if(was){
   if(cxFromRec(p,day,M.rec)){toast('This one is in the attendance list already logged, so it stays ticked');return}
   p.ids.forEach(function(i){var r=M.logs[day+'|'+i];if(r&&String(r.came)==='1')clsLog(day,i).came=''})}
  else clsLog(day,p.id).came='1';
- haptic(!was);saveX('classlog');clsDraw()}
+ if(CLS.f!=='all')CLS.keep[p.id]=1;
+ haptic(!was);clsSaveLog();clsDraw()}
 /* the number to use: the one saved here, else the one person in People with the same full name */
 function clsHqPhone(p){
  var names=p.keys.concat([cxNorm(p.name)]).filter(function(n){return n.indexOf(' ')>-1}),
   hit=people.filter(function(x){return !isMerged(x)&&names.indexOf(cxNorm(x.n))>-1});
  return hit.length===1&&hit[0].phone&&hit[0].phone.length>=9?hit[0].phone:''}
+/* ticked today: the invite to the postmeeting, kept in post. Otherwise the reminder or follow-up, kept in reminded */
+function clsPostStart(day){var e=EV.filter(function(x){return cxDay(x.s)===day&&cxIsPost(x.t)})[0];return e?String(e.s).slice(11,16):''}
 function clsSend(p,phone){
- var M=clsModel(),day=CLS.day,text=cxText(p.name.split(' ')[0],day,clsToday(),dyNow(),cxCame(p,day,M.rec,M.logs));
+ var M=clsModel(),day=CLS.day,came=cxCame(p,day,M.rec,M.logs),post=came&&day===clsToday(),first=p.name.split(' ')[0],
+  text=post?cxPostText(first,clsPostStart(day)):cxText(first,day,clsToday(),dyNow(),came);
  var a=document.createElement('a');a.href='https://wa.me/'+phone+(text?'?text='+encodeURIComponent(text):'');a.target='_blank';a.rel='noopener';document.body.appendChild(a);a.click();a.remove();
- clsFix();clsLog(day,p.id).reminded=clsStamp();saveX('classlog');clsDraw()}
+ clsLog(day,p.id)[post?'post':'reminded']=clsStamp();clsSaveLog();clsDraw()}
 function clsMessage(id){
  var p=clsFind(clsModel(),id);if(!p||!clsOpenForEdit())return;
  var phone=normPhone(p.phone);if(phone.length<9)phone=clsHqPhone(p);
@@ -173,22 +199,39 @@ function clsHide(id){
  toastU(p.name+' is off the list',function(){clsSet(p.id,{off:''});clsSavePeople();clsDraw()})}
 function clsAddSheet(){
  if(!clsOpenForEdit())return;
- clsSheet('<h3>Add someone</h3><input type="text" class="cls-new-name" autocomplete="off" aria-label="Name" placeholder="Name"><input type="tel" class="cls-new-phone" inputmode="tel" autocomplete="off" aria-label="WhatsApp number" placeholder="WhatsApp number, if you have it"><button class="cls-b main" data-cls="addsave">Add</button>')}
-function clsAdd(name,phone){
+ var opts=clsTeams(clsModel()).choices('').map(function(c){return '<option value="'+esc(c.v)+'">'+esc(c.name)+'</option>'}).join('');
+ clsSheet('<h3>Add someone</h3><input type="text" class="cls-new-name" autocomplete="off" aria-label="Name" placeholder="Name"><input type="tel" class="cls-new-phone" inputmode="tel" autocomplete="off" aria-label="WhatsApp number" placeholder="WhatsApp number, if you have it"><select class="cls-new-under" aria-label="Under who"><option value="">Under who, if you know</option>'+opts+'</select><button class="cls-b main" data-cls="addsave">Add</button>')}
+function clsAdd(name,phone,under){
  var n=cxNorm(name);if(!n){toast('Write a name first');return}
  var p=clsModel().all.filter(function(q){return cxNorm(q.name)===n||q.keys.indexOf(n)>-1})[0];
  if(p&&!p.off){toast(p.name+' is already on the list');return}
  if(phone){phone=clsGoodPhone(phone);if(!phone)return}
- if(p)clsSet(p.id,phone?{off:'',phone:phone}:{off:''});
- else CLP.push({id:cxId(n+'|'+Date.now()),name:name.trim().replace(/\s+/g,' '),keys:JSON.stringify([n]),phone:phone||'',off:'',added:clsToday()});
+ if(p){clsSet(p.id,phone?{off:'',phone:phone}:{off:''});if(under)clsSet(p.id,{under:under})}
+ else CLP.push({id:cxId(n+'|'+Date.now()),name:name.trim().replace(/\s+/g,' '),keys:JSON.stringify([n]),phone:phone||'',off:'',added:clsToday(),under:under||''});
  clsSavePeople();haptic(true);document.querySelectorAll('.sheet-bg').forEach(function(x){x.remove()});clsDraw();toast((p?p.name:name.trim())+' is on the list')}
+
+/* ---------- under who ---------- */
+function clsUnderPick(id){
+ var M=clsModel(),p=clsFind(M,id);if(!p||!clsOpenForEdit())return;
+ clsSheet('<h3>Who is '+esc(p.name)+' under?</h3><input type="search" id="clsuq" placeholder="Find a name" aria-label="Find a name" autocomplete="off" autocorrect="off"><ul class="cls-list">'+
+  clsTeams(M).choices(p.id).map(function(c){return '<li><button class="cls-pick" data-cls="setunder" data-v="'+esc(c.v)+'" data-k="'+esc(p.id)+'">'+esc(c.name)+'</button></li>'}).join('')+'</ul>')}
+function clsSetUnder(id,v){
+ var p=clsFind(clsModel(),id);if(!p)return;
+ var was=p.ids.map(function(i){return [i,(clsRaw(i)||{}).under||'']});
+ p.ids.forEach(function(i){clsSet(i,{under:i===p.id?v:''})});clsSavePeople();haptic(true);
+ var redraw=function(){document.querySelectorAll('.sheet-bg').forEach(function(x){x.remove()});clsDraw();
+  if(!wide()&&tab==='class'){var M=clsModel(),q=clsFind(M,id);if(q&&!q.off)clsSheet(clsDetail(M,q))}};
+ redraw();toastU('Saved for '+p.name,function(){was.forEach(function(w){clsSet(w[0],{under:w[1]})});clsSavePeople();redraw()})}
 
 /* ---------- taps ---------- */
 var CLSACT={
- open:function(){clsOpen()},
+ open:function(v){clsOpen(v)},
  back:function(){clsBack()},
  retry:function(){pullTasks(1);clsDraw()},
- day:function(v){if(!v)return;CLS.day=v;CLS.ord=null;SC.scrollTop=0;clsDraw()},
+ day:function(v){if(!v)return;CLS.day=v;CLS.keep={};SC.scrollTop=0;clsDraw()},
+ filter:function(v){CLS.f=v;CLS.keep={};clsDraw()},
+ under:function(v){document.querySelectorAll('.sheet-bg').forEach(function(x){x.remove()});clsUnderPick(v)},
+ setunder:function(v,el){clsSetUnder(el.dataset.k,v)},
  tick:function(v){clsTick(v)},
  msg:function(v){clsMessage(v)},
  who:function(v){var M=clsModel(),p=clsFind(M,v);if(!p)return;if(wide()){CLS.sel=p.id;clsDraw()}else clsSheet(clsDetail(M,p))},
@@ -208,5 +251,5 @@ var CLSACT={
  on:function(v){clsSet(v,{off:''});clsSavePeople();haptic(false);clsDraw()},
  hidden:function(){CLS.hidden=!CLS.hidden;clsDraw()},
  add:function(){clsAddSheet()},
- addsave:function(v,el){var s=el.closest('.sheet');clsAdd(s.querySelector('.cls-new-name').value,s.querySelector('.cls-new-phone').value.trim())}};
+ addsave:function(v,el){var s=el.closest('.sheet');clsAdd(s.querySelector('.cls-new-name').value,s.querySelector('.cls-new-phone').value.trim(),s.querySelector('.cls-new-under').value)}};
 document.addEventListener('click',function(e){var el=e.target.closest('[data-cls]');if(el&&CLSACT[el.dataset.cls])CLSACT[el.dataset.cls](el.dataset.v,el)});

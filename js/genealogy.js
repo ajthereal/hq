@@ -5,7 +5,7 @@ var SIDE=[['Every day',[['today','tasks','Today'],['work','users','People'],['te
 /* ---------- genealogy: read-only view of the Genealogy page (Sheet tab treenodes, newest snapshot). Laid out like Nu Skin's Group and Team reports ---------- */
 var GENALL=[],GEN=[],GTAB='team',GOPEN={},GQ='',GVOL=false,GPAST=false;
 try{GEN=JSON.parse(localStorage.getItem('hq-gen')||'[]')}catch(e){}
-function pullGen(){if(!CFG.url)return;getTab('treenodes').then(function(j){if(j.error||!j.rows||!j.rows.length)return;var rows=j.rows.filter(function(r){return r.snap&&r.id});if(!rows.length)return;GENALL=rows;var lastBy={};rows.forEach(function(r){lastBy[r.tree]=r.snap});GEN=rows.filter(function(r){return r.snap===lastBy[r.tree]});try{localStorage.setItem('hq-gen',JSON.stringify(GEN))}catch(e){}if(!document.querySelector('.sheet-bg')&&tab==='team'&&teamTab==='Genealogy'&&!GQ)renderBg()}).catch(function(){})}
+function pullGen(){if(!CFG.url)return;getTab('treenodes').then(function(j){if(j.error||!j.rows||!j.rows.length)return;var rows=j.rows.filter(function(r){return r.snap&&r.id});if(!rows.length)return;GENALL=rows;var lastBy={};rows.forEach(function(r){lastBy[r.tree]=r.snap});GEN=rows.filter(function(r){return r.snap===lastBy[r.tree]});try{localStorage.setItem('hq-gen',JSON.stringify(GEN))}catch(e){}if(!document.querySelector('.sheet-bg')&&(tab==='class'||tab==='team'&&teamTab==='Genealogy'&&!GQ))renderBg()}).catch(function(){})}
 /* GEN is the newest snapshot. When a month is picked, use each tree's last snapshot up to the end of that month (snap ids are s+yyyymmddhhmm). */
 function genBase(){
  if(!MONPICK||!GENALL.length)return GEN;

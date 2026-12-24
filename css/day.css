@@ -361,10 +361,25 @@ html.dayon #frame.day{
 #frame .cls-h{margin:4px 0 0;font-size:18px;line-height:24px;font-weight:600;letter-spacing:0;color:var(--mute)}
 .cls-big{margin:4px 0 0;font-size:38px;line-height:44px;font-weight:600;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
 .cls-after{margin:2px 0 0;min-height:22px;font-size:16px;line-height:22px;color:var(--mute)}
-.cls input,.cls-sh input{width:100%;min-width:0;height:48px;padding:0 16px;border:0;border-radius:14px;background:var(--card2);color:var(--ink);font-size:17px}
+.cls input,.cls-sh input,.cls-sh select{width:100%;min-width:0;height:48px;padding:0 16px;border:0;border-radius:14px;background:var(--card2);color:var(--ink);font-size:17px}
 .cls .cls-q{margin-top:12px}
-.cls-g{margin:20px 0 2px;font-size:15px;line-height:20px;font-weight:600;letter-spacing:0;color:var(--mute)}
-.cls-g[hidden],.cls-row[hidden]{display:none}
+.cls-sh select{font-family:inherit}
+.cls-f{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:10px}
+.cls .cls-f button{min-width:0;min-height:44px;padding:0;border-radius:22px;background:var(--card2);white-space:nowrap;font-size:min(15px,4vw);font-weight:600;font-variant-numeric:tabular-nums}
+.cls .cls-f button[aria-pressed="true"]{background:var(--ink);color:var(--bg)}
+.day .cls .cls-f button[aria-pressed="true"]{color:var(--d-page)}
+.cls-asked{margin:14px 0 0;font-size:16px;line-height:22px;font-weight:600}
+.cls-empty{margin:24px 0 0;font-size:18px;color:var(--mute)}
+.cls-team{margin-top:14px}
+/* headings stay under the status bar while their team scrolls by */
+.cls-g{position:sticky;top:calc(var(--sat,env(safe-area-inset-top,0px)) + 8px);z-index:1;display:flex;justify-content:space-between;align-items:flex-end;gap:12px;margin:0;padding:6px 0 4px;background:var(--bg);border-bottom:1px solid var(--mute);font-size:17px;line-height:22px;font-weight:600;letter-spacing:0;color:var(--ink)}
+.day .cls-g{background:var(--d-page)}
+.cls-g::before{content:'';position:absolute;left:0;right:0;bottom:100%;height:8px;background:inherit}
+.cls-g span{min-width:0;overflow-wrap:anywhere}
+.cls-g small{display:block;font-size:14px;line-height:18px;font-weight:400;color:var(--mute)}
+.cls-g em{flex:none;font-size:15px;font-style:normal;font-weight:400;color:var(--mute);font-variant-numeric:tabular-nums}
+.cls-note{margin:6px 0 0;font-size:14px;color:var(--mute)}
+.cls-team[hidden],.cls-row[hidden],.cls-sh li[hidden]{display:none}
 .cls ul,.cls-sh ul{margin:0;padding:0;list-style:none}
 .cls-row{display:flex;align-items:center;gap:6px;min-height:60px;border-bottom:1px solid var(--line)}
 .cls-row.sel{box-shadow:inset 0 -2px 0 var(--ink)}
@@ -377,6 +392,13 @@ html.dayon #frame.day{
 .cls-who{flex:1;min-width:0;min-height:52px;padding:6px 0;text-align:left}
 .cls-who b{display:block;font-size:19px;line-height:24px;font-weight:600;overflow-wrap:anywhere}
 .cls-who small{display:block;font-size:14px;line-height:19px;color:var(--mute)}
+.cls-who small.care{color:var(--ink)}
+.cls-row.d1{padding-left:20px}
+.cls-row.d2{padding-left:40px}
+.cls-under{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.cls-under p{min-width:0;overflow-wrap:anywhere}
+.cls-under small{display:block;font-size:14px;color:var(--mute)}
+.cls-under .cls-b{width:auto}
 .cls-msg{display:grid;place-items:center;flex:none;width:48px;height:48px;border-radius:24px;background:var(--card2)}
 .cls-b{display:flex;align-items:center;justify-content:center;width:100%;min-height:48px;padding:6px 16px;border-radius:24px;font-size:17px;font-weight:600;box-shadow:inset 0 0 0 1.6px var(--ink);flex:none}
 .cls-sh .cls-b.main{background:var(--ink);color:var(--card);box-shadow:none}

@@ -350,14 +350,14 @@ html.dayon #frame.day{
 .cls-entry span{font-size:16px;color:var(--mute)}
 .cls-old{display:inline-flex;align-items:center;min-height:44px;font-size:15px;font-weight:600;text-decoration:underline;text-underline-offset:4px;color:var(--ink)}
 #frame.day .app.dy-class-app{max-width:none;padding:0 0 calc(var(--navh) + 24px)}
-#frame.day .dy-class-app .cls{padding:var(--sat) 20px 0}
+#frame.day .dy-class-app .cls{padding:calc(var(--sat) + 16px) 20px 0}
 .cls-top{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:52px}
 .cls button,.cls-sh button{color:var(--ink)}
 .cls-back{display:inline-flex;align-items:center;gap:2px;min-height:44px;margin-left:-6px;font-size:17px;font-weight:600}
 .cls-step{display:flex;align-items:center}
 .cls-step button{display:grid;place-items:center;min-width:44px;min-height:44px}
 .cls-step button:disabled{opacity:.25}
-.cls-step .cls-today{padding:0 8px;font-size:16px;font-weight:600;text-decoration:underline;text-underline-offset:4px}
+.cls-step .cls-today{padding:0 8px;font-size:16px;font-weight:600;white-space:nowrap;text-decoration:underline;text-underline-offset:4px}
 #frame .cls-h{margin:4px 0 0;font-size:18px;line-height:24px;font-weight:600;letter-spacing:0;color:var(--mute)}
 .cls-big{margin:4px 0 0;font-size:38px;line-height:44px;font-weight:600;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
 .cls-after{margin:2px 0 0;min-height:22px;font-size:16px;line-height:22px;color:var(--mute)}

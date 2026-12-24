@@ -74,7 +74,7 @@ function clsPage(){
  var day=CLS.day,d=dn(day),x=dateOf(d),prev=clsStep(day,-1,M),next=clsStep(day,1,M);
  var backTo={team:'Team',find:'Find',today:'Today'}[CLS.from]||'Back';
  var h='<div class="cls"><div class="cls-col"><div class="cls-top"><button class="cls-back" data-cls="back">'+dySvg('left',20,2)+backTo+'</button><span class="cls-step">'+
-  (day!==t?'<button class="cls-today" data-cls="day" data-v="'+t+'">Today</button>':'')+
+  (day!==t?'<button class="cls-today" data-cls="day" data-v="'+t+'">Back to today</button>':'')+
   '<button data-cls="day" data-v="'+prev+'" aria-label="Earlier class"'+(prev?'':' disabled')+'>'+dySvg('left',22,2)+'</button><button data-cls="day" data-v="'+next+'" aria-label="Later class"'+(next?'':' disabled')+'>'+dySvg('right',22,2)+'</button></span></div>'+
   '<h1 class="cls-h">RCP, '+WD[wdOf(d)]+' '+x.getUTCDate()+' '+RMN[x.getUTCMonth()]+'</h1>';
  if(!M.all.length){

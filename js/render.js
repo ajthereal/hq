@@ -4,12 +4,14 @@ var PGRP=['work','people','lists'];
 function navOn(k){return tab===k||(k==='work'&&PGRP.indexOf(tab)>-1)||(k==='more'&&!wide()&&['trips','health','recordings','stock'].indexOf(tab)>-1)}
 function gseg(){return segc([['work','Focus'],['people','My group'],['lists','Lists']],tab,'data-tab','People views')}
 function renderNav(){
+ if(typeof dyOn==='function'&&dyOn()){dyNav();return}
  var late=lateTasks().length,n=$('#nav');
  if(wide()){
   n.innerHTML='<div class="side"><div class="brand">HQ</div>'+SIDE.map(function(g){return '<div class="grp">'+g[0]+'</div>'+g[1].map(function(x){return '<button class="it" data-tab="'+x[0]+'"'+(navOn(x[0])?' aria-current="page"':'')+'>'+ic(x[1],20)+x[2]+(x[0]==='today'&&late?'<span class="bd">'+late+'</span>':'')+(x[0]==='chat'&&chUnreadAll()?'<span class="bd">'+chUnreadAll()+'</span>':'')+'</button>'}).join('')}).join('')+'<div class="foot" style="padding:12px 0 0"><button class="it" data-tab="more"'+(tab==='more'?' aria-current="page"':'')+'>'+ic('gear',20)+'Settings &amp; sync</button></div></div>';return}
  n.innerHTML='<div class="in"><div class="pillnav">'+NAV.map(function(x){return '<button data-tab="'+x[0]+'"'+(navOn(x[0])?' aria-current="page"':'')+'>'+ic(x[1],22)+x[2]+(x[0]==='today'&&late?'<span class="bd" aria-label="'+late+' overdue">'+late+'</span>':'')+(x[0]==='chat'&&chUnreadAll()?'<span class="bd" aria-label="'+chUnreadAll()+' unread">'+chUnreadAll()+'</span>':'')+'</button>'}).join('')+'</div></div>'}
 function render(keep){
  if(tab!=='team')MONPICK='';
+ if(typeof dyOn==='function'&&dyOn()){dyRender(keep);return}
  try{renderInner(keep)}catch(e){
   try{console.error(e)}catch(_){}
   $('#app').innerHTML='<div class="missed"><b>This screen did not load</b><p class="meta" style="margin:6px 0 0">Something in the data did not look right ('+esc(String(e&&e.message||e).slice(0,90))+'). Nothing was lost. Try another tab, or reopen HQ.</p><button class="btn" data-tab="today">Back to Today</button></div>';

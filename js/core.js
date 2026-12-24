@@ -47,7 +47,12 @@ var $=function(s){return document.querySelector(s)};
 var FR=$('#frame'),SC=$('#scroller');
 function wide(){return FR.offsetWidth>=700}
 var REDUCE=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
-function toast(m){var d=document.createElement('div');d.className='toast';d.setAttribute('role','status');d.setAttribute('aria-live','polite');d.textContent=m;FR.appendChild(d);setTimeout(function(){d.remove()},2300)}
+function toast(m){var d=document.createElement('div');d.className='toast';d.setAttribute('role','status');d.setAttribute('aria-live','polite');d.textContent=m;toastPut(d);setTimeout(function(){d.remove()},2300)}
+/* one toast at a time. One with a button (Undo) keeps its own time unless another with a button comes; a plain one then sits above it */
+function toastPut(d){
+ var btn=!!d.querySelector('button'),keep=null;
+ [].forEach.call(FR.querySelectorAll('.toast'),function(x){if(!btn&&x.querySelector('button'))keep=x;else x.remove()});
+ FR.appendChild(d);if(keep)d.style.marginBottom=(keep.offsetHeight+8)+'px'}
 function sheet(html){var b=document.createElement('div');b.className='sheet-bg';b.innerHTML='<div class="sheet" role="dialog" aria-modal="true">'+html+'</div>';b.addEventListener('click',function(e){if(e.target===b||e.target.closest('[data-close]'))b.remove()});FR.appendChild(b);return b}
 function copy(text,msg){var done=function(){toast(msg||'Copied')};if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(text).then(done,function(){toast('Press and hold the text, then copy')})}else toast('Press and hold the text, then copy')}
 

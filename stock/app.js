@@ -7,7 +7,7 @@ var SACAM='<svg viewBox="0 0 24 24" width="25" height="25" fill="none" stroke="c
 function saToday(){return isoOf(TD)}
 function saWidth(){return FR.offsetWidth}
 function saDo(a,v){return 'data-do="'+a+'"'+(v!=null?' data-v="'+esc(encodeURIComponent(v))+'"':'')}
-function saHq(){return '<a class="hq" href="../">'+ic('left',18)+'HQ</a>'}
+function saHq(){return '<a class="hq" href="../?go=find">'+ic('left',18)+'HQ</a>'}
 function saHead(title,right,cls){return '<header class="strip '+(cls||'')+'"><div>'+saHq()+'<h1>'+title+'</h1></div><span>'+right+'</span></header>'}
 function saRack(){return stkRackList(STK.bal,STK.prods,saToday())}
 function saTotal(rack){return rack.reduce(function(n,e){return n+e.total},0)}

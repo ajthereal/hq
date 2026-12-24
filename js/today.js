@@ -259,7 +259,7 @@ function statsHTML(){var st=streakN(),sp=sparkN(),m=metaTxt('');
 function topLeft(){return sel===TD?statsHTML():'<button class="pill" data-today="1">Today</button>'}
 function pgPanels(){return [sel-1,sel,sel+1].map(function(d,i){return '<div class="pg'+(i===1?' cur':'')+'">'+dayBody(d)+'</div>'}).join('')}
 function today(){
- var h='<div class="top"><div id="dtl">'+topLeft()+'</div>'+cap(capAdd('data-add="today"','Add'))+'</div>';
+ var h='<div class="top"><div id="dtl">'+topLeft()+'</div>'+cap(capAdd('data-add="today"','Add'))+'</div>'+(typeof dyOffer==='function'?dyOffer():'');
  if(wide())return h+'<div class="today-wide"><div>'+todayList()+'</div>'+(sel===TD?timeline():'')+'</div>';
  return h+'<div id="dhead">'+dayHead()+'</div><div class="pager" id="pager"><div class="ptrack" id="ptrack">'+pgPanels()+'</div></div>'}
 

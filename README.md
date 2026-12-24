@@ -35,13 +35,26 @@ Hosted on GitHub Pages. Data lives in a Google Sheet through `apps-script.gs`. W
 | `js/handlers.js` | main click and key handlers |
 | `js/chat.js` | Chat tab: threads (Leads, Meetings, Monitoring, System, Daily) read from the `notifs` tab, unread badge on the nav, Open and WhatsApp buttons |
 | `js/notify.js` | Notifications sheet (More > Settings), push sign-up on this device, deep links `?go=today`, `?go=monitoring`, `?go=person:<id>` |
+| `js/closer-logic.js` | Closer's `logic.js`, copied unchanged inside `var CL=(...)`: name matching, people to message, stage rules |
+| `js/day-logic.js` | Daylight look, pure rules (which Today screen, hour colours, how-did-it-go changes); tested |
+| `js/day.js` | Daylight look: old/new switch, shell, Today / Team / Find navigation |
+| `js/day-today.js` | Daylight Today: hero, bands, people to message, how did it go, close the day |
+| `js/day-add.js` | Daylight Add screen (task, meeting, person) |
+| `js/day-team.js` | Daylight Team: org goal, three calls, one circle per person |
+| `js/day-find.js` | Daylight Find: one search field over people, tasks, lists, trips, purchases, recordings; a way into the other pages |
 | `js/boot.js` | start-up, new day reload, new version notice |
 
 Library and Content (Studio) moved to their own apps, ajthereal/Library and ajthereal/studio. Their Sheet tabs (books, bookprog, booknotes, bookshelf, pipeline, pipelinestatus, studio) and the Apps Script parts they use stay.
 
+## Daylight look
+
+A second look, off by default. The old Today offers it ("The new HQ is ready", Try it); Find > Go back to the old HQ leaves it; `?look=day` or `?look=old` does the same. The choice is `hq-look` on the device. Styles are `css/day.css`, scoped to `html.dayon` / `#frame.day` (because `#frame` then has the class `day`, the week strip rules in `app.css` are on `button.day`). `render()` hands over to `dyRender()`; Team and Find are its own screens; the old pages (and Monitoring's sub-tabs) render as before inside the new shell with a back link. Other parts add rows to Today's To do with `DYTODO.push(function(){return [{id,text,right,tap,tick}]})` (see `js/day.js`). In both looks a new toast replaces the one on screen, except that one with Undo stays for its own time unless another Undo comes. The scripts load after `chat.js`, before `boot.js`. Font: Hanken Grotesk in `assets/fonts` (OFL).
+
+Device-only keys: `hq-day` (today's people to message), `hq-who` (your answer to "Who is it?"), `hq-went` (how a meeting went). Answers also write the people row, `touchlog`, and `evdone` (with a `note`).
+
 ## Tests
 
-`node tests/run.js` (no dependencies) runs `tests/*.test.js`: the merge guard `mgMerge` and where its base is kept (`mgbase.test.js`) in `js/sync.js` (loaded into a vm with stubbed globals), the stock logic between `STK-LOGIC-START` and `STK-LOGIC-END` in `js/stock.js`, `normPhone` in `js/people.js`, the shifted task rows, no-reply list, personal goal and date wording (`repairs.test.js`), and the CRM logic in `crm.gs` (people diff, funnel summary, widget moves) plus the helpers between `CRM-LOGIC-START` and `CRM-LOGIC-END` in `js/crm.js`. Run it before pushing a change to those files.
+`node tests/run.js` (no dependencies) runs `tests/*.test.js`: the Daylight rules in `js/day-logic.js` (`day.test.js`), the merge guard `mgMerge` and where its base is kept (`mgbase.test.js`) in `js/sync.js` (loaded into a vm with stubbed globals), the stock logic between `STK-LOGIC-START` and `STK-LOGIC-END` in `js/stock.js`, `normPhone` in `js/people.js`, the shifted task rows, no-reply list, personal goal and date wording (`repairs.test.js`), and the CRM logic in `crm.gs` (people diff, funnel summary, widget moves) plus the helpers between `CRM-LOGIC-START` and `CRM-LOGIC-END` in `js/crm.js`. Run it before pushing a change to those files.
 
 ## Sync notes
 
@@ -76,3 +89,9 @@ Every Nu Skin item is in one place: rack (mine), owed (a customer paid), lent (a
 `stock/` is Stock as its own home-screen app at /stock/ (iPhone and iPad). It is the same origin as HQ, so it uses the same saved connection (`hq-sync`), the same device copy of the stock (`hq-stock2`) and the same `stockv2` and `stockmove` calls. It loads `js/core.js` and `js/stock.js` (rules, forms, saving) and nothing else from HQ: `host.js` holds one-line copies of the few HQ functions `js/stock.js` needs (a test fails if they drift), `stock-logic.js` is the pure logic of the new screens, `app.js` the screens, `stock.css` the Daylight look. The root `sw.js` caches it (bump `V`). A new icon on iPhone starts with empty storage: in HQ use More, Copy connection for another app, then paste the line into either field. That line holds the secret code, so it never goes in a link or in the repo.
 
 Saving (both apps, `stkSend`): if the reply is lost the form locks and Try again resends the same body with the same `rid`, until the Sheet answers ok or refuses the move. Test: `tests/stockapp.test.js`.
+
+## Health app
+
+`health/` is Family Health as its own home-screen app at /health/ (iPhone and iPad), built like the Stock app: same saved connection, same device copies, same first screen. It loads HQ's `js/core.js`, `js/sync.js`, `js/tasks.js`, `js/data-who.js` and `js/health.js` (rules, ranges, forms, merge on save), `js/health-plan.js` (checkup due logic), `stock/stock-logic.js` (the connection line) and `stock/stock.css` (the Daylight base). `host.js` holds what those scripts expect from the rest of HQ, `app.js` the screens, `health.css` the health styles.
+
+Sheet tabs added (the Apps Script creates them, nothing to paste): `healthplan` (`id, pid, what, every, last, next, booked, place, note, off`, filled once by the app when empty) and `healthasks` (`id, pid, text, done`, questions for the doctor). Optional columns in `healthpeople`: `me` (1 marks "You", else the only adult man), `glasses` (1), `meds`, `allergies`, `notes`. `js/health-due.js` adds at most one health line a day to the Daylight To do. Test: `tests/healthapp.test.js`.

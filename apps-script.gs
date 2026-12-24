@@ -106,6 +106,8 @@ function tail_(n, count) {
 function json_(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
 function doGet(e) {
   try {
+    // JFam's own key (jfam.gs): opens only the tab jflog.
+    if (typeof jfGet_ === 'function') { const j = jfGet_(e); if (j) return json_(j); }
     // Funnel widget: its own key (crm.gs), or the HQ secret code. A wrong key falls through to the token check below.
     if (e.parameter.name === 'funnel' && typeof crmFunnel_ === 'function' && (crmKeyOk_(e.parameter.key) || e.parameter.token === TOKEN)) return json_(crmFunnel_());
     if (e.parameter.token !== TOKEN) return json_({ error: 'token' });
@@ -136,6 +138,8 @@ function doGet(e) {
 function doPost(e) {
   let b;
   try { b = JSON.parse(e.postData.contents); } catch (err) { return json_({ error: 'bad-request' }); }
+  // JFam's own key (jfam.gs): may only add rows to jflog.
+  if (typeof jfPost_ === 'function') { const j = jfPost_(b); if (j) return json_(j); }
   // Bao food diary (Cynthia's phone): has its own token, checked inside bao_() in food-diary.gs, so it never sees the HQ token.
   if (b.app === 'bao') { try { return json_(bao_(b)); } catch (err) { return json_({ error: 'server', message: 'Something went wrong on the sheet. It will try again.' }); } }
   // Funnel widget moves (crm.gs): the widget key or the HQ secret code.

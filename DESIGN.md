@@ -37,6 +37,7 @@ Time-of-day pastels are the color language. Everything else stays neutral.
 
 ## Daylight
 The new look (`css/day.css`). The one colour idea: the hour of the day. Everything else is neutral.
+The app icon (`icons/`) is the bands of a day.
 
 | Hour | Name | Light bg / ink / soft | Dark bg / ink / soft |
 |---|---|---|---|

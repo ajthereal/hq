@@ -152,7 +152,6 @@ html.dayon #frame.day{
 .dy-answers{display:flex;flex-direction:column;gap:10px;margin-top:24px}
 .day .dy-answers button{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:60px;padding:0 22px;border-radius:30px;background:var(--h-night-row);color:var(--h-night-ink);font-size:20px;font-weight:600;text-align:left}
 .dy-answers svg,.dy-noted span+span,.dy-noted h2{color:var(--h-night-soft)}
-.dy-draft{margin:8px 0 0;font-size:17px;line-height:25px;white-space:pre-wrap;overflow-wrap:anywhere;max-height:40vh;overflow:auto}
 .dy-done{margin:0;font-size:48px;line-height:54px;font-weight:600;letter-spacing:-.035em}
 .dy-noted{margin-top:auto;padding-top:28px}
 .dy-noted h2{margin:0 0 4px;font-size:16px;line-height:22px;font-weight:600;letter-spacing:0}

@@ -141,11 +141,8 @@ function dyClosePage(C){
  if(x){var kind=dyConsult(x.ev.t),t=dyTitle(x.ev.t),who=dyAbout(C,x.ev);
   h+='<p class="dy-lead">'+esc(kind?kind+' consult':t.kind||'Meeting')+' at '+dyClock(x.a)+'</p><h2 class="dy-name">'+esc(t.name)+'</h2><p class="dy-q">How did it go?</p>'+
    (who.ask?dyAskWho(C.M,who.ask,'New person'):'<div class="dy-answers">'+dyAnsBtns(x.ev,1)+'</div>'+dyNewLine(who));
- }else{
-  var j=jrCur();
-  if(j)h+='<p class="dy-lead">Journal for '+(dIso(j.date)===isoOf(TD)?'today':'yesterday')+'</p><p class="dy-draft">'+esc(j.draft)+'</p><div class="dy-answers"><button data-jr="ok">Save it'+dySvg('right',20,2.2)+'</button><button data-jr="edit">Edit'+dySvg('right',20,2.2)+'</button></div>';
-  else h+='<h2 class="dy-done">That was today.</h2>'}
- return h+'<div class="dy-noted">'+dyNoted(C)+'<a class="dy-talk" href="'+LOG_URL+'" target="_blank" rel="noopener">'+dySvg('mic',22)+'Talk it through with Claude instead</a></div></section>'}
+ }else h+='<h2 class="dy-done">That was today.</h2>';
+ return h+'<div class="dy-noted">'+dyNoted(C)+'<a class="dy-talk" href="'+LOG_URL+'" target="_blank" rel="noopener">'+dySvg('mic',22)+'Talk it through with Claude</a></div></section>'}
 
 /* ---------- below the bands ---------- */
 function dyHabits(){
@@ -167,10 +164,9 @@ function dyRow(tick,txt,tickLabel,right){
  return '<div class="dy-row">'+(tick?'<button class="dy-tick" '+tick+' aria-pressed="false" aria-label="Done: '+esc(tickLabel)+'"><span class="dy-ring">'+dySvg('check',16,2.6)+'</span></button>':'')+txt+(right||'')+'</div>'}
 function dyTxt(attr,text){return '<button class="dy-txt" '+attr+'>'+esc(text)+'</button>'}
 function dyMeta(s){return s?'<span class="dy-meta">'+esc(s)+'</span>':''}
-/* everything the old Today raised for today that is not a task: journal draft, birthdays, TRME check-ins, trip prep, and rows from DYTODO */
-function dyExtras(state){
- var rows='',j=state!=='close'&&jrCur();
- if(j)rows+=dyRow('',dyTxt('data-dy="journal"','Journal for '+(dIso(j.date)===isoOf(TD)?'today':'yesterday')+' to check'),'',dySvg('right',20));
+/* everything the old Today raised for today that is not a task: birthdays, TRME check-ins, trip prep, and rows from DYTODO */
+function dyExtras(){
+ var rows='';
  birthdayList().forEach(function(o){var p=o.p;
   rows+=dyRow('','<span class="dy-txt">Birthday '+(o.d===0?'today':o.d===1?'tomorrow':'in '+o.d+' days')+': '+esc(p.n)+'</span>','',p.phone||p.ig?'<button class="dy-small" data-dy="bday" data-v="'+esc(pid(p))+'">Message</button>':'')});
  if(CFG.url)chkList().forEach(function(o){var p=o.p;
@@ -181,12 +177,12 @@ function dyExtras(state){
  DYTODO.forEach(function(fn){try{(fn()||[]).forEach(function(r){DY.rows[r.id]=r;var v='data-v="'+esc(r.id)+'"';
   rows+=dyRow(r.tick?'data-dy="htick" '+v:'',r.tap?dyTxt('data-dy="htap" '+v,r.text):'<span class="dy-txt">'+esc(r.text)+'</span>',r.text,dyMeta(r.right))})}catch(e){try{console.error(e)}catch(_){}}});
  return rows}
-function dyTodo(state){
+function dyTodo(){
  var order={morning:0,afternoon:1,evening:2},now=tasks.filter(function(t){return t.day===TD&&!t.done}).sort(function(a,b){return order[a.part]-order[b.part]||String(a.at||'').localeCompare(String(b.at||''))}),
   late=lateTasks().sort(function(a,b){return a.day-b.day}),nod=tasks.filter(function(t){return t.day===null&&!t.done}),rows='';
  var leads=chUnread('leads');
  if(leads)rows+=dyRow('',dyTxt('data-dy="leads"',leads+(leads===1?' new lead':' new leads')),'',dySvg('right',20));
- rows+=dyExtras(state)+now.concat(late).map(dyTaskRow).join('');
+ rows+=dyExtras()+now.concat(late).map(dyTaskRow).join('');
  if(nod.length)rows+='<div class="dy-row"><button class="dy-txt" data-dy="nod" aria-expanded="'+DY.nod+'">No date, '+nod.length+'</button></div>'+(DY.nod?nod.map(dyTaskRow).join(''):'');
  return rows?'<h2 class="dy-h">To do</h2>'+rows:''}
 function dyEvRows(day){
@@ -196,12 +192,12 @@ function dyTomorrow(){
  return '<h2 class="dy-h">Tomorrow</h2>'+(rows||'<div class="dy-row"><span class="dy-txt">Nothing yet</span></div>')+'<label class="dy-pick">Another day<input type="date" id="dyday" aria-label="Another day" min="'+isoOf(TD-14)+'"></label>'}
 function dyBelow(C){
  var allday=evOn(TD).filter(function(x){return x.a==='1'}),ad=allday.length?'<h2 class="dy-h">All day</h2>'+allday.map(function(x){return '<div class="dy-row"><span class="dy-txt">'+esc(x.t)+'</span></div>'}).join(''):'';
- if(!wide())return '<div class="dy-below">'+dyHabits()+dyPointsBlock()+ad+dyTodo(C.plan.state)+dyTomorrow()+'</div>';
+ if(!wide())return '<div class="dy-below">'+dyHabits()+dyPointsBlock()+ad+dyTodo()+dyTomorrow()+'</div>';
  var q=C.q,wait='';
  if(C.plan.state!=='free'&&q&&q.open.length){var names=q.open.slice(0,3).map(function(x){return CL.bigName(x.p)}),more=q.open.length-names.length;
   wait='<section class="dy-waiting"><h2 class="dy-h">People to message</h2><p>'+esc(names.join(', '))+(more?' and '+more+' more':'')+'. About '+Math.max(5,Math.round(q.open.length*3/5)*5)+' minutes.</p><button data-dy="queue">Start with '+esc(names[0])+'</button></section>'}
  var hab=dyHabits();
- return '<div class="dy-below">'+dyPointsBlock()+wait+ad+dyTodo(C.plan.state)+(hab?'<h2 class="dy-h">'+dyParts()[1]+'</h2>'+hab:'')+dyTomorrow()+'</div>'}
+ return '<div class="dy-below">'+dyPointsBlock()+wait+ad+dyTodo()+(hab?'<h2 class="dy-h">'+dyParts()[1]+'</h2>'+hab:'')+dyTomorrow()+'</div>'}
 
 /* ---------- drawing ---------- */
 function dyCompute(){
@@ -319,10 +315,6 @@ DYACT.hmore=function(){DY.hmore=!DY.hmore;render(true)};
 DYACT.ttick=function(el){haptic(false);tickTrip(el.dataset.v);render(true)};
 DYACT.htap=function(el){var r=DY.rows[el.dataset.v];if(r&&r.tap)r.tap()};
 DYACT.htick=function(el){var r=DY.rows[el.dataset.v];if(r&&r.tick){haptic(false);r.tick();render(true)}};
-DYACT.journal=function(){var r=jrCur();if(!r)return;
- var s=sheet('<h3>Journal</h3><p class="dy-draft">'+esc(r.draft)+'</p><button class="dy-b main" data-dy="jok"><span>Save it</span></button><button class="dy-b" data-dy="jedit">Edit</button><button class="dy-b" data-close="1">Close</button>');s.classList.add('dy-sh')};
-DYACT.jok=function(el){var r=jrCur();if(r)jrSave(r,r.draft,function(){dyClosest(el)})};
-DYACT.jedit=function(el){dyClosest(el);jrEdit()};
 DYACT.queue=function(){DY.skip={};DY.pick='';var s=sheet(dyQueueHtml());s.classList.add('dy-sh','dy-qs')};
 DYACT.send=function(el){var p=byPid(el.dataset.v);if(p&&openWA(p,{type:'Follow-up',q:1})){DY.pick='';dyHold()}};
 DYACT.skip=function(el){DY.skip[el.dataset.v]=1;DY.pick='';dyQueueDraw()};

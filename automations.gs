@@ -30,7 +30,6 @@
 //   teamDigest      Sunday 09:13   org, legs, meetings and BR chase vs last month and the +10% target
 //   statementWatch  daily 10:15    credit card statement emails (never opens attachments)
 //   pscCoach        daily 21:10    10K PSV pace, pending list, top 3 moves
-//   journalDraft    daily 22:00    tonight's journal draft in the journaldraft tab
 //   inboxToBrain    daily 21:50    HQ inbox notes into GitHub ajthereal/Brain inbox/inbox.md
 //   brainBackup     Sunday 03:00   zip backups of three GitHub repos into Drive "Brain backups"
 //   devotion        daily 06:14    Psalm of the day, one question, one prayer prompt
@@ -41,7 +40,7 @@ const AU_TZ = 'Asia/Jakarta';
 const AU_QUIZ_ID = '1yHdiK7L0D8T37zbj6ZB-NBk6dZMbjvdrdQKgliL9ZsQ';
 const AU_URL = 'https://hq.alvacy.com/';
 const AU_PSV_SCOPE = 'PT. ALVACY HANA UTAMA';
-const AU_JOBS = ['quizLeadsSync', 'quizLeadsDigest', 'statementWatch', 'pscCoach', 'journalDraft', 'inboxToBrain', 'brainBackup', 'devotion', 'instagramNudge', 'teamNudge',
+const AU_JOBS = ['quizLeadsSync', 'quizLeadsDigest', 'statementWatch', 'pscCoach', 'inboxToBrain', 'brainBackup', 'devotion', 'instagramNudge', 'teamNudge',
   'leadChase', 'teamLeadsEvening', 'teamDigest'];
 
 // ---------- setup ----------
@@ -56,7 +55,6 @@ function automationsSetup(silent) {
   ScriptApp.newTrigger('quizLeadsDigest').timeBased().onWeekDay(ScriptApp.WeekDay.MONDAY).atHour(8).nearMinute(40).inTimezone(AU_TZ).create();
   daily('statementWatch', 10, 15);
   daily('pscCoach', 21, 10);
-  daily('journalDraft', 22, 0);
   daily('inboxToBrain', 21, 50);
   ScriptApp.newTrigger('brainBackup').timeBased().onWeekDay(ScriptApp.WeekDay.SUNDAY).atHour(3).nearMinute(0).inTimezone(AU_TZ).create();
   daily('devotion', 6, 14);
@@ -69,7 +67,7 @@ function automationsSetup(silent) {
 // 1. Deletes every trigger whose function is gone (the old Telegram inbox and digests, the follow-up push, anything else removed).
 // 2. Sets the automation and meeting brief triggers again (each setup first removes its own, so nothing doubles).
 // 3. Sends one quiet line to HQ Chat, System, with the triggers that are now scheduled.
-const AU_GONE = ['tgInbox', 'tgMorning', 'tgMidday', 'tgEvening', 'hqFollowupPush'];
+const AU_GONE = ['tgInbox', 'tgMorning', 'tgMidday', 'tgEvening', 'hqFollowupPush', 'journalDraft'];
 function hqAuditSetup() {
   const g = typeof globalThis !== 'undefined' ? globalThis : this, gone = [];
   ScriptApp.getProjectTriggers().forEach(t => {
@@ -484,43 +482,6 @@ function au_pscCoach_() {
   });
   if (age >= 2) lines.push('Team data is ' + age + ' days old — upload today\'s Genealogy PDF in HQ');
   au_chat_('psv', 'daily', 'PSV coach', lines.join('\n'), false, '?go=chat:daily');
-}
-
-// ---------- 5. journal draft ----------
-function journalDraft() { au_run_('journalDraft', au_journalDraft_); }
-function au_journalDraft_() {
-  const today = au_today_(), yest = au_iso_(au_dn_(today) - 1);
-  const js = sh_('journaldraft'), H = ['date', 'status', 'draft', 'final', 'updated'];
-  if (js.getLastRow() < 1) js.getRange(1, 1, 1, H.length).setValues([H]);
-  const lock = LockService.getScriptLock(); lock.waitLock(30000);
-  try {
-    const v = js.getDataRange().getValues(), hd = v[0].map(String), ci = k => hd.indexOf(k);
-    if (ci('date') < 0 || ci('status') < 0 || ci('draft') < 0) throw new Error('journaldraft tab has no date/status/draft header');
-    const stamp = au_fmt_(new Date(), 'yyyy-MM-dd HH:mm');
-    // yesterday still a draft: mark unconfirmed
-    for (let i = 1; i < v.length; i++) if (au_dayOf_(v[i][ci('date')]) === yest && String(v[i][ci('status')]).trim() === 'draft') {
-      au_setCell_(js, i + 1, ci('status') + 1, 'unconfirmed'); if (ci('updated') > -1) au_setCell_(js, i + 1, ci('updated') + 1, stamp);
-    }
-    if (v.slice(1).some(r => au_dayOf_(r[ci('date')]) === today)) return;
-    const ppl = read_('people'), byId = {}; ppl.forEach(p => { if (p.id) byId[p.id] = p; });
-    const nm = id => { const p = byId[id]; return String((p && p.name) || id || '').trim(); };
-    const met = CalendarApp.getDefaultCalendar().getEventsForDay(new Date()).filter(e => !e.isAllDayEvent()).map(e => au_fmt_(e.getStartTime(), 'HH:mm') + ' ' + e.getTitle());
-    const meet = read_('teamdata').filter(r => r.type === 'mtg' && String(r.period).slice(0, 10) === today).map(r => {
-      let n = 0; try { n = JSON.parse(r.note).length; } catch (e) {} return String(r.scope).toUpperCase() + ' (' + n + ' attended)'; });
-    const clos = read_('purchases').filter(r => String(r.date).slice(0, 10) === today).map(r => nm(r.pid) + (r.product ? ' (' + r.product + ')' : ''));
-    const cont = ppl.filter(p => p.name && p.lastContact === today).map(p => String(p.name).trim());
-    const fresh = ppl.filter(p => p.name && /quiz lead/i.test(p.tags || '') && (p.added === today || String(p.notes || '').indexOf('Cek Sinyal Badan ' + today) === 0)).map(p => String(p.name).trim());
-    const parts = [];
-    if (met.length) parts.push('Met: ' + met.join(', '));
-    if (meet.length) parts.push('Meetings: ' + meet.join(', '));
-    if (clos.length) parts.push('Closings: ' + clos.join(', '));
-    if (cont.length) parts.push('Contacted: ' + cont.join(', '));
-    if (fresh.length) parts.push('New leads: ' + fresh.join(', '));
-    const draft = parts.length ? parts.join(' · ') : 'No logged activity today.';
-    const row = hd.map(k => k === 'date' ? today : k === 'status' ? 'draft' : k === 'draft' ? draft : k === 'updated' ? stamp : '');
-    js.getRange(js.getLastRow() + 1, 1, 1, row.length).setNumberFormat('@').setValues([row]);
-  } finally { lock.releaseLock(); }
-  au_chat_('journal', 'daily', 'Journal ready', 'Your journal draft is ready in HQ\n' + AU_URL, false, '?go=chat:daily');
 }
 
 // ---------- 6. inbox to Brain ----------

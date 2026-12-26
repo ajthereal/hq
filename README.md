@@ -29,7 +29,7 @@ Hosted on GitHub Pages. Data lives in a Google Sheet through `apps-script.gs`. W
 | `js/trips.js` | Trips tab |
 | `js/ui.js` | screen fit, theme, input handlers, complete task |
 | `js/gen-import.js` | Genealogy PDF import |
-| `js/journal.js` | journal card |
+| `js/brain-note.js` | Brain note sheet |
 | `js/stock.js` | Stock tab: balances, rack, forms (pure logic sits between `STK-LOGIC-START` and `STK-LOGIC-END` so node can test it) |
 | `js/crm.js` | CRM buttons: + New name on People, Moved up and Said no per person (move-up map, reasons and 3-month rule match `crm.gs`) |
 | `js/handlers.js` | main click and key handlers |

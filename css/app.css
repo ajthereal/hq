@@ -358,7 +358,6 @@ pre{margin:10px 0 0;font:13.5px/1.55 var(--body);white-space:pre-wrap;overflow-w
 .sheet h3{font-family:var(--display);font-weight:600;font-size:22px;margin:0}
 .sheet textarea{width:100%;border-radius:18px;background:var(--bg);border:1px solid var(--line);color:var(--ink);font:inherit;font-size:16px;padding:12px 16px;resize:none;line-height:1.45}
 .btn[disabled]{opacity:.4}
-.jr .jrt{margin:8px 0 0;font-size:14px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}.jr .jrb{display:flex;gap:8px;margin-top:12px}.jr .jrb .btn{flex:1}
 .sheet input{height:46px;border-radius:99px;background:var(--bg);border:1px solid var(--line);color:var(--ink);font:inherit;font-size:16px;padding:0 18px;width:100%}
 .lbl{font-size:13px;color:var(--mute);font-weight:600;margin-top:4px}
 .toast{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom,0px));background:var(--btn);color:var(--btn-ink);padding:10px 18px;border-radius:99px;font-weight:600;font-size:13px;z-index:40;max-width:90%;text-align:center;animation:up .25s ease-out}

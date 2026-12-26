@@ -34,6 +34,6 @@ function completeTask(el){
   setTimeout(function(){if(gone)row.classList.add('leave')},REDUCE?0:380);
   setTimeout(function(){render(true);if(wasLate>0&&lateTasks().length===0){haptic(true);toast('Nothing overdue. Nothing missed.');var f=$('#spk');f&&burst(f,true)}},REDUCE?0:760);
  }else{row.classList.remove('done','pop');haptic(false);setTimeout(function(){render(true)},120)}}
-/* ---------- Genealogy PDF upload, Journal card, Brain note ---------- */
+/* ---------- Genealogy PDF upload, Brain note ---------- */
 function postAct(o){o.token=CFG.token;return fetch(CFG.url,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify(o)}).then(function(r){return r.json()})}
 function actErr(j,what){if(!j)return 'No answer from the Sheet. '+what+' was not saved.';if(j.error==='token')return 'The secret code does not match. '+what+' was not saved.';if(j.error==='bad-request')return 'Apps Script is out of date. Paste the latest apps-script.gs, then Deploy, Manage deployments, Edit, New version. '+what+' was not saved.';if(j.error==='exists')return 'That as-of date is already in the Sheet. Nothing was written.';if(j.error==='not-found')return 'The row is not in the Sheet. '+what+' was not saved.';if(j.error==='check')return String(j.message||'The numbers did not pass the check')+'. Nothing was written.';return 'Sheet error'+(j.message?(': '+String(j.message).slice(0,80)):'')+'. '+what+' was not saved.'}

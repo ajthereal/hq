@@ -23,7 +23,10 @@ function teamModel(){
  var cfg={},tov={};
  TDATA.forEach(function(r){
   if(r.type==='cfg')cfg[r.scope]={v:nf(r.value),p:r.period||'',n:r.note||''};
-  else if(r.type==='tov'&&r.period){(tov[r.period]=tov[r.period]||{})[r.scope]=nf(r.value);if(r.scope==='org'&&r.note)tov[r.period]._n=r.note}});
+  else if(r.type==='tov'&&r.period){var T=tov[r.period]=tov[r.period]||{},sc=String(r.scope||'');
+   /* a leg is one row whatever its name source: "X (LT)" from an old PDF save and "X" are the same leg, the later row wins */
+   if(sc.indexOf('leg:')===0){var nm=sc.slice(4).replace(/\s*\(LT\)\s*$/i,'').trim();sc='leg:'+genNorm(nm);(T._ln=T._ln||{})[sc]=nm;T._lt=T._lt||{};if(/\(LT\)\s*$/i.test(r.scope)||/\bLT\b/.test(r.note||''))T._lt[sc]=1}
+   T[sc]=nf(r.value);if(sc==='org'&&r.note)T._n=r.note}});
  var ps=Object.keys(tov).filter(function(p){return tov[p].org!=null&&(!MONPICK||p<=MONPICK)}).sort();
  if(ps.length<2)return null;
  var cur=ps[ps.length-1],prev=ps[ps.length-2],C=tov[cur],P=tov[prev];
@@ -31,7 +34,7 @@ function teamModel(){
  var tdy=isoOf(TD),live=tdy.slice(0,7)===cur,dim=new Date(+cur.slice(0,4),+cur.slice(5,7),0).getDate(),day=+tdy.slice(8,10),frac=live?day/dim:1;
  var legs=Object.keys(C).filter(function(k){return k.indexOf('leg:')===0}).sort(function(a,b){return C[b]-C[a]});
  var rows=['org','personal'].concat(legs).map(function(k){var c=C[k]||0,p=P[k]||0;
-  var pj=live&&frac>0?c/frac:c;return {k:k,n:k==='org'?'Org total':k==='personal'?'Personal (PT AHU)':k.slice(4),c:c,p:p,pj:pj,early:live&&day<4,g:p>0?c/p-1:null,gp:p>0?pj/p-1:null,min:p*(1+gm),str:p*(1+gs),nmin:(live?(day<4?p:pj):c)*(1+gm),nstr:(live?(day<4?p:pj):c)*(1+gs)}});
+  var pj=live&&frac>0?c/frac:c;return {k:k,n:k==='org'?'Org total':k==='personal'?'Personal (PT AHU)':(C._ln&&C._ln[k])||k.slice(4),lt:!!(C._lt&&C._lt[k]),c:c,p:p,pj:pj,early:live&&day<4,g:p>0?c/p-1:null,gp:p>0?pj/p-1:null,min:p*(1+gm),str:p*(1+gs),nmin:(live?(day<4?p:pj):c)*(1+gm),nstr:(live?(day<4?p:pj):c)*(1+gs)}});
  var base=live?(day<4?(P.org||C.org):(frac>0?C.org/frac:C.org)):C.org,c0=base*cr,life=cfg.lifetime?cfg.lifetime.v:0,paths={};
  [['min',gm],['str',gs]].forEach(function(a){var cum=life,arr=[],yr={};
   for(var k=1;k<=120;k++){var f=Math.pow(1+a[1],k),com=c0*f,per=pAdd(cur,k),y=per.slice(0,4);cum+=com;arr.push({p:per,com:com,cum:cum});
@@ -40,6 +43,9 @@ function teamModel(){
  var coe=[1,2,3,4,5].map(function(i){var t=cfg['coe'+i];if(!t)return null;var o={i:i,t:t.v,gy:(t.n.match(/\d{4}/)||[''])[0]};
   ['min','str'].forEach(function(s){var a=paths[s].arr,hit=null;for(var j=0;j<a.length;j++)if(a[j].cum>=t.v){hit=a[j].p;break}o[s]=hit});return o}).filter(Boolean);
  return {base:base,cur:cur,prev:prev,live:live,day:day,dim:dim,note:tov[cur]._n||'',rows:rows,gm:gm,gs:gs,cr:cr,c0:c0,life:life,lifeAt:cfg.lifetime?cfg.lifetime.p:'',paths:paths,coe:coe,coe1:cfg.coe1?cfg.coe1.v:1e6}}
+function ltBadge(r){return r.lt?' <span class="cs pan" title="Leadership Team volume">LT</span>':''}
+/* person key for pv and snap rows: upper case, without the " (LT)" a PDF puts after a leg leader's name */
+function pvK(s){return String(s||'').replace(/\s*\(LT\)\s*$/i,'').trim().toUpperCase()}
 function usd(n){return 'USD '+num(n)}
 function bigM(v){return v===0?'0':(v/1e6).toLocaleString('en-US',{maximumFractionDigits:1})+'M'}
 function gStat(r){if(r.g===null)return r.c>0?['pan','New']:['pan','Empty'];if(r.early)return ['pan','Early month'];var v=r.pj;if(v>=r.str)return ['reached','Stretch pace'];if(v>=r.min)return ['track','On pace'];return r.gp<0?['urgent','Falling']:['behind','Below pace']}
@@ -48,7 +54,7 @@ function pvData(mo){
  /* mo is only given by Monitoring when a past month is picked: that exact month, its own goals tree (or the nearest earlier one) */
  TDATA.forEach(function(r){if(r.type==='pv'){var p=String(r.period||'').slice(0,7);if(mo?p===mo:p>o.p)o.p=p}});
  TDATA.forEach(function(r){
-  if(r.type==='pv'){if(String(r.period||'').slice(0,7)!==o.p)return;var l=(r.note||'').match(/ltsv:([\d.,]+)/),a=(r.note||'').match(/asof:(\d{4}-\d{2}-\d{2})/),k=String(r.scope).toUpperCase(),d=a?a[1]:'';
+  if(r.type==='pv'){if(String(r.period||'').slice(0,7)!==o.p)return;var l=(r.note||'').match(/ltsv:([\d.,]+)/),a=(r.note||'').match(/asof:(\d{4}-\d{2}-\d{2})/),k=pvK(r.scope),d=a?a[1]:'';
    if(o.m[k]&&d<o.a[k])return;
    o.m[k]={g:nf(r.value),l:l?nf(l[1]):nf(r.value)};o.a[k]=d;
    if(d>o.hi)o.hi=d}
@@ -56,7 +62,7 @@ function pvData(mo){
  if(!o.hi||!o.tree)return null;
  /* a person whose own latest as-of is more than 4 days behind the newest file is no longer in the genealogy */
  Object.keys(o.m).forEach(function(k){var d=o.a[k];if(!d||dn(o.hi)-dn(d)>4)delete o.m[k];else if(!o.lo||d<o.lo)o.lo=d});
- if(!mo)LEAD.forEach(function(m){var x=o.m[LKEY[m.n]];if(x)m.v=x.g});
+ if(!mo)LEAD.forEach(function(m){var x=o.m[pvK(LKEY[m.n])];if(x)m.v=x.g});
  return o}
 function pvPace(P){var y=+P.p.slice(0,4),mo=+P.p.slice(5,7),dim=new Date(y,mo,0).getDate(),t=isoOf(TD);
  if(t.slice(0,7)===P.p)return {pc:3000*(+t.slice(8,10))/dim,live:true};return {pc:3000,live:false}}
@@ -71,7 +77,7 @@ function histCard(){
  var dim=new Date(+mon.slice(0,4),+mon.slice(5,7),0).getDate();
  if(days.length<2)return '';
  var sel=histSel,isOrg=sel==='ORG TOV';
- var val=function(d){var r=THIST.filter(function(x){return x.date===d&&x.name===sel})[0];return r?nf(r.gsv):0};
+ var val=function(d){var r=THIST.filter(function(x){return x.date===d&&pvK(x.name)===pvK(sel)})[0];return r?nf(r.gsv):0};
  var pts=days.map(function(d){return {d:+d.slice(8,10),v:val(d)}});
  var goal=0;try{var T=pvData();goal=T?goalOrg(T):0}catch(e){pvWarn(e)}
  var own=sel===LKEY['AJ']?goalMe():3000,top=Math.max.apply(null,pts.map(function(p){return p.v}).concat([isOrg?goal:own])),ym=Math.ceil(top*1.08/(isOrg?10000:1000))*(isOrg?10000:1000);
@@ -98,13 +104,13 @@ function rhPad(n){return ('0'+n).slice(-2)}
 function rhData(){
  var R={},ORG={},LV={},root='';
  var put=function(d,k,g,l){if(!/^\d{4}-\d\d-\d\d$/.test(d))return;var mo=d.slice(0,7),dd=+d.slice(8,10);if(!dd)return;if(!R[mo])R[mo]={};if(!R[mo][dd])R[mo][dd]={};R[mo][dd][k]={g:g,l:l}};
- THIST.forEach(function(r){var d=String(r.date||'').slice(0,10),k=String(r.name||'').toUpperCase();if(!k)return;
+ THIST.forEach(function(r){var d=String(r.date||'').slice(0,10),k=pvK(r.name);if(!k)return;
   if(k==='ORG TOV'){if(!/^\d{4}-\d\d-\d\d$/.test(d))return;var mo=d.slice(0,7);if(!ORG[mo])ORG[mo]={};ORG[mo][+d.slice(8,10)]=nf(r.gsv);put(d,k,nf(r.gsv),nf(r.gsv))}
   else put(d,k,nf(r.gsv),nf(r.ltsv))});
- TDATA.forEach(function(r){if(r.type!=='snap')return;var d=String(r.period||'').slice(0,10),k=String(r.scope||'').toUpperCase(),j={};if(!k)return;
+ TDATA.forEach(function(r){if(r.type!=='snap')return;var d=String(r.period||'').slice(0,10),k=pvK(r.scope),j={};if(!k)return;
   try{j=JSON.parse(r.note||'{}')||{}}catch(e){j={}}
   put(d,k,nf(r.value),nf(j.ltsv));if(!LV[d])LV[d]={};LV[d][k]=j.lvl;if(j.lvl===0)root=k});
- if(!root&&LKEY['AJ'])root=LKEY['AJ'];
+ if(!root&&LKEY['AJ'])root=pvK(LKEY['AJ']);
  return {R:R,ORG:ORG,LV:LV,root:root,months:Object.keys(R).sort()}}
 function rhOrgAt(D,mo,d){
  if(D.ORG[mo]&&D.ORG[mo][d]!=null)return D.ORG[mo][d];
@@ -122,7 +128,7 @@ function rhTime(mo){var t=isoOf(TD),dim=new Date(+mo.slice(0,4),+mo.slice(5,7),0
 function rhPrev(mo){var y=+mo.slice(0,4),m=+mo.slice(5,7)-1;if(m<1){m=12;y--}return y+'-'+rhPad(m)}
 function rhRows(D,mo,meas){
  var T=rhTime(mo),rows=[];
- LEAD.forEach(function(m){var key=LKEY[m.n];if(!key)return;
+ LEAD.forEach(function(m){var key=pvK(LKEY[m.n]);if(!key)return;
   var pts=rhSeries(D,mo,key,meas),now=rhAt(pts,T.td),by12=rhAt(pts,12);
   rows.push({n:m.n,key:key,pts:pts,prev:rhSeries(D,rhPrev(mo),key,meas),now:now,by12:by12,hit3:by12>=3000,done:now>=10000})});
  return rows.sort(function(a,b){return b.now-a.now})}
@@ -228,8 +234,8 @@ function reportText(){
  if(goal&&pp.live){var dim=new Date(+P.p.slice(0,4),+P.p.slice(5,7),0).getDate(),dd=+isoOf(TD).slice(8,10),pace=goal*dd/dim;L.push('Pace '+Math.round(o.c/pace*100)+'%, need '+num((goal-o.c)/daysLeft())+' per day')}
  L.push('');
  P.tree.sections.forEach(function(sc){
-  if(sc.legKey&&P.m[sc.legKey]&&sc.legGoal)L.push('Leg '+sc.title+' '+num(P.m[sc.legKey].l)+' / '+num(sc.legGoal*1000));
-  var walk=function(ns,d){ns.forEach(function(n){var x=n.key?P.m[String(n.key).toUpperCase()]:null,t=new Array(d+1).join('  ')+n.name;
+  var lk=pvK(sc.legKey);if(lk&&P.m[lk]&&sc.legGoal)L.push('Leg '+sc.title+' '+num(P.m[lk].l)+' / '+num(sc.legGoal*1000));
+  var walk=function(ns,d){ns.forEach(function(n){var x=n.key?P.m[pvK(n.key)]:null,t=new Array(d+1).join('  ')+n.name;
    if(x&&n.goal)t+=' '+num(x.g)+' / '+num(n.goal*1000);else if(n.label)t+=' '+n.label;
    L.push(t);if(n.children)walk(n.children,d+1)})};
   walk(sc.nodes,0)});
@@ -268,8 +274,8 @@ function monT(P){var pp=pvPace(P),t=isoOf(TD),dim=new Date(+P.p.slice(0,4),+P.p.
 /* goal and leg goal per person key, read from the tree saved in the Sheet */
 function monInfo(P){var I={};
  P.tree.sections.forEach(function(sc){
-  if(sc.legKey){var k=String(sc.legKey).toUpperCase();I[k]=I[k]||{};I[k].leg=1;I[k].tg=(sc.legGoal||0)*1000}
-  var walk=function(ns){ns.forEach(function(n){if(n.key){var k=String(n.key).toUpperCase();I[k]=I[k]||{};I[k].goal=(n.goal||0)*1000;if(n.children&&n.children.length)I[k].kids=1}
+  if(sc.legKey){var k=pvK(sc.legKey);I[k]=I[k]||{};I[k].leg=1;I[k].tg=(sc.legGoal||0)*1000}
+  var walk=function(ns){ns.forEach(function(n){if(n.key){var k=pvK(n.key);I[k]=I[k]||{};I[k].goal=(n.goal||0)*1000;if(n.children&&n.children.length)I[k].kids=1}
    if(n.children)walk(n.children)})};
   walk(sc.nodes)});
  return I}
@@ -281,9 +287,9 @@ function monPerson(P,I,T,m){
  return o}
 /* every BR in the newest genealogy file (pv keys), not only the hand-made lead rows. withRoot adds AJ's own row. */
 function monBR(P,withRoot){
- var root=LKEY['AJ']||'',byKey={},names={},out=[],used={};
- LEAD.forEach(function(m,i){if(LKEY[m.n])byKey[LKEY[m.n]]={n:m.n,pan:m.pan,i:i}});
- P.tree.sections.forEach(function(sc){var walk=function(ns){ns.forEach(function(n){if(n.key){var k=String(n.key).toUpperCase();if(!names[k]&&n.name)names[k]=n.name}if(n.children)walk(n.children)})};walk(sc.nodes)});
+ var root=pvK(LKEY['AJ']),byKey={},names={},out=[],used={};
+ LEAD.forEach(function(m,i){if(LKEY[m.n])byKey[pvK(LKEY[m.n])]={n:m.n,pan:m.pan,i:i}});
+ P.tree.sections.forEach(function(sc){var walk=function(ns){ns.forEach(function(n){if(n.key){var k=pvK(n.key);if(!names[k]&&n.name)names[k]=n.name}if(n.children)walk(n.children)})};walk(sc.nodes)});
  var title=function(k){return k.toLowerCase().replace(/\b[a-z]/g,function(c){return c.toUpperCase()})},I=monInfo(P);
  Object.keys(P.m).forEach(function(k){
   var isRoot=k===root||/^PT\.?\s+ALVACY/.test(k);if(isRoot&&!withRoot)return;
@@ -475,12 +481,12 @@ function monTeam(P){
    '<div class="tile"><small>Stretch +'+gs+'%</small><b>'+num(o.str)+'</b><span>'+(o.c>=o.str?'already passed':'short by '+num(o.str-o.c))+'</span></div></div></div>');
   var a='<div class="card"><h2>'+pLab(M.cur)+' vs '+pLab(M.prev)+'</h2><p>The line on each bar is the minimum.</p>';
   M.rows.forEach(function(r,i){var s=gStat(r);
-   a+='<div class="lrow'+(i?'':' first')+'"><div class="lt"><b>'+esc(r.n)+'</b><span class="cs '+s[0]+'">'+s[1]+'</span></div>'+
+   a+='<div class="lrow'+(i?'':' first')+'"><div class="lt"><b>'+esc(r.n)+ltBadge(r)+'</b><span class="cs '+s[0]+'">'+s[1]+'</span></div>'+
     (r.p>0?'<div class="trk '+(s[0]==='track'||s[0]==='pan'?'':s[0])+'"><b style="width:'+Math.min(100,r.c/r.str*100)+'%"></b><i style="left:calc('+((1+M.gm)/(1+M.gs)*100)+'% - 1px)"></i></div>':'<div style="height:6px"></div>')+
     '<div class="meta">'+num(r.c)+' of '+num(r.p)+(r.g===null?'':' · '+pct(r.g))+'</div>'+(r.p>0?'<div class="meta">Min '+num(r.min)+' · Stretch '+num(r.str)+'</div>':'')+'</div>'});
   out.push(a+'</div>');
   var b='<div class="card"><h2>Target '+pLab(nx)+'</h2><p>'+(M.live?(M.day<4?'Calculated from '+pLab(M.prev)+', because '+pLab(M.cur)+' has only just started.':'Calculated from where '+pLab(M.cur)+' is heading at its pace so far.'):'Calculated from '+pLab(M.cur)+'.')+'</p>';
-  M.rows.forEach(function(r){b+='<div class="tline"><b>'+esc(r.n)+'</b><small>Min '+num(r.nmin)+' · Stretch '+num(r.nstr)+'</small></div>'});
+  M.rows.forEach(function(r){b+='<div class="tline"><b>'+esc(r.n)+ltBadge(r)+'</b><small>Min '+num(r.nmin)+' · Stretch '+num(r.nstr)+'</small></div>'});
   out.push(b+'</div>')}
  if(P){var T=monT(P),I=monInfo(P),all=monSort(monBR(P,true).map(function(m){return monPerson(P,I,T,m)}));
   var c='<div class="card"><h2>Everyone · '+pLab(P.p)+'</h2><p>'+(T.live?'The white line is where each person should be today. Team volume shows for leaders with a downline.':'The month is over, the white line is at the goal.')+'</p>';

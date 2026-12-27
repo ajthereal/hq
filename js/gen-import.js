@@ -68,7 +68,8 @@ function gpSummary(P){var R=P.rows,root=R[0],legs=R.filter(function(r){return r.
 var GPST=null;
 function gpLoad(){if(window.pdfjsLib)return Promise.resolve();return new Promise(function(res,rej){var s=document.createElement('script');s.src='assets/pdfjs/pdf.min.js';s.onload=function(){try{window.pdfjsLib.GlobalWorkerOptions.workerSrc='assets/pdfjs/pdf.worker.min.js';res()}catch(e){rej(e)}};s.onerror=function(){rej(new Error('pdf.js did not load'))};document.head.appendChild(s)})}
 function gpMsg(title,text,list){var h='<h3>'+esc(title)+'</h3><p class="meta" style="margin:0;font-size:13.5px;line-height:1.5;color:var(--ink)">'+esc(text)+'</p>';if(list&&list.length)h+='<div class="flag" style="margin:0">'+list.slice(0,6).map(function(x){return '<div>'+esc(x)+'</div>'}).join('')+(list.length>6?'<div>and '+(list.length-6)+' more</div>':'')+'</div>';sheet(h+'<button class="btn alt" data-close="1" style="margin-top:0">Close</button>')}
-function gpPrev(T,asof){var ds={};T.forEach(function(r){if(r.type==='snap'){var d=dIso(r.period);if(d&&d<asof)ds[d]=1}});var ks=Object.keys(ds).sort(),last=ks[ks.length-1];if(!last)return null;var m={};T.forEach(function(r){if(r.type==='snap'&&dIso(r.period)===last){var o=jparse(r.note,{});m[r.scope]={g:nf(r.value),l:o.ltsv==null?null:+o.ltsv}}});return {date:last,m:m}}
+/* Saved snap names are plain, PDF names may end in " (LT)": both sides are matched with genNorm (js/monitoring.js, loaded first). */
+function gpPrev(T,asof){var ds={};T.forEach(function(r){if(r.type==='snap'){var d=dIso(r.period);if(d&&d<asof)ds[d]=1}});var ks=Object.keys(ds).sort(),last=ks[ks.length-1];if(!last)return null;var m={};T.forEach(function(r){if(r.type==='snap'&&dIso(r.period)===last){var o=jparse(r.note,{});m[genNorm(r.scope)]={g:nf(r.value),l:o.ltsv==null?null:+o.ltsv}}});return {date:last,m:m}}
 function gpStart(file){
  if(!CFG.url){toast('Connect the Sheet first in Sync');return}
  var wait=sheet('<h3>Genealogy PDF</h3><p class="meta" style="margin:0">Reading the PDF on this device...</p>');
@@ -85,8 +86,8 @@ function gpStart(file){
    if(j.error||!j.rows){fail('Could not read the Sheet','Nothing was saved. Check your connection and try again.');return}
    var T=j.rows.filter(function(x){return x.type});
    var same=T.filter(function(x){return x.type==='snap'&&dIso(x.period)===asof}),redo=false;
-   if(same.length){var sm={};same.forEach(function(x){var o=jparse(x.note,{});sm[x.scope]=nf(x.value)+'|'+(o.ltsv==null?'':+o.ltsv)});
-    var diff=same.length!==P.rows.length||P.rows.some(function(r){var k=sm[r.name];return k==null||k!==r.gsv+'|'+(r.lvl===0||r.ltsv==null?'':r.ltsv)});
+   if(same.length){var sm={};same.forEach(function(x){var o=jparse(x.note,{});sm[genNorm(x.scope)]=nf(x.value)+'|'+(o.ltsv==null?'':+o.ltsv)});
+    var diff=same.length!==P.rows.length||P.rows.some(function(r){var k=sm[genNorm(r.name)];return k==null||k!==r.gsv+'|'+(r.lvl===0||r.ltsv==null?'':r.ltsv)});
     /* same numbers: only "Already saved" when the Genealogy tree has that day too; a save that stopped half way gets saved again */
     if(!diff)return getTab('treenodes').then(function(g){
      if(g.error||!g.rows){fail('Could not read the Sheet','Nothing was saved. The Genealogy tree could not be read: '+(syncReason(g)||'no rows came back.')+' Try again.');return}
@@ -105,7 +106,7 @@ function gpPreview(){
  h+='<div class="lbl">Legs (TOV = own GSV + LTSV)</div>'+sm.legs.map(function(l){return row(l.name,gpFmt(l.ltsv)+' = '+gpFmt(l.gsv)+' + '+gpFmt(l.ltsv-l.gsv))}).join('');
  var low=R.filter(function(r){return r.gsv<3000});
  h+='<div class="lbl">Below 3,000 GSV ('+low.length+')</div>'+(low.length?low.map(function(r){return row(r.name,gpFmt(r.gsv))}).join(''):'<p class="meta" style="margin:0">Everyone is at 3,000 or more.</p>');
- if(prev){var ch=[],nw=[];R.forEach(function(r){var o=prev.m[r.name];if(!o){nw.push(r);return}var d=r.gsv-o.g,dl=r.ltsv!=null&&o.l!=null?r.ltsv-o.l:0;if(Math.abs(d)>=0.005||Math.abs(dl)>=0.005)ch.push({n:r.name,d:d,dl:dl})});
+ if(prev){var ch=[],nw=[];R.forEach(function(r){var o=prev.m[genNorm(r.name)];if(!o){nw.push(r);return}var d=r.gsv-o.g,dl=r.ltsv!=null&&o.l!=null?r.ltsv-o.l:0;if(Math.abs(d)>=0.005||Math.abs(dl)>=0.005)ch.push({n:r.name,d:d,dl:dl})});
   ch.sort(function(a,b){return Math.abs(b.d)-Math.abs(a.d)});
   h+='<div class="lbl">Changes since '+dLab(prev.date)+' ('+ch.length+')</div>'+(ch.length?ch.slice(0,12).map(function(c){return row(c.n,(c.d>=0?'+':'')+gpFmt(c.d)+' GSV')}).join('')+(ch.length>12?'<p class="meta" style="margin:0">and '+(ch.length-12)+' more</p>':''):'<p class="meta" style="margin:0">No GSV changes.</p>');
   h+='<div class="lbl">New names ('+nw.length+')</div>'+(nw.length?nw.map(function(r){return row(r.name,r.title+' · '+gpFmt(r.gsv))}).join(''):'<p class="meta" style="margin:0">No new names.</p>')}

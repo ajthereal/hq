@@ -109,6 +109,8 @@ function doGet(e) {
   try {
     // JFam's own key (jfam.gs): opens only the tab jflog.
     if (typeof jfGet_ === 'function') { const j = jfGet_(e); if (j) return json_(j); }
+    // KEEP when editing this file: Library natural voice (library-audio.gs). Without this line Library's Puck/Heart voice stops.
+    if (e.parameter.name === '_libaudio' && typeof libAudioGet_ === 'function') return json_(libAudioGet_(e.parameter));
     // Funnel widget: its own key (crm.gs), or the HQ secret code. A wrong key falls through to the token check below.
     if (e.parameter.name === 'funnel' && typeof crmFunnel_ === 'function' && (crmKeyOk_(e.parameter.key) || e.parameter.token === TOKEN)) return json_(crmFunnel_());
     if (e.parameter.token !== TOKEN) return json_({ error: 'token' });
@@ -147,6 +149,8 @@ function doPost(e) {
   if ((b.action === 'move' || b.action === 'no') && typeof crmAction_ === 'function' && (crmKeyOk_(b.key) || b.token === TOKEN)) {
     try { return json_(crmAction_(b, b.token === TOKEN ? 'hq' : 'widget')); } catch (err) { return json_({ error: 'server', message: String(err) }); }
   }
+  // KEEP when editing this file: Library natural voice (library-audio.gs). Without this line Library's Puck/Heart voice stops.
+  if (b.app === 'libaudio' && typeof libAudioPost_ === 'function') return json_(libAudioPost_(b));
   if (b.token !== TOKEN) return json_({ error: 'token' });
   if (b.action === 'people' && typeof pplAction_ === 'function') { try { return json_(pplAction_(b)); } catch (err) { return json_({ error: 'server', message: String(err) }); } }
   if (b.action === 'vgsync' && typeof vgsync_ === 'function') { try { return json_(vgsync_(b)); } catch (err) { return json_({ error: 'server', message: String(err) }); } }

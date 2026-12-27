@@ -326,6 +326,14 @@ function cols_(vals, names) { // header row -> column indexes (0-based), -1 if m
 function teamupdate_(b) {
   const P = b.people, period = String(b.period || ''), asof = String(b.asof || '');
   if (!/^\d{4}-\d{2}$/.test(period) || !/^\d{4}-\d{2}-\d{2}$/.test(asof) || !Array.isArray(P) || !P.length) return { error: 'bad-request' };
+  // LT (the leg has Leadership Team volume) is a flag: the PDF prints it as " (LT)" after the name, the nightly pull sends lt: true.
+  // Names are saved plain in teamdata, so a leg keeps one name whichever source sent it.
+  for (let i = 0; i < P.length; i++) {
+    const p = P[i];
+    if (!p || typeof p.name !== 'string') continue;
+    p._lt = p.lt === true || /\s*\(LT\)\s*$/i.test(p.name);
+    p.name = p.name.replace(/\s*\(LT\)\s*$/i, '').trim();
+  }
   const seen = {}, stack = [];
   for (let i = 0; i < P.length; i++) {
     const p = P[i];
@@ -343,8 +351,8 @@ function teamupdate_(b) {
   const root = P[0], legs = P.filter(p => p.lvl === 1);
   const org = root.gsv + legs.reduce((a, l) => a + l.ltsv, 0);
   const want = [{ type: 'tov', scope: 'org', value: fmt(org), note: 'per ' + asof }, { type: 'tov', scope: 'personal', value: fmt(root.gsv), note: '' }]
-    .concat(legs.map(l => ({ type: 'tov', scope: 'leg:' + l.name, value: fmt(l.ltsv), note: '' })))
-    .concat(P.map(p => ({ type: 'pv', scope: p.name, value: fmt(p.gsv), note: 'ltsv:' + (p.lvl === 0 ? p.gsv : p.ltsv) + '|asof:' + asof })));
+    .concat(legs.map(l => ({ type: 'tov', scope: 'leg:' + l.name, value: fmt(l.ltsv), note: l._lt ? 'LT' : '' })))
+    .concat(P.map(p => ({ type: 'pv', scope: p.name, value: fmt(p.gsv), note: 'ltsv:' + (p.lvl === 0 ? p.gsv : p.ltsv) + '|asof:' + asof + (p._lt ? '|lt:1' : '') })));
 
   // teamdata
   const t = sh_('teamdata');
@@ -386,8 +394,11 @@ function teamupdate_(b) {
       const g0 = t.getRange(lo, x[0] + 1, col.length, 1); g0.setNumberFormat('@'); g0.setValues(col);
     });
   }
-  P.forEach(p => add.push(mk('snap', asof, p.name, fmt(p.gsv),
-    JSON.stringify({ lvl: p.lvl, title: p.title, ltsv: p.lvl === 0 ? null : p.ltsv, bblk: p.bblk, flex: p.flex == null ? null : p.flex }))));
+  P.forEach(p => {
+    const j = { lvl: p.lvl, title: p.title, ltsv: p.lvl === 0 ? null : p.ltsv, bblk: p.bblk, flex: p.flex == null ? null : p.flex };
+    if (p._lt) j.lt = true;
+    add.push(mk('snap', asof, p.name, fmt(p.gsv), JSON.stringify(j)));
+  });
   const g = t.getRange(t.getLastRow() + 1, 1, add.length, vals[0].length);
   g.setNumberFormat('@'); g.setValues(add);
 
@@ -409,16 +420,18 @@ function teamtreeHas_(tr, asof) {
   return false;
 }
 // Appends one Team snapshot in a single setValues. People keep their id from the last snapshot. Returns the number of rows.
+// The name keeps " (LT)" here when p._lt, because the Genealogy tab reads its LT badge from it.
 function teamtreeWrite_(tr, P, asof, fmt) {
   const tn = tr.tn, tv = tr.tv, tc = tr.tc, ncol = tv[0].length, prev = {};
   let lastSnap = '';
   for (let r = 1; r < tv.length; r++) if (String(tv[r][tc.tree]) === 'team') lastSnap = String(tv[r][tc.snap]);
-  for (let r = 1; r < tv.length; r++) if (String(tv[r][tc.tree]) === 'team' && String(tv[r][tc.snap]) === lastSnap) prev[String(tv[r][tc.name])] = { id: String(tv[r][tc.id]), hq: String(tv[r][tc.hq]) };
+  const plain = n => String(n).replace(/\s*\(LT\)\s*$/i, '').trim();
+  for (let r = 1; r < tv.length; r++) if (String(tv[r][tc.tree]) === 'team' && String(tv[r][tc.snap]) === lastSnap) prev[plain(tv[r][tc.name])] = { id: String(tv[r][tc.id]), hq: String(tv[r][tc.hq]) };
   const snap = 's' + asof.replace(/-/g, '') + now_('HHmm');
   const ids = P.map(p => prev[p.name] && prev[p.name].id ? prev[p.name].id : 'g' + Utilities.getUuid().replace(/-/g, '').slice(0, 10));
   const nodes = P.map((p, i) => {
     const row = new Array(ncol).fill(''), set = (k, v) => { if (tc[k] >= 0) row[tc[k]] = v; };
-    set('snap', snap); set('id', ids[i]); set('name', p.name); set('parent', p._p >= 0 ? ids[p._p] : ''); set('tree', 'team');
+    set('snap', snap); set('id', ids[i]); set('name', p._lt ? p.name + ' (LT)' : p.name); set('parent', p._p >= 0 ? ids[p._p] : ''); set('tree', 'team');
     set('status', p.title); set('hq', prev[p.name] ? prev[p.name].hq : ''); set('past', '0'); set('gsv', fmt(p.gsv)); set('bblk', String(p.bblk));
     set('ltsv', p.lvl === 0 ? '' : fmt(p.ltsv)); set('flex', p.flex == null ? '' : String(p.flex));
     return row;

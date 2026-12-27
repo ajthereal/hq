@@ -5,6 +5,7 @@
 // Stock needs one more thing: run authDrive once after pasting, so the script may open the stock Sheet and save photos to Drive.
 // TOKEN (your secret code) lives in the keys file, so pasting a new version of this file never touches it.
 // CRM funnel (people stage history, iPhone funnel widget) lives in crm.gs: paste it as a new file crm, run crmSetup once, redeploy.
+// People clean-up (merge doubles, undo, links to Nu Skin and the Group tree) lives in people.gs: paste it as a new file people, redeploy.
 
 function ss_() {
   const p = PropertiesService.getScriptProperties();
@@ -147,6 +148,8 @@ function doPost(e) {
     try { return json_(crmAction_(b, b.token === TOKEN ? 'hq' : 'widget')); } catch (err) { return json_({ error: 'server', message: String(err) }); }
   }
   if (b.token !== TOKEN) return json_({ error: 'token' });
+  if (b.action === 'people' && typeof pplAction_ === 'function') { try { return json_(pplAction_(b)); } catch (err) { return json_({ error: 'server', message: String(err) }); } }
+  if (b.action === 'vgsync' && typeof vgsync_ === 'function') { try { return json_(vgsync_(b)); } catch (err) { return json_({ error: 'server', message: String(err) }); } }
   // HQ notifications: notifyAction_() lives in the file notify.gs
   if (b.action === 'pushsub' || b.action === 'pushtest') { try { return json_(notifyAction_(b)); } catch (err) { return json_({ error: 'server', message: String(err) }); } }
   // Library "Sync books" button: libSync_() lives in the file library-sync.gs

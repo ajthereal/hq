@@ -46,6 +46,7 @@ Hosted on GitHub Pages. Data lives in a Google Sheet through `apps-script.gs`. W
 | `js/day-class.js` | RCP attendance page (Team, Find, Today; a link on Monitoring in the old look). Sheet tabs `classpeople` and `classlog`; old `teamdata` mtg rows are read only |
 | `js/cleanup.js` | People clean-up page (Find > Clean up, old People > Clean up, `?go=cleanup`): doubles, links to Nu Skin accounts and Group tree names, old merges; birthday fields for Edit contact. Pure logic between `CLN-LOGIC-START` and `CLN-LOGIC-END`; tested |
 | `people.gs` | Apps Script, not loaded by `index.html`: the People clean-up ops (merge, undo, links, repair). See People clean-up below |
+| `vg-sync.gs` | Apps Script, not loaded by `index.html`: action `vgsync` for the Nu Skin V&G pull (ajthereal/nuskin-pull, every 2 hours): extras into tab `vgdaily`, status line in Chat, Monitoring (one push with what moved; failures buzz). Paste steps at the top |
 | `js/boot.js` | start-up, new day reload, new version notice |
 
 Library and Content (Studio) moved to their own apps, ajthereal/Library and ajthereal/studio. Their Sheet tabs (books, bookprog, booknotes, bookshelf, pipeline, pipelinestatus, studio) and the Apps Script parts they use stay.

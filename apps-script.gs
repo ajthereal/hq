@@ -320,7 +320,8 @@ function cols_(vals, names) { // header row -> column indexes (0-based), -1 if m
 }
 // Genealogy PDF, parsed in HQ. people = [{lvl,name,title,bblk,gsv,ltsv,flex}] in PDF order.
 // teamdata: tov and pv rows of the period are updated in place (else appended), snap rows are appended; a same-day re-upload with b.replace first removes that day's snap rows.
-// treenodes: a new Team snapshot is appended (older snapshots stay).
+// treenodes: a new Team snapshot is appended (older snapshots stay). One snapshot per day: with b.replace, that day's Team snapshot
+// is removed first (the V&G pull saves every 2 hours), and people keep the ids they had in it.
 // When that day is already in teamdata but treenodes has no Team snapshot for it (a save that stopped halfway), the answer is
 // { error: 'exists', treeMissing: true, asof } and nothing is written. Sending the same request again with treeOnly: true writes only the tree.
 function teamupdate_(b) {
@@ -402,8 +403,15 @@ function teamupdate_(b) {
   const g = t.getRange(t.getLastRow() + 1, 1, add.length, vals[0].length);
   g.setNumberFormat('@'); g.setValues(add);
 
-  // treenodes: new Team snapshot
-  const nodes = teamtreeWrite_(tr, P, asof, fmt);
+  // treenodes: new Team snapshot. Same-day re-save: ids are read from today's snapshot before it is removed, so they never change.
+  let tw = tr, ids = null;
+  if (b.replace && treeHas) {
+    ids = teamtreePrev_(tr);
+    backup_('treenodes');
+    tw = teamtreeDropDay_(tr, asof);
+    ids = Object.assign(teamtreePrev_(tw), ids); // someone missing from today's snapshot keeps the id of the day before
+  }
+  const nodes = teamtreeWrite_(tw, P, asof, fmt, ids);
   return { ok: true, people: P.length, tov: n.tov, pv: n.pv, snap: P.length, nodes: nodes, org: fmt(org) };
 }
 const TREE_HEAD = ['snap', 'id', 'name', 'parent', 'tree', 'status', 'hq', 'past', 'last', 'psv', 'gsv', 'bblk', 'ltsv', 'flex'];
@@ -419,14 +427,26 @@ function teamtreeHas_(tr, asof) {
   for (let r = 1; r < tr.tv.length; r++) if (String(tr.tv[r][tr.tc.tree]) === 'team' && String(tr.tv[r][tr.tc.snap]).indexOf(pre) === 0) return true;
   return false;
 }
-// Appends one Team snapshot in a single setValues. People keep their id from the last snapshot. Returns the number of rows.
-// The name keeps " (LT)" here when p._lt, because the Genealogy tab reads its LT badge from it.
-function teamtreeWrite_(tr, P, asof, fmt) {
-  const tn = tr.tn, tv = tr.tv, tc = tr.tc, ncol = tv[0].length, prev = {};
+// plain name -> { id, hq } from the last Team snapshot in treenodes
+function teamtreePrev_(tr) {
+  const tv = tr.tv, tc = tr.tc, prev = {};
   let lastSnap = '';
   for (let r = 1; r < tv.length; r++) if (String(tv[r][tc.tree]) === 'team') lastSnap = String(tv[r][tc.snap]);
   const plain = n => String(n).replace(/\s*\(LT\)\s*$/i, '').trim();
   for (let r = 1; r < tv.length; r++) if (String(tv[r][tc.tree]) === 'team' && String(tv[r][tc.snap]) === lastSnap) prev[plain(tv[r][tc.name])] = { id: String(tv[r][tc.id]), hq: String(tv[r][tc.hq]) };
+  return prev;
+}
+// Removes that day's Team snapshot rows (bottom up, one deleteRows per block of neighbours), then rereads treenodes.
+function teamtreeDropDay_(tr, asof) {
+  const pre = 's' + asof.replace(/-/g, ''), old = [];
+  for (let r = 1; r < tr.tv.length; r++) if (String(tr.tv[r][tr.tc.tree]) === 'team' && String(tr.tv[r][tr.tc.snap]).indexOf(pre) === 0) old.push(r + 1);
+  for (let i = old.length - 1; i >= 0;) { let j = i; while (j > 0 && old[j - 1] === old[j] - 1) j--; tr.tn.deleteRows(old[j], i - j + 1); i = j - 1; }
+  return teamtreeRead_();
+}
+// Appends one Team snapshot in a single setValues. People keep their id from the last snapshot (or from prev, when given). Returns the number of rows.
+// The name keeps " (LT)" here when p._lt, because the Genealogy tab reads its LT badge from it.
+function teamtreeWrite_(tr, P, asof, fmt, prevIds) {
+  const tn = tr.tn, tv = tr.tv, tc = tr.tc, ncol = tv[0].length, prev = prevIds || teamtreePrev_(tr);
   const snap = 's' + asof.replace(/-/g, '') + now_('HHmm');
   const ids = P.map(p => prev[p.name] && prev[p.name].id ? prev[p.name].id : 'g' + Utilities.getUuid().replace(/-/g, '').slice(0, 10));
   const nodes = P.map((p, i) => {

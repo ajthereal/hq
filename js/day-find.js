@@ -13,7 +13,7 @@ function dyFindData(){
  PUR.forEach(function(x){if(x.product)(buys[x.pid]=buys[x.pid]||[]).push({name:String(x.product),date:String(dIso(x.date)||x.date||'')})});
  TLOG.forEach(function(t){if(t.note)(notes[t.pid]=notes[t.pid]||[]).push(String(t.note))});
  var ppl=people.filter(function(p){return !isMerged(p)}).map(function(p){var r=p.raw||{},id=pid(p);
-  return {id:id,name:p.n,nick:r.nick||r.nickname||p.nick||'',texts:[r.nextAction,r.notes,r.tags,r.market,r.source].concat(notes[id]||[]),products:buys[id]||[],last:String(dIso(r.lastContact)||'')}});
+  return {id:id,name:p.n,nick:[r.nick||r.nickname||p.nick||''].concat(altNames(r)).join(' '),texts:[r.nextAction,r.notes,r.tags,r.market,r.source].concat(notes[id]||[]).concat(altNames(r).length?['Also called '+altNames(r).join(', ')]:[]),products:buys[id]||[],last:String(dIso(r.lastContact)||'')}});
  var other=tasks.filter(function(t){return !t.done}).map(function(t){return {kind:'Task',text:t.t,go:['task',t.id]}});
  LISTS.filter(function(l){return l.status!=='archived'}).forEach(function(l){other.push({kind:'List',text:l.name,members:LM.filter(function(m){return m.lid===l.id}).map(function(m){return m.pid}),go:['list',l.id]})});
  (TR.trips||[]).forEach(function(t){var w=[];(t.days||[]).forEach(function(d){w.push(d.title||'');(d.items||[]).forEach(function(i){w.push(i.title||'',i.name||'',i.place||'')})});
@@ -30,7 +30,8 @@ function dyMenuRows(){
  var n=people.filter(function(p){return !isMerged(p)}).length,l=LISTS.filter(function(x){return x.status!=='archived'}).length,u=chUnreadAll(),w=0;
  try{if(CFG.url){stkReady();if(STK.loaded)w=stkGroupsBy(STK.bal,'owed',isoOf(TD)).length}}catch(e){}
  var due=0;try{if(HPL.length){var hd=hpDue(HPL,HV,HL,isoOf(TD));due=hd.now.concat(hd.soon).filter(function(e){return hxPerson(e.plan.pid)}).length}}catch(e){}
- var rows=[['work','People',n?num(n):''],['lists','Lists',l?l+' active':''],['recordings','Recordings',''],['trips','Trips',''],['class','Class attendance',''],['chat','Messages from HQ',u?u+' unread':''],['stock','Stock',w?w+(w===1?' person':' people')+' waiting':''],['health','Health',due?due+' due':''],['more','Settings',dySyncRow()]];
+ var cc=typeof clnCount==='function'?clnCount():0;
+ var rows=[['work','People',n?num(n):''],['cleanup','Clean up',cc?cc+' to review':''],['lists','Lists',l?l+' active':''],['recordings','Recordings',''],['trips','Trips',''],['class','Class attendance',''],['chat','Messages from HQ',u?u+' unread':''],['stock','Stock',w?w+(w===1?' person':' people')+' waiting':''],['health','Health',due?due+' due':''],['more','Settings',dySyncRow()]];
  return '<div class="dy-findp">'+rows.map(function(r){return '<button data-dy="page" data-v="'+r[0]+'">'+r[1]+'<small>'+esc(r[2])+'</small></button>'}).join('')+'</div>'}
 function dyByPid(){var o={};people.forEach(function(p){o[pid(p)]=p});return o}
 function dyMonthDay(iso){var d=dn(iso);if(d==null)return '';var x=dateOf(d);return x.getUTCDate()+' '+MON[x.getUTCMonth()]+(x.getUTCFullYear()!==dateOf(TD).getUTCFullYear()?' '+x.getUTCFullYear():'')}

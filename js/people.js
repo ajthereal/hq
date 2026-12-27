@@ -16,6 +16,10 @@ function parseNameLines(txt){
   if(!name){bad++;return}
   out.push({name:name,phone:phone,note:note})});
  out.bad=bad;return out}
+/* other names a person goes by: aliases (; separated) and the official Nu Skin name */
+function altNames(r){r=r||{};return String(r.aliases||'').split(/[;,]/).concat([String(r.officialName||'')]).map(function(x){return x.trim()}).filter(Boolean)}
+/* a live person whose name or other name is exactly this (any case), or null */
+function nameTaken(nm){var k=String(nm||'').trim().toLowerCase();if(!k)return null;for(var i=0;i<people.length;i++){var p=people[i];if(isMerged(p))continue;if(p.n.toLowerCase().trim()===k||altNames(p.raw).some(function(x){return x.toLowerCase()===k}))return p}return null}
 function normIg(s){var v=String(s||'').trim().replace(/^https?:\/\//i,'').replace(/^www\./i,'').replace(/^instagram\.com\//i,'').replace(/[?#].*$/,'').replace(/^@+/,'').replace(/\/+$/,'');return v.replace(/[^A-Za-z0-9._]/g,'')}
 function normPhone(s){var d=String(s||'').replace(/[^0-9]/g,'');if(d.length===8)return '65'+d;if(d.indexOf('620')===0)return '62'+d.slice(3);if(d.indexOf('0')===0)return '62'+d.slice(1);if(d.indexOf('8')===0)return '62'+d;return d}
 function sparkN(){var t=isoOf(TD);return TLOG.filter(function(x){return dIso(x.date)===t}).length}

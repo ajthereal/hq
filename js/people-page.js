@@ -9,7 +9,7 @@ function counts(){var c={};c['Follow-up']=grpP().filter(function(p){return p.nex
 var PITEMS=[],PSHOWN=0,PIO=null;
 function buildItems(){
  var out=[],q=pq.trim();
- if(q){var ql=q.toLowerCase(),L=people.filter(function(p){return !isMerged(p)&&(p.n+' '+p.note+' '+(p.st||'')+' '+(p.tags||'')).toLowerCase().indexOf(ql)>-1}).sort(byname);
+ if(q){var ql=q.toLowerCase(),L=people.filter(function(p){return !isMerged(p)&&(p.n+' '+p.note+' '+(p.st||'')+' '+(p.tags||'')+' '+altNames(p.raw).join(' ')).toLowerCase().indexOf(ql)>-1}).sort(byname);
   out.push({k:'n',txt:L.length+' results for "'+q+'"'});L.forEach(function(p){out.push({k:'qr',p:p,m:isWait(p)?'wait':'fu'})});return out}
  if(pview==='Queue'){if(!QORD)QORD=computeQueue();
   var nn=grpP().filter(noNext).length,pile=grpP().filter(isPile).length;
@@ -88,10 +88,10 @@ function pdetail(p){
  return h+'</div>'}
 function pdetailReal(p){
  var r=p.raw,fm=function(x){var d=dn(x);return d==null?'':dueTxt(d-TD)+' ('+x+')'},ago=function(x){var d=dn(x);return d==null?'':agoTxt(TD-d)+' ('+x+')'};
- var h='<div class="card" style="margin-top:0"><div style="display:flex;gap:12px;align-items:center"><span class="av" style="background:'+avc(p)+';width:52px;height:52px;font-size:22px">'+esc(p.n[0])+'</span><div style="min-width:0"><h2 style="font-size:21px">'+esc(p.n)+'</h2><div class="meta">'+esc(p.st)+crmSaidNo(p)+(r.market?' · '+esc(r.market):'')+'</div></div></div>';
+ var h='<div class="card" style="margin-top:0"><div style="display:flex;gap:12px;align-items:center"><span class="av" style="background:'+avc(p)+';width:52px;height:52px;font-size:22px">'+esc(p.n[0])+'</span><div style="min-width:0"><h2 style="font-size:21px">'+esc(p.n)+'</h2>'+(r.officialName&&clnNorm(r.officialName)!==clnNorm(p.n)?'<small class="pd-off">'+esc(r.officialName)+'</small>':'')+'<div class="meta">'+esc(p.st)+crmSaidNo(p)+(r.market?' · '+esc(r.market):'')+'</div></div></div>';
  h+='<div style="display:flex;gap:7px;margin-top:12px;flex-wrap:wrap"><button class="btn sm main" data-msg="'+p.id+'">Message</button>'+(p.ig&&p.phone?'<button class="btn sm alt" data-igm="'+p.id+'">Instagram</button>':'')+'<button class="btn sm alt" data-next="'+p.id+'">Next: '+(p.next===null?'none yet':dueTxt(p.next))+'</button><button class="btn sm alt" data-pstage="'+p.id+'">Stage: '+esc(p.st)+'</button>'+crmBtns(p)+'<button class="btn sm alt" data-edit="'+p.id+'">Edit contact</button></div></div>';
  h+=qlogHtml(p);
- var rows=[['Next step',r.nextAction],['Follow-up',fm(r.nextDate)],['Last contact',ago(r.lastContact)],['Last order',ago(r.lastOrder)],['Tag',r.tags],['Phone',r.phone],['Instagram',p.ig],['Email',r.email],['Sponsor',r.sponsor],['Birthday',r.birthday],['TRME start',r.trmeStart],['Sent',isWait(p)?sentAgo(p)+', waiting for a reply':''],['Interest',r.interest?r.interest+' of 10':''],['Exposures',r.exposures]].filter(function(x){return x[1]});
+ var rows=[['Next step',r.nextAction],['Follow-up',fm(r.nextDate)],['Last contact',ago(r.lastContact)],['Last order',ago(r.lastOrder)],['Tag',r.tags],['Phone',r.phone],['Instagram',p.ig],['Email',r.email],['Other names',r.aliases],['Nu Skin ID',r.nuskinId],['Address',[r.address,r.city].filter(function(x){return x&&String(x).trim()}).join(', ')],['Sponsor',r.sponsor],['Birthday',r.birthday?clnBdText(r.birthday):''],['TRME start',r.trmeStart],['Sent',isWait(p)?sentAgo(p)+', waiting for a reply':''],['Interest',r.interest?r.interest+' of 10':''],['Exposures',r.exposures]].filter(function(x){return x[1]});
  if(rows.length)h+='<div class="card">'+rows.map(function(x,i){return '<div class="tline"><small>'+x[0]+'</small><b>'+esc(x[1])+'</b></div>'}).join('')+'</div>';
  var ro=reo(p);if(ro)h+='<div class="flag" style="margin-top:10px">Reorder: '+dueTxt(ro.rel)+'</div>';
  var t0=dn(r.trmeStart);if(p.st==='TRME Active'&&t0!=null){var age=TD-t0;h+='<div class="card"><h2>90 days</h2><p>Day '+Math.min(age,90)+' of 90</p><div class="trk"><b style="width:'+Math.min(100,age/90*100)+'%"></b></div>'+CHKD.map(function(d){var rs=resOf(pid(p),d),due=t0+d-TD;return '<div class="tline"><small>Day '+d+' · '+esc(rs&&due<0?agoTxt(-due):dueTxt(due))+'</small>'+(rs?'<b>Logged'+(rs.weight?' · '+esc(rs.weight)+' kg':'')+'</b>':'<button class="btn sm alt" data-chkin="'+p.id+'|'+d+'">Log results</button>')+'</div>'}).join('')+'</div>'}
@@ -106,7 +106,7 @@ function people_(){
  if(pview==='Lists')pview='Queue';
  var c=pcounts();
  var h=topBar('Contacted '+contactedToday()+'/'+CONTACT_GOAL+' · New names '+newNamesToday()+'/'+NAME_GOAL,capAdd('data-addp="1"','Add person'));
- h+='<div class="hrow"><h1>My Group</h1>'+(CFG.url?'<button class="chip" data-gv="1" style="margin-left:auto">GV '+gvMonth().toLocaleString('en-US')+'</button>':'')+'</div>'+'';
+ h+='<div class="hrow"><h1>My Group</h1>'+(CFG.url?'<button class="chip" data-gv="1" style="margin-left:auto">GV '+gvMonth().toLocaleString('en-US')+'</button><button class="chip" data-tab="cleanup">Clean up'+(clnCount()?' · '+clnCount():'')+'</button>':'')+'</div>'+'';
  var left=(CFG.url?crmQuickBox():'')+'<div class="search"><label>'+ic('search',18)+'<input id="pq" type="search" placeholder="Search anyone in your group" autocomplete="off" value="'+esc(pq)+'"></label></div>'+segc(['Queue','Waiting','Everyone'].map(function(v){return [v,v,c[v]]}),pq?'':pview,'data-pv','My group views','pchips')+'<div id="plist" style="margin-top:4px"></div>';
  if(wide())return h+'<div class="pwide"><div>'+left+'</div><div class="pdetail" id="pdetail"></div></div>';
  return h+left}

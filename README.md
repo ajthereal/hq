@@ -44,6 +44,8 @@ Hosted on GitHub Pages. Data lives in a Google Sheet through `apps-script.gs`. W
 | `js/day-find.js` | Daylight Find: one search field over people, tasks, lists, trips, purchases, recordings; a way into the other pages |
 | `js/class-logic.js` | RCP attendance, pure rules: first fill, joining names, came from ticks or old lists, teams (who is under who), message texts; tested |
 | `js/day-class.js` | RCP attendance page (Team, Find, Today; a link on Monitoring in the old look). Sheet tabs `classpeople` and `classlog`; old `teamdata` mtg rows are read only |
+| `js/cleanup.js` | People clean-up page (Find > Clean up, old People > Clean up, `?go=cleanup`): doubles, links to Nu Skin accounts and Group tree names, old merges; birthday fields for Edit contact. Pure logic between `CLN-LOGIC-START` and `CLN-LOGIC-END`; tested |
+| `people.gs` | Apps Script, not loaded by `index.html`: the People clean-up ops (merge, undo, links, repair). See People clean-up below |
 | `js/boot.js` | start-up, new day reload, new version notice |
 
 Library and Content (Studio) moved to their own apps, ajthereal/Library and ajthereal/studio. Their Sheet tabs (books, bookprog, booknotes, bookshelf, pipeline, pipelinestatus, studio) and the Apps Script parts they use stay.
@@ -54,9 +56,24 @@ A second look, off by default. The old Today offers it ("The new HQ is ready", T
 
 Device-only keys: `hq-day` (today's people to message), `hq-who` (your answer to "Who is it?"), `hq-went` (how a meeting went). Answers also write the people row, `touchlog`, and `evdone` (with a `note`).
 
+## People clean-up
+
+`people.gs` (Apps Script, paste as a new file `people`, add its one line under the token check in `apps-script.gs`, redeploy; no setup run) answers POST `{token, action:'people', op, ...}`. Every op takes the script lock, keeps a safety copy of each tab it changes (`backup_`) and writes only the cells it changes, never a whole tab. Answers `{ok:true, ...}` or `{error, message}` (plain English). Pure logic between `PPL-LOGIC-START` and `PPL-LOGIC-END`, tested with a fake Sheet in `tests/people.test.js`.
+
+- New `people` columns (added at the end when first used, never moved): `officialName, nuskinId, aliases, address, city, mergedInto, customerSince, vipTier, aroStatus, aroNext, clientId`. Birthdays are `yyyy-mm-dd`, or `--mm-dd` without a year; old text like "5 March" still reads.
+- New tabs: `links` (`id, date, system, externalId, externalName, phone, personId, status, reason, score, decided, by, data`; status suggested, confirmed, new or notmine; system `vg` for a Nu Skin account, `tree` for a Group tree node), `mergelog` (`id, date, keptId, mergedId, keptName, mergedName, by, changes, undone`; changes is JSON of every cell and history row changed), `notdupes` (`a, b, date`, ids sorted).
+- History that points at a person id: `touchlog.pid, purchases.pid, listmembers.pid, stagelog.personId, encounters.pid, links.personId, treenodes.hq`.
+- `merge {keepId, mergeId, pick}`: blanks filled from the other entry, a field filled differently on both takes the other value only when picked, notes and tags from both, the name not kept goes into aliases, later lastContact/lastOrder, earlier added. The other row becomes stage Merged with `mergedInto`. All its history moves to the kept id (a list place the kept person already has stays as it is and is listed in `left`). One stagelog line, one mergelog row. Answers `{mergeLogId, keptId, mergedId, name, people, moved:{tab:n}, left}`.
+- `unmerge {mergeLogId}`: puts back each cell that still holds what the merge wrote (others come back in `changedSince`) and each moved row (found by its key cells or fingerprint). Once only. Answers `{restored:{people, tab:n}, changedSince, notFound}`.
+- `notdupe {a, b}`: `{added}`. `repair {}`: every Merged row's target (mergedInto, else "merged into <id>" in notes, chains followed); history moved, one mergelog row each (by repair, undoable). Answers `{fixed, moved, unresolved:[{id,name}], left}`.
+- `suggest {system, items:[{externalId, externalName, phone, email, birthday, address, data}]}` (HQ, and later the nightly Nu Skin sync with the HQ token): match by same phone, then same name (name, aliases or official name, titles and "Surname, Given" handled), then close spelling; several equal matches give no candidate. Answers `{linked:{externalId:personId}, suggested, confirmed}`. crmcfg key `autoLinkPhone` = 1 confirms same-phone matches at once (off unless set).
+- `link {linkId, decision:'same'|'new'|'notmine'|'undo', personId?}` and `suggestTree {}` (blank-hq nodes of the newest Group snapshot).
+
+Who fills what: name, aliases, stage, tags, notes, nextDate are AJ's. officialName, nuskinId, aroStatus, aroNext, customerSince, vipTier come from the Nu Skin sync. lastOrder only moves to a newer date. phone, birthday, address, email are AJ's first; the sync fills blanks only. Nothing merges or links without a tap in HQ.
+
 ## Tests
 
-`node tests/run.js` (no dependencies) runs `tests/*.test.js`: the Daylight rules in `js/day-logic.js` (`day.test.js`), the merge guard `mgMerge` and where its base is kept (`mgbase.test.js`) in `js/sync.js` (loaded into a vm with stubbed globals), the stock logic between `STK-LOGIC-START` and `STK-LOGIC-END` in `js/stock.js`, `normPhone` in `js/people.js`, the shifted task rows, no-reply list, personal goal and date wording (`repairs.test.js`), and the CRM logic in `crm.gs` (people diff, funnel summary, widget moves) plus the helpers between `CRM-LOGIC-START` and `CRM-LOGIC-END` in `js/crm.js`, and the genealogy PDF parser between `GP-PARSER-START` and `GP-PARSER-END` in `js/gen-import.js` (`genimport.test.js`). Run it before pushing a change to those files.
+`node tests/run.js` (no dependencies) runs `tests/*.test.js`: the Daylight rules in `js/day-logic.js` (`day.test.js`), the merge guard `mgMerge` and where its base is kept (`mgbase.test.js`) in `js/sync.js` (loaded into a vm with stubbed globals), the stock logic between `STK-LOGIC-START` and `STK-LOGIC-END` in `js/stock.js`, `normPhone` in `js/people.js`, the shifted task rows, no-reply list, personal goal and date wording (`repairs.test.js`), and the CRM logic in `crm.gs` (people diff, funnel summary, widget moves) plus the helpers between `CRM-LOGIC-START` and `CRM-LOGIC-END` in `js/crm.js`, and the genealogy PDF parser between `GP-PARSER-START` and `GP-PARSER-END` in `js/gen-import.js` (`genimport.test.js`), `people.gs` (`people.test.js`) and the clean-up logic in `js/cleanup.js` (`cleanup.test.js`). Run it before pushing a change to those files.
 
 ## Sync notes
 

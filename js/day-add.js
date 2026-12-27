@@ -26,7 +26,7 @@ function dyWhoText(r){
  if(r.kind==='Person'){var l=parseNameLines(r.text)[0];return l?l.name+(dyHas(l.name)?', in your list':', new'):'Type a name'}
  if(r.who)return r.who.n+', in your list';
  return r.known.list.length?r.known.list.length+' people, tap to pick':'Nobody from your list'}
-function dyHas(name){var k=String(name).toLowerCase().trim();return people.some(function(p){return !isMerged(p)&&p.n.toLowerCase().trim()===k})}
+function dyHas(name){return !!nameTaken(name)}
 
 function dyAddOpen(text,kind){
  if(document.querySelector('.dy-add'))return;

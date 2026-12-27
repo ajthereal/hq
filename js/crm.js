@@ -17,7 +17,7 @@ function crmPush(nm){var t=isoOf(TD);
  var f=$('#crmq');if(f)try{f.focus()}catch(e){}}
 function crmAdd(){var el=$('#crmq');if(!el)return;var nm=el.value.trim();if(!nm)return;
  if(!CFG.url){toast('Connect the Sheet first so the name is saved');return}
- var lo=nm.toLowerCase(),ex=RAW.filter(function(r){return String(r.name||'').trim().toLowerCase()===lo})[0];
+ var lo=nm.toLowerCase(),ex=RAW.filter(function(r){return String(r.name||'').trim().toLowerCase()===lo})[0]||(nameTaken(nm)||{}).raw;
  if(ex){var b=sheet('<h3>'+esc(String(ex.name).trim())+' is already in HQ ('+esc(ex.stage||'no stage')+')</h3><p class="meta" style="margin:0">Add a new person anyway?</p><button class="btn" id="crmdup">Add anyway</button><button class="btn alt" data-close="1">Cancel</button>');
   b.querySelector('#crmdup').onclick=function(){b.remove();el.value='';crmPush(nm)};return}
  el.value='';crmPush(nm)}

@@ -24,7 +24,7 @@ function weekStrip(){
  return h+'</div>'}
 /* ---- growth: numbers, next best action, reorder, birthdays, activity ---- */
 function bdParse(x){x=String(x||'').trim().toLowerCase();if(!x)return null;var m,d,mo,mn={jan:1,feb:2,mar:3,apr:4,mei:5,may:5,jun:6,jul:7,agu:8,aug:8,ags:8,sep:9,okt:10,oct:10,nov:11,des:12,dec:12};
- if((m=/^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(x))){mo=+m[2];d=+m[3]}
+ if((m=/^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(x))||(m=/^(-)-(\d{1,2})-(\d{1,2})$/.exec(x))){mo=+m[2];d=+m[3]}
  else if((m=/^(\d{1,2})[\/\-.](\d{1,2})([\/\-.]\d{2,4})?$/.exec(x))){d=+m[1];mo=+m[2]}
  else{m=/(\d{1,2})\s*([a-z]{3})/.exec(x);if(!m||!mn[m[2]])return null;d=+m[1];mo=mn[m[2]]}
  if(!(mo>=1&&mo<=12&&d>=1&&d<=31))return null;return {m:mo,d:d}}

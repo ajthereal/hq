@@ -531,3 +531,63 @@ html.dayon #frame.day{
 .fp-sheet .fp-done{box-shadow:0 0 0 6px var(--card),0 24px 0 6px var(--card)}
 #frame.day .fp-sheet .fp-done{box-shadow:0 0 0 6px var(--d-page),0 24px 0 6px var(--d-page)}
 #frame.day .dy-team .dy-pickb{margin:12px 0 4px}
+
+/* ---------- Genealogy ---------- */
+.dy-gen{padding:0 24px;font-variant-numeric:tabular-nums}
+.gn-top{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:44px;padding-top:max(var(--sat),10px)}
+.gn-top>span{display:flex;align-items:center;gap:24px;margin-left:auto;color:var(--d-mute);font-size:16px}
+.day .gn-up{min-height:44px;font-size:16px;font-weight:600;color:var(--d-ink)}
+.gn-h{display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:0 12px}
+.dy-gen h1{margin:0;font-size:28px;line-height:36px;font-weight:600;letter-spacing:-.01em}
+.gn-h .gn-stamp{font-size:15px;color:var(--d-mute)}
+.gn-bar{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:0 28px;margin-top:12px}
+.gn-tabs{display:flex;align-items:baseline;gap:24px;margin-top:10px}
+.gn-bar .gn-tabs{margin:0}
+.day .gn-tabs button{min-height:44px;font-size:20px;font-weight:600;color:var(--d-mute);white-space:nowrap}
+.day .gn-tabs button[aria-selected="true"]{color:var(--d-ink)}
+.gn-tabs small{font-size:15px;font-weight:500;color:var(--d-mute)}
+.gn-tools{display:flex;justify-content:space-between;align-items:baseline;gap:0 16px}
+.gn-bar .gn-tools{gap:28px;margin-left:auto}
+.day .gn-word{min-height:46px;font-size:16px;font-weight:500;color:var(--d-mute);white-space:nowrap}
+.day .gn-only[aria-pressed="true"]{color:var(--d-points-ink)}
+#frame.day input.gn-q{display:block;width:100%;height:46px;margin:0;padding:0;border:0;border-bottom:1px solid var(--d-line);border-radius:0;background:none;color:var(--d-ink);font-size:17px}
+#frame.day .gn-bar input.gn-q{width:200px}
+#frame.day input.gn-q:focus{outline:none;box-shadow:inset 0 -2px 0 var(--d-points)}
+.gn-q::placeholder{color:var(--d-mute)}
+.gn-head{display:flex;justify-content:flex-end;align-items:center;min-height:36px;margin-top:8px;border-bottom:1px solid var(--d-line);font-size:15px;color:var(--d-mute);text-align:right}
+.gn-head span:first-child{flex:1;text-align:left}
+.gn-list{margin:0;padding:0;list-style:none}
+.gn-row{display:flex;align-items:center;min-height:60px;border-bottom:1px solid var(--d-soft);font-size:17px;line-height:22px;text-align:right;color:var(--d-ink)}
+.gn-line{align-self:stretch;flex:none;width:18px;margin:0 -8px 0 8px;border-left:1px solid var(--d-track)}
+/* the sign is narrow on screen and 44px to the finger */
+.gn-sign{flex:none;width:18px;font-size:20px;color:var(--d-mute);text-align:left}
+.day button.gn-sign{position:relative;align-self:stretch;min-height:44px}
+button.gn-sign::after{content:"";position:absolute;top:0;bottom:0;left:-13px;width:44px}
+.day .gn-name{flex:1;min-width:0;align-self:stretch;min-height:44px;padding:4px 0;text-align:left;color:inherit;font-weight:400}
+.gn-name b{display:block;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gn-name small{display:block;font-size:15px;line-height:19px;color:var(--d-mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gn-name small:empty{display:none}
+.gn-row.quiet{color:var(--d-mute)}
+.gn-row.quiet b{font-weight:400}
+.day .gn-msg{display:grid;place-items:center;flex:none;width:44px;height:44px;color:var(--d-mute)}
+.gn-two{flex:none;min-width:44px;margin-left:8px}
+.gn-two span{display:block;font-weight:600}
+.gn-two small{display:block;font-size:15px;line-height:19px;color:var(--d-mute)}
+.gn-row.quiet .gn-two span{font-weight:400}
+.gn-none{margin:20px 0;font-size:17px;line-height:24px;color:var(--d-mute)}
+.pad .gn-a{flex:none;width:100px}.pad .gn-c{flex:none;width:76px}.pad .gn-d{flex:none;width:64px}.pad .gn-l{flex:none;width:120px}
+.gn-row .gn-c,.gn-row .gn-d{color:var(--d-mute)}
+.gn-row .gn-a:first-of-type{font-weight:600}
+.dy-gen.pad{padding:0 44px 0 36px}
+.pad .gn-top{padding-top:max(var(--sat),24px)}
+.pad h1{font-size:34px;line-height:44px}
+.pad .gn-row{min-height:48px}
+.pad .gn-line{width:26px}
+.pad .gn-sign{width:26px}
+.pad button.gn-sign::after{left:-9px}
+.pad .gn-name{display:flex;align-items:center;gap:12px;padding:0;white-space:nowrap}
+.pad .gn-name b{flex:0 1 auto;min-width:0}
+.pad .gn-name small{flex:0 1000 auto;min-width:0}
+@media (min-width:700px) and (max-width:1000px){.dy-gen.pad{padding:0 24px}.pad .gn-a{width:80px}.pad .gn-c{width:56px}.pad .gn-d{width:44px}.pad .gn-l{width:110px}.pad .gn-line{width:22px}}
+/* iPad upright: the title goes under the name so neither is cut off */
+@media (min-width:700px) and (max-width:1000px){.pad .gn-row{min-height:56px}.pad .gn-name{display:block;padding:5px 0}}

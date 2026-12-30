@@ -45,6 +45,7 @@ Hosted on GitHub Pages. Data lives in a Google Sheet through `apps-script.gs`. W
 | `js/day-team.js` | Daylight Team: org goal, the Spotted / All names switch with the picture and list, and the report sheet |
 | `js/goals-logic.js` | Set goals: which month, who is listed, the rows, history from the genealogy rows, and where the goals are used (pure rules) |
 | `js/day-goals.js` | Set goals page under Team (Daylight look) |
+| `js/day-gen.js` | Genealogy page under Team (Daylight look): Team and Group trees as plain rows |
 | `js/day-find.js` | Daylight Find: one search field over people, tasks, lists, trips, purchases, recordings; a way into the other pages |
 | `js/class-logic.js` | RCP attendance, pure rules: first fill, joining names, came from ticks or old lists, teams (who is under who), message texts; tested |
 | `js/day-class.js` | RCP attendance page (Team, Find, Today; a link on Monitoring in the old look). Sheet tabs `classpeople` and `classlog`; old `teamdata` mtg rows are read only |

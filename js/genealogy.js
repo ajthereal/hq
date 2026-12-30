@@ -41,7 +41,7 @@ function gFmt(v){return gN(v).toLocaleString('en-US',{minimumFractionDigits:2,ma
 function gVol(n){return gN(n.gsv)>0||gN(n.psv)>0||gKids(n.id).some(gVol)}
 function gShow(n){
  if(GPAST&&GTAB==='group'&&String(n.past)==='1'&&!gKids(n.id).some(gShow))return false;
- if(GVOL&&!gVol(n))return false;
+ if(GVOL&&(GTAB==='team'||!dyOn())&&!gVol(n))return false;
  if(!GQ)return true;if(String(n.name).toLowerCase().indexOf(GQ)>=0)return true;return gKids(n.id).some(gShow)}
 function gPerson(n){return n.hq?byPid(n.hq):null}
 function gMon(v){var m=/(\d{4})-(\d{2})/.exec(String(v||''));return m?MON[+m[2]-1]+' '+m[1]:''}
@@ -67,7 +67,7 @@ function gListIn(all){
  var hd=GTAB==='team'?'<th>Title</th><th class="n">BBLK</th><th class="n">GSV</th><th class="n">LTSV</th><th class="n">Flex Bloc</th>':'<th>Status</th><th class="n">PSV</th><th class="n">GSV</th><th class="n">Last order</th>';
  return '<div class="gtw"><table class="gtab"><thead><tr><th class="lv">Level</th><th class="gname">Name</th>'+hd+'</tr></thead><tbody>'+r.map(function(n){return gRow(n,0)}).join('')+'</tbody></table></div>'}
 function gStamp(){var g0=genBase().filter(function(n){return n.tree===GTAB})[0],s=g0&&g0.snap,m=/s(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})/.exec(s||'');return m?(+m[3])+' '+MON[+m[2]-1]+' '+m[1]+' '+m[4]+':'+m[5]:''}
-function gAll(open){genX().forEach(function(n){if(n.tree===GTAB)GOPEN[n.id]=open});render(true)}
+function gAll(open){if(dyOn()){dyGenFold(open);return}genX().forEach(function(n){if(n.tree===GTAB)GOPEN[n.id]=open});render(true)}
 function genealogyPage(){
  if(!CFG.url)return emptyCard('No genealogy yet','Connect the Sheet in Sync, then upload the Genealogy PDF.',syncBtn());
  if(!genBase().length)return emptyCard(MONPICK&&GEN.length?'No genealogy for '+pLab(MONPICK):'No genealogy yet','Upload the Genealogy PDF. The tree shows up here after you save.',genUpBtn(1));

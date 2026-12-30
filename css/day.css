@@ -312,11 +312,12 @@ html.dayon #frame.day{
 /* ---------- Set goals ---------- */
 .dy-goals{padding:0 24px;font-variant-numeric:tabular-nums}
 .gl-top{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:44px;padding-top:max(var(--sat),10px)}
-.gl-top .dy-edit{margin-left:auto}
+.gl-top .dy-edit{margin-left:auto;padding:0;align-items:center}
 .dy-goals h1{margin:6px 0 0;font-size:28px;line-height:36px;font-weight:600;letter-spacing:-.01em}
 .gl-sum{margin:6px 0 14px;font-size:16px;line-height:23px;color:var(--d-mute)}
 .gl-sum b{font-weight:600;color:var(--d-ink)}
-.day .dy-goals button:focus-visible,.day .gl-why input:focus-visible{outline:2px solid var(--d-points);outline-offset:3px;border-radius:6px}
+.day .dy-goals button:focus-visible{outline:2px solid var(--d-points);outline-offset:3px;border-radius:6px}
+#frame.day .gl-why input:focus,#frame.day .gl-why input:focus-visible{outline:none;box-shadow:inset 0 -2px 0 var(--d-points)}
 .gl-list{margin:0;padding:0;list-style:none;min-width:0}
 .day .gl-list button{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;min-height:54px;border-bottom:1px solid var(--d-line);border-radius:0;font-size:17px;font-weight:500;text-align:left;color:var(--d-ink)}
 .gl-list span:first-child{min-width:0;overflow-wrap:anywhere}

@@ -37,26 +37,29 @@ function dyPlot(list,W){
  s+='<text x="'+plot.Z/2+'" y="'+ty+'" text-anchor="middle">0</text><text x="'+f(X(3000))+'" y="'+ty+'" text-anchor="middle">3,000</text><text x="'+f(Math.min(W,X(10000)))+'" y="'+ty+'" text-anchor="'+(plot.max>10000?'middle':'end')+'">10,000</text>';
  return s+'</svg>'}
 
-/* Spotted / All names: plain words like the side menu. The count goes after the first. */
+/* Spotted / All names: plain words like the side menu, each with its count (only the chosen one's on a phone) */
 function dyViews(tabs,view){
  return '<div class="dy-view'+(DYT.flip?' flip':'')+'" role="tablist" aria-label="People shown">'+tabs.map(function(x){var on=x[0]===view;
   return '<button role="tab" data-dy="tview" data-v="'+x[0]+'" aria-selected="'+on+'" aria-pressed="'+on+'">'+x[1]+(x[2]?' <small>'+x[2]+'</small>':'')+'</button>'}).join('')+'</div>'}
 
 /* the ones spotted this month (what the report holds) or everyone */
 function dyTeamNames(P,list,W){
- var mo=P.p,MN=RMN[+mo.slice(5,7)-1],sel=spotSort(spotData(P,mo).sel),view=DYT.view||(sel.length?'spot':'all');
+ var mo=P.p,MN=RMN[+mo.slice(5,7)-1],S=spotData(P,mo),sel=spotSort(S.sel),view=DYT.view||(sel.length?'spot':'all');
  DYT.mo=mo;
  var row=function(n,right){return '<li><button data-dy="person" data-v="'+esc(n)+'"><span>'+esc(n)+'</span><span>'+esc(right)+'</span></button></li>'};
- var h='<section><h2 class="dy-sr">People</h2><div class="dy-viewrow">'+dyViews([['spot','Spotted in '+MN,sel.length],['all','All names']],view)+(view==='spot'&&sel.length?'<button class="dy-edit" data-dy="names">Edit names</button>':'')+'</div>';
- var shown=list,rows;
+ var h='<section><h2 class="dy-sr">People</h2><div class="dy-viewrow">'+dyViews([['spot','Spotted in '+MN,sel.length],['all','All names',S.E.length]],view)+(view==='spot'&&sel.length?'<button class="dy-edit" data-dy="names">Edit names</button>':'')+'</div>';
+ var shown=list,body;
  if(view==='spot'){
   if(!sel.length)return h+'<p class="dy-line">Pick the people you are focusing on in '+MN+'. Your report uses only them.</p><button class="dy-b main dy-pickb" data-dy="names">Pick names</button></section>';
   var keys={};sel.forEach(function(e){if(e.v!=null)keys[e.key]=1});
   shown=list.filter(function(p){return keys[p.key]});
-  rows=sel.map(function(e){return row(e.n,spotFig(e,num,' of '))}).join('');
- }else rows=list.slice().sort(function(a,b){return b.v-a.v||(a.n<b.n?-1:1)}).map(function(p){return row(p.n,p.pan&&!p.v?'Panelist':num(p.v))}).join('');
+  body='<ul class="dy-all">'+sel.map(function(e){return row(e.n,spotFig(e,num,' of '))}).join('')+'</ul>';
+ /* everyone who can be picked; the picture above still has only the people with a PDF row */
+ }else body=spotGroups(S.E).map(function(g){
+  return '<h3 class="dy-grp">'+g[0]+' <small>'+g[1].length+'</small></h3><ul class="dy-all">'+g[1].map(function(e){
+   return row(e.n,e.br?(e.pan&&!e.v?'Panelist':num(e.v)):g[0]==='Rising'?e.label:spotFig(e,num,' of '))}).join('')+'</ul>'}).join('');
  if(shown.length)h+=dyPlot(shown,W)+'<p class="dy-dotline" id="dydot" aria-live="polite">'+esc(DYT.dot)+'</p>';
- return h+'<ul class="dy-all">'+rows+'</ul></section>'}
+ return h+body+'</section>'}
 
 function dyTeamPage(){
  var P=null,M=null;try{P=pvData();M=teamModel()}catch(e){pvWarn(e)}
@@ -99,8 +102,8 @@ DYACT.report=function(){
 DYACT.repwa=function(){repSend(DYT.rep)};
 DYACT.repcopy=function(){copy(DYT.rep,'Report copied')};
 DYACT.repnames=function(el){el.closest('.sheet-bg').remove();focPick(DYT.mo)};
-/* a name opens the person's page when the list has them, otherwise their row in Monitoring */
+/* a name opens the person's page: the same name, or the first whose name starts with these words */
 DYACT.person=function(el){
- var q=el.dataset.v.toLowerCase(),p=people.filter(function(x){return !isMerged(x)&&String(x.n).toLowerCase()===q})[0]||people.filter(function(x){return !isMerged(x)&&String(x.n).toLowerCase().indexOf(q)===0})[0];
+ var q=el.dataset.v.toLowerCase(),p=people.filter(function(x){return !isMerged(x)&&String(x.n).toLowerCase()===q})[0]||people.filter(function(x){return !isMerged(x)&&String(x.n).toLowerCase().indexOf(q+' ')===0})[0];
  if(p){sheet(pdetail(p)+'<button class="btn alt" data-close="1">Close</button>');return}
- teamTab='Team';SC.scrollTop=0;render()};
+ toast(el.dataset.v+' is not in People yet')};

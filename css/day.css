@@ -261,9 +261,12 @@ html.dayon #frame.day{
 .day .dy-view.flip button[aria-selected="true"]{animation-name:dy-on}
 @keyframes dy-on{from{color:var(--d-mute)}}
 @keyframes dy-off{from{color:var(--d-ink)}}
+.dy-grp{margin:18px 0 0;font-size:15px;line-height:20px;font-weight:600;letter-spacing:0;color:var(--d-mute)}
+.dy-grp small{font-size:inherit;font-weight:400;font-variant-numeric:tabular-nums}
 .day .dy-edit{min-height:44px;margin-left:auto;font-size:16px;font-weight:500;color:var(--d-mute)}
 .wide .dy-viewrow{margin-top:34px}
 .wide .dy-view button{font-size:22px;line-height:28px}
+@media (max-width:430px){.dy-view{column-gap:18px}.day .dy-view button[aria-selected="false"] small{display:none}}
 @media (max-width:360px){.day .dy-view button{font-size:18px}}
 .dy-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 .day .dy-b.main.dy-pickb{width:100%;max-width:360px;--c-ink:var(--d-ink);--c-bg:var(--d-page)}

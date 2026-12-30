@@ -356,11 +356,11 @@ function focPick(mo){
  var P0=pvData(MONPICK);
  if(!P0){toast('No team numbers in the Sheet yet, so there is nobody to choose from');return}
  mo=mo||monMonth();var S=spotData(P0,mo);FOCP={mo:mo,E:S.E};
- var on=function(e){return S.sel.indexOf(e)>-1},groups=[['Brand Representatives',function(e){return e.br}],['Rising',function(e){return !e.br&&e.rising}],['Others',function(e){return !e.br&&!e.rising}]];
+ var on=function(e){return S.sel.indexOf(e)>-1};
  var b=sheet('<h3>Who you are spotting in '+monMName(mo)+'</h3><p class="meta" style="margin:0">Tap a name to add or remove it. Your report uses only these. Each change is saved to your Sheet.</p>'+
   (S.E.length>25?'<input type="search" id="fpq" placeholder="Search names" aria-label="Search names" autocomplete="off">':'')+
-  groups.map(function(g){var L=S.E.filter(g[1]).sort(function(a,b){return on(b)-on(a)||(a.n<b.n?-1:1)});
-   return L.length?'<div class="fp-g"><div class="lbl">'+g[0]+'</div><div class="chips" style="flex-wrap:wrap">'+L.map(function(e){return '<button class="chip" style="min-height:44px" data-fp="'+esc(e.n)+'" aria-pressed="'+on(e)+'">'+esc(e.n)+'</button>'}).join('')+'</div></div>':''}).join('')+
+  spotGroups(S.E).map(function(g){var L=g[1].sort(function(a,b){return on(b)-on(a)||(a.n<b.n?-1:1)});
+   return '<div class="fp-g"><div class="lbl">'+g[0]+'</div><div class="chips" style="flex-wrap:wrap">'+L.map(function(e){return '<button class="chip" style="min-height:44px" data-fp="'+esc(e.n)+'" aria-pressed="'+on(e)+'">'+esc(e.n)+'</button>'}).join('')+'</div></div>'}).join('')+
   '<button class="btn fp-done" data-close="1">Done</button>');
  b.classList.add('fp-sheet');
  var q=b.querySelector('#fpq');

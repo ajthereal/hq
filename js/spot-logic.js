@@ -45,6 +45,13 @@ function spotFind(E,name){
 function spotPick(E,names){var out=[];(names||[]).forEach(function(n){var e=spotFind(E,n);if(e&&out.indexOf(e)<0)out.push(e)});return out}
 /* highest points first; people without a PDF row after them */
 function spotSort(L){return L.slice().sort(function(a,b){return (a.v==null)-(b.v==null)||(b.v||0)-(a.v||0)||(a.n<b.n?-1:1)})}
+/* every pickable person, once, in the three groups that Edit names and All names show:
+   BRs by points, Rising and Others by name. Empty groups are left out. */
+function spotGroups(E){
+ var byName=function(a,b){return a.n<b.n?-1:1};
+ return [['Brand Representatives',E.filter(function(e){return e.br}).sort(function(a,b){return (b.v||0)-(a.v||0)||byName(a,b)})],
+  ['Rising',E.filter(function(e){return !e.br&&e.rising}).sort(byName)],
+  ['Others',E.filter(function(e){return !e.br&&!e.rising}).sort(byName)]].filter(function(g){return g[1].length})}
 /* the words after a name: in the report (slash) and on the screen */
 function spotFig(e,fmt,sep){
  if(e.v!=null)return e.goal?fmt(e.v)+sep+fmt(e.goal):e.pan&&!e.v?'Panelist':fmt(e.v);

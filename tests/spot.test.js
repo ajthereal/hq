@@ -31,3 +31,9 @@ t('report: only the spotted, legs in tree order, nobody twice',function(){
  'Reached 3,000: 1 of 3','Behind pace, needs a call: Budi Contoh, Cici'].join('\n'))});
 t('report: a child whose parent is not spotted is not indented; a panelist is never behind',function(){
  eq(report(['Dodi','Pan Demo']).split('\n').slice(7),['Leg Ana 10,589 / 72,000','Dodi Test Jaya Chasing BR','','Others','Pan Demo 0','','Reached 3,000: 0 of 1'])});
+t('All names: every pickable person is there once, BRs by points, the rest by name',function(){
+ var G=box.spotGroups(E),all=[].concat.apply([],G.map(function(g){return g[1]}));
+ eq(G.map(function(g){return g[0]}),['Brand Representatives','Rising','Others']);
+ eq(all.map(function(e){return e.n}).sort(),E.map(function(e){return e.n}).sort());
+ eq(G[0][1].map(function(e){return e.n}).slice(0,3),['Ana Sample','Budi Contoh','Cici']);
+ eq(G[2][1].map(function(e){return e.n}),['Eka','Gina Dummy','Hadi Sample','William'])});

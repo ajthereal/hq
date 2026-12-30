@@ -79,7 +79,7 @@ Who fills what: name, aliases, stage, tags, notes, nextDate are AJ's. officialNa
 
 - The spotted list is per month: `teamdata` row type `focus`, `note` = JSON array of names (60 at most). A note that is not an array counts as no list. Names picked on a device are sent to a Sheet with no readable list once; a note that holds a goals tree is left alone until the picker is used, and that change writes over it.
 - Picker: every BR in the PDF, the month's Rising names and the names in the goals tree, one entry per person (genealogy key, then name; two possible matches stay apart).
-- Team shows the spotted or all names. In the picture everyone with points gets a name where it fits; the list below always has everyone.
+- Team shows the spotted or all names (all names = everyone Edit names offers: BRs, Rising, Others). In the picture everyone with points gets a name where it fits; the list below always has everyone.
 - The report (Team > Copy report, and the card on Rhythm) holds only the spotted people, by leg, with goals from the goals tree. Its line layout is `SPLINE` in `js/spot-logic.js`.
 
 ## Tests

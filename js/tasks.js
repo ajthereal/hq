@@ -3,10 +3,10 @@ function normPart(p,dated){p=String(p||'').toLowerCase().trim();if(p==='morning'
 function shiftId(r){if(!r||!r.t||!isNaN(Number(r.id))||dn(r.id)==null)return 0;var s=r.id+'|'+r.t,h=2166136261;for(var i=0;i<s.length;i++)h=Math.imul(h^s.charCodeAt(i),16777619);return 9e14+(h>>>0)}
 var idSeq=0;function normTask(r){var sh=shiftId(r);if(sh)return {id:sh,t:r.t,day:dn(r.id),part:'morning',ic:'spark',c:'sand',done:false};var dd=r.date?dn(r.date):null;if(dd==null&&typeof r.day==='string'&&/[-\s]/.test(r.day))dd=dn(r.day);return {id:Number(r.id)||(Date.now()+(idSeq++)),t:r.t,day:dd!=null?dd:(r.day===''||r.day==null||isNaN(Number(r.day)))?null:Number(r.day),part:normPart(r.part,dd!=null||(r.day!==''&&r.day!=null&&!isNaN(Number(r.day)))),dur:r.dur||undefined,at:r.at||undefined,ic:r.ic||'spark',c:r.c||'sand',ev:r.ev||undefined,go:r.go||undefined,done:r.done===true||/^(true|1|yes)$/i.test(String(r.done==null?'':r.done).trim())}}
 function pushTasks(){if(!CFG.url)return;setSync('idle');fetch(CFG.url,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({token:CFG.token,name:'tasks',rows:tasks})}).then(function(r){return r.json()}).then(function(j){setSync(j.ok?'ok':'err')}).catch(function(){setSync('err')})}
-var PTAT=0,PTNAMES=['people','top3','touchlog','lists','listmembers','purchases','evdone','results','tasks','teamhist','habits','habitlog','trips','tripticks','teamdata','treenodes'];
+var PTAT=0,PTNAMES=['people','crmday','crmcfg','touchlog','lists','listmembers','purchases','evdone','results','tasks','teamhist','habits','habitlog','trips','tripticks','teamdata','treenodes'];
 /* one batch read for every whole-tab pull (old Apps Script: falls back to one GET per tab). Skipped when the last pull began under 2 min ago, unless forced (opening the app always forces it). */
 function pullTasks(force){if(!CFG.url)return;if(!force&&Date.now()-PTAT<120000)return;PTAT=Date.now();
- batchRead(PTNAMES.concat(Object.keys(XT))).then(function(){pullPeople();pullTop3();pullX();pullEvents();pullHabits();pullTrips();pullTeam();pullGen();getTab('tasks').then(function(j){if(j.error){setSync('err');return}tasks=j.rows.filter(function(r){return r.t}).map(normTask);try{localStorage.setItem('hq-tasks2',JSON.stringify(tasks))}catch(e){}setSync('ok');if(j.rows.some(function(r){return !r.id||r.date||shiftId(r)}))pushTasks();if(!document.querySelector('.sheet-bg'))renderBg()}).catch(function(){setSync('err')});PREB={}})}
+ batchRead(PTNAMES.concat(Object.keys(XT))).then(function(){pullPeople();pullCloserDay();pullCloserCfg();pullX();pullEvents();pullHabits();pullTrips();pullTeam();pullGen();getTab('tasks').then(function(j){if(j.error){setSync('err');return}tasks=j.rows.filter(function(r){return r.t}).map(normTask);try{localStorage.setItem('hq-tasks2',JSON.stringify(tasks))}catch(e){}setSync('ok');if(j.rows.some(function(r){return !r.id||r.date||shiftId(r)}))pushTasks();if(!document.querySelector('.sheet-bg'))renderBg()}).catch(function(){setSync('err')});PREB={}})}
 var EV=[];try{EV=JSON.parse(localStorage.getItem('hq-events')||'[]')}catch(e){}
 function pullEvents(){if(!CFG.url)return;fetch(CFG.url+'?token='+encodeURIComponent(CFG.token)+'&name=events&from='+isoOf(TD-14)+'&to='+isoOf(TD+60)).then(function(r){return r.json()}).then(function(j){if(j.error||!j.rows)return;EV=j.rows;try{localStorage.setItem('hq-events',JSON.stringify(EV))}catch(e){}if(!document.querySelector('.sheet-bg'))renderBg()}).catch(function(){});getTab('teamhist').then(function(j){if(j.error||!j.rows)return;THIST=j.rows.filter(function(r){return r.date&&r.name});try{localStorage.setItem('hq-thist',JSON.stringify(THIST))}catch(e){}if(!document.querySelector('.sheet-bg'))renderBg()}).catch(function(){})}
 function hm(s){return s.slice(11,13)+'.'+s.slice(14,16)}
@@ -37,10 +37,19 @@ function toggleHab(el){var id=el.dataset.hab,d=+el.dataset.hday,k=isoOf(d),row=e
  else{row.classList.remove('done','pop');haptic(false);setTimeout(function(){render(true)},120)}}
 var RAW=[];try{RAW=JSON.parse(localStorage.getItem('hq-people')||'[]')}catch(e){}
 var PPULLED=false;
-/* Top 3 people: picked once per day and then fixed, so ticked people stay (done) and nobody new is added. Picks live in the Sheet tab top3 (date, pid, why, kind, ft). */
-var T3=[];try{T3=JSON.parse(localStorage.getItem('hq-top3')||'[]')}catch(e){}
-function saveTop3(){PEND.top3=true;try{localStorage.setItem('hq-top3',JSON.stringify(T3))}catch(e){}if(!CFG.url)return;setSync('idle');postTab('top3',T3).then(function(j){setSync(j.ok?'ok':'err')}).catch(function(){setSync('err')})}
-function pullTop3(){if(!CFG.url)return;getTab('top3').then(function(j){if(j.error||!j.rows)return;T3=j.rows.filter(function(r){return r.date&&r.pid});try{localStorage.setItem('hq-top3',JSON.stringify(T3))}catch(e){}if(!document.querySelector('.sheet-bg'))renderBg()}).catch(function(){})}
+/* Today's people are picked by Closer (tab crmday, one row, written only by Closer): HQ reads it and never writes it.
+   crmcfg is Closer's settings (reorder window and so on), read only, so both apps agree on who is still waiting */
+var CDAY=null,CDAYREAD=false,CDAYERR='',CDAYAT=0,CCFG=[];
+try{CDAY=JSON.parse(localStorage.getItem('hq-crmday')||'null');CCFG=JSON.parse(localStorage.getItem('hq-crmcfg')||'[]')}catch(e){}
+function pullCloserDay(){if(!CFG.url)return;CDAYAT=Date.now();
+ getTab('crmday').then(function(j){
+  if(j.error||!Array.isArray(j.rows))throw new Error(syncReason(j)||'Apps Script answered '+(j.error||'without the tab')+'.');
+  var d=CL.dayRow(j.rows);if(!d&&j.rows.length)throw new Error('The crmday row in the Sheet is not readable.');
+  CDAY=d?d.state:null;CDAYREAD=true;CDAYERR='';try{localStorage.setItem('hq-crmday',JSON.stringify(CDAY))}catch(e){}
+ }).catch(function(e){CDAYERR=e&&e.name!=='Error'?'The Sheet could not be reached.':String(e&&e.message||e).slice(0,140)}).then(function(){if(!document.querySelector('.sheet-bg'))renderBg()})}
+function pullCloserCfg(){if(!CFG.url)return;getTab('crmcfg').then(function(j){if(j.error||!j.rows)return;CCFG=j.rows;try{localStorage.setItem('hq-crmcfg',JSON.stringify(CCFG))}catch(e){}if(!document.querySelector('.sheet-bg'))renderBg()}).catch(function(){})}
+/* back from Closer: read its list again at once, the full reload above waits 2 minutes between runs */
+document.addEventListener('visibilitychange',function(){if(!document.hidden&&CFG.url&&typeof CL!=='undefined'&&Date.now()-CDAYAT>5000)pullCloserDay()});
 var pushP=null;
 /* dates are text yyyy-mm-dd; rows that were typed as real dates in the Sheet come back like "Tue Oct 13 2026 00:00:00 GMT+0700", read those too */
 var DNMON=['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];

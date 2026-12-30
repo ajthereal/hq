@@ -13,7 +13,7 @@ Hosted on GitHub Pages. Data lives in a Google Sheet through `apps-script.gs`. W
 | `js/core.js` | icons, helpers (ic, esc, toast, sheet, haptic), app state (tasks start empty, filled from the Sheet) |
 | `js/kit.js` | shared UI pieces: header pill with sync dot, top bar and back link, empty card, segmented control, scroll edge fade |
 | `js/sync.js` | Google Sheet sync: CFG, sync status and banner, merge guard (MG*), fetch wrapper |
-| `js/tasks.js` | tasks, events, habits push/pull, getTab/postTab, people and top 3 store, extra tabs (XT) |
+| `js/tasks.js` | tasks, events, habits push/pull, getTab/postTab, people store, Closer's shared day (crmday, read only), extra tabs (XT) |
 | `js/data-who.js` | WHO growth table (data only) |
 | `js/health.js` | Health tab (hx*) |
 | `js/people.js` | people helpers, follow-up queue, contact log, WhatsApp/IG openers |
@@ -39,6 +39,7 @@ Hosted on GitHub Pages. Data lives in a Google Sheet through `apps-script.gs`. W
 | `js/day-logic.js` | Daylight look, pure rules (which Today screen, hour colours, how-did-it-go changes); tested |
 | `js/day.js` | Daylight look: old/new switch, shell, Today / Team / Find navigation |
 | `js/day-today.js` | Daylight Today: hero, bands, people to message, how did it go, close the day |
+| `js/auto-watch.js` | two To do warnings from the Chat rows: Brain backup 9 or more days old, and no message at all for over 26 hours; tested |
 | `js/day-add.js` | Daylight Add screen (task, meeting, person) |
 | `js/day-team.js` | Daylight Team: org goal, three calls, one circle per person |
 | `js/day-find.js` | Daylight Find: one search field over people, tasks, lists, trips, purchases, recordings; a way into the other pages |
@@ -46,6 +47,7 @@ Hosted on GitHub Pages. Data lives in a Google Sheet through `apps-script.gs`. W
 | `js/day-class.js` | RCP attendance page (Team, Find, Today; a link on Monitoring in the old look). Sheet tabs `classpeople` and `classlog`; old `teamdata` mtg rows are read only |
 | `js/cleanup.js` | People clean-up page (Find > Clean up, old People > Clean up, `?go=cleanup`): doubles, links to Nu Skin accounts and Group tree names, old merges; birthday fields for Edit contact. Pure logic between `CLN-LOGIC-START` and `CLN-LOGIC-END`; tested |
 | `people.gs` | Apps Script, not loaded by `index.html`: the People clean-up ops (merge, undo, links, repair). See People clean-up below |
+| `backup.gs` | Apps Script, not loaded by `index.html`: a daily 03:00 check that makes the Brain backup when the newest one is 7 or more days old or missing. Paste steps at the top (run `setupBackupCheck` once, no redeploy). Running `automationsSetup` or `hqAuditSetup` again brings back the old Sunday trigger too, which is harmless |
 | `vg-sync.gs` | Apps Script, not loaded by `index.html`: action `vgsync` for the Nu Skin V&G pull (ajthereal/nuskin-pull, every 2 hours): extras into tab `vgdaily`, status line in Chat, Monitoring (one push with what moved; failures buzz). Paste steps at the top |
 | `js/boot.js` | start-up, new day reload, new version notice |
 
@@ -55,7 +57,7 @@ Library and Content (Studio) moved to their own apps, ajthereal/Library and ajth
 
 A second look, off by default. The old Today offers it ("The new HQ is ready", Try it); Find > Go back to the old HQ leaves it; `?look=day` or `?look=old` does the same. The choice is `hq-look` on the device. Styles are `css/day.css`, scoped to `html.dayon` / `#frame.day` (because `#frame` then has the class `day`, the week strip rules in `app.css` are on `button.day`). `render()` hands over to `dyRender()`; Team and Find are its own screens; the old pages (and Monitoring's sub-tabs) render as before inside the new shell with a back link. Other parts add rows to Today's To do with `DYTODO.push(function(){return [{id,text,right,tap,tick}]})` (see `js/day.js`). In both looks a new toast replaces the one on screen, except that one with Undo stays for its own time unless another Undo comes. The scripts load after `chat.js`, before `boot.js`. Font: Hanken Grotesk in `assets/fonts` (OFL).
 
-Device-only keys: `hq-day` (today's people to message), `hq-who` (your answer to "Who is it?"), `hq-went` (how a meeting went). Answers also write the people row, `touchlog`, and `evdone` (with a `note`).
+Today's people to message are Closer's: HQ reads the `crmday` tab (and `crmcfg`, both read only), keeps a copy on the device (`hq-crmday`) and never picks its own. With no list for today the hero says to open Closer once. Device-only keys: `hq-who` (your answer to "Who is it?"), `hq-went` (how a meeting went). Answers also write the people row, `touchlog`, and `evdone` (with a `note`).
 
 ## People clean-up
 
@@ -74,7 +76,7 @@ Who fills what: name, aliases, stage, tags, notes, nextDate are AJ's. officialNa
 
 ## Tests
 
-`node tests/run.js` (no dependencies) runs `tests/*.test.js`: the Daylight rules in `js/day-logic.js` (`day.test.js`), the merge guard `mgMerge` and where its base is kept (`mgbase.test.js`) in `js/sync.js` (loaded into a vm with stubbed globals), the stock logic between `STK-LOGIC-START` and `STK-LOGIC-END` in `js/stock.js`, `normPhone` in `js/people.js`, the shifted task rows, no-reply list, personal goal and date wording (`repairs.test.js`), and the CRM logic in `crm.gs` (people diff, funnel summary, widget moves) plus the helpers between `CRM-LOGIC-START` and `CRM-LOGIC-END` in `js/crm.js`, and the genealogy PDF parser between `GP-PARSER-START` and `GP-PARSER-END` in `js/gen-import.js` (`genimport.test.js`), `people.gs` (`people.test.js`) and the clean-up logic in `js/cleanup.js` (`cleanup.test.js`). Run it before pushing a change to those files.
+`node tests/run.js` (no dependencies) runs `tests/*.test.js`: the To do warnings and the backup check (`watch.test.js`), the Daylight rules in `js/day-logic.js` (`day.test.js`), the merge guard `mgMerge` and where its base is kept (`mgbase.test.js`) in `js/sync.js` (loaded into a vm with stubbed globals), the stock logic between `STK-LOGIC-START` and `STK-LOGIC-END` in `js/stock.js`, `normPhone` in `js/people.js`, the shifted task rows, no-reply list, personal goal and date wording (`repairs.test.js`), and the CRM logic in `crm.gs` (people diff, funnel summary, widget moves) plus the helpers between `CRM-LOGIC-START` and `CRM-LOGIC-END` in `js/crm.js`, and the genealogy PDF parser between `GP-PARSER-START` and `GP-PARSER-END` in `js/gen-import.js` (`genimport.test.js`), `people.gs` (`people.test.js`) and the clean-up logic in `js/cleanup.js` (`cleanup.test.js`). Run it before pushing a change to those files.
 
 ## Sync notes
 

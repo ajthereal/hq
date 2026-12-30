@@ -5,6 +5,8 @@ setTheme(saved);
 mode='auto';document.querySelectorAll('[data-mode]').forEach(function(b){b.setAttribute('aria-pressed',b.dataset.mode===mode)});
 if('serviceWorker' in navigator&&location.protocol.indexOf('http')===0)navigator.serviceWorker.register("sw.js").catch(function(){});
 buildPeople();fit();render();
+/* HQ no longer picks its own people: Top 5 and the old day list are gone (30 Dec 2026). The Sheet tab top3 stays */
+try{['hq-day','hq-top3','hq-base-top3'].forEach(function(k){localStorage.removeItem(k)});if(PEND.top3)PEND.top3=false}catch(e){}
 /* Library and Content moved to their own apps (14 Dec 2026): clear what they kept on this device */
 try{var lbnd=localStorage.getItem('hq-lbnd');['hq-books','hq-bookprog','hq-booknotes','hq-lb-set','hq-lb-tts','hq-content','hq-pipeline','hq-plstat','hq-plcmd'].forEach(function(k){if(!(lbnd&&k==='hq-booknotes'))localStorage.removeItem(k)});if(window.indexedDB&&!lbnd)indexedDB.deleteDatabase('hq-lib');if(PEND.content)PEND.content=false;localStorage.removeItem('hq-base-content')}catch(e){}
 pullTasks(1);setTimeout(askLog,1200);

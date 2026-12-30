@@ -1,6 +1,6 @@
 /* Daylight look: the switch, the shell (three words and the +) and how old pages sit inside it.
    `tab` keeps its old values underneath; DY.tab is which of the three words is lit. */
-var DY={look:'old',tab:'today',html:'',min:-1,day:null,cache:{},nod:false,all:false,skip:{},pick:'',hold:0};
+var DY={look:'old',tab:'today',html:'',min:-1,cache:{},nod:false,all:false,skip:{},pick:'',hold:0};
 /* Other parts add rows to To do:  DYTODO.push(function(){return [{id:'x',text:'Words',right:'note',tap:fn,tick:fn}]})
    called on every draw; id unique across parts; right, tap and tick optional; render(true) follows a tick */
 var DYTODO=window.DYTODO||[];

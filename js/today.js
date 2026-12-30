@@ -48,30 +48,11 @@ function funnel(){var c=function(f){return people.filter(f).length},st=function(
  var steps=[['Prospects',st('Namelist','Relationship','Prospect','Warming Partner','Closing','Customer','TRME Active','Partner')],['Closing',st('Closing','Customer','TRME Active','Partner')],['Customer',st('Customer','TRME Active','Partner')],['Results (TRME)',st('TRME Active','Partner')],['Builder',st('Partner')]];
  return steps.map(function(x,i){var pc=i&&steps[i-1][1]?Math.round(x[1]/steps[i-1][1]*100)+'% of '+steps[i-1][0]:'';return '<div class="lt" style="margin-top:8px"><b>'+x[0]+'</b><span class="meta">'+x[1]+(pc?' · '+pc:'')+'</span></div>'}).join('')}
 function isWaiting(p){return !!(p&&p.raw&&/^\s*(waiting|on hold)/i.test(String(p.raw.nextAction||'')))}
-function scoreP(p){if(isMerged(p)||p.st==='Not Now'||p.last===0||isWaiting(p))return null;var W={'Closing':50,'Prospect':35,'Warming Partner':30,'TRME Active':28,'Partner':20,'Customer':15,'Namelist':10,'Relationship':5},sc=W[p.st]||0,why=[],kind='',ft='Follow-up';
- if(p.next!==null&&p.next<=0){sc+=20+Math.min(-p.next,14)*2;why.push(p.next<0?'overdue '+(-p.next)+(p.next===-1?' day':' days'):'follow-up today')}
- var ck=chkDue(p);if(ck){sc+=35;why.push('check-in day '+ck.day);kind='chk'+ck.day;ft='Check-in day '+ck.day}
- var bd=bdIn(p);if(bd!==null&&bd<=2){sc+=30;why.push(bd===0?'birthday today':'birthday '+(bd===1?'tomorrow':'in '+bd+' days'));if(!kind){kind='bd';ft='Birthday'}}
- var r=reo(p);if(r){sc+=25;why.push(r.rel<=0?'time to reorder':'reorder '+dueTxt(r.rel).toLowerCase());if(!kind){kind='reo';ft='Reorder'}}
- if(isHot(p)){sc+=25;why.push('hot')}
- if(!why.length)return null;return {p:p,sc:sc,why:why,kind:kind,ft:ft}}
-function topThree(){return people.map(scoreP).filter(Boolean).sort(function(a,b){return b.sc-a.sc}).slice(0,5)}
 /* one look for Follow up in Focus and My group */
 var FUG=['late','alert'];
 function avIc(p){return ['sky','pink','lav','mint','peach','sand'][p.id%6]}
 function actRow(p,sub,kind,ft,keep){var act=(p.phone||p.ig)?'<button class="qb ib" data-fwa="'+p.id+'" data-fk="'+esc(kind||'')+'" data-ft="'+esc(ft||'Follow-up')+'" aria-label="Message '+esc(p.n)+'">'+ic('chat',18)+'</button>':'<button class="qb ib alt" data-edit="'+p.id+'" aria-label="Add contact for '+esc(p.n)+'">'+ic('uplus',18)+'</button>';
  return '<div class="qrow"><button class="qm" data-pdet="'+p.id+'"><span class="av" style="background:'+avc(p)+'">'+esc(String(p.n||'?').charAt(0))+'</span><span class="pn"><b>'+esc(p.n)+'</b><small>'+esc(sub)+'</small></span></button>'+act+'</div>'}
-function top3Today(){var k=isoOf(TD),rows=T3.filter(function(r){return r.date===k});
- /* lock today's picks only after the Sheet and the people list are loaded, so another device's picks are never overwritten */
- if(CFG.url&&SYNCOK.top3&&PPULLED&&people.length&&rows.length<5){var have={};rows.forEach(function(r){have[r.pid]=1});
-  var add=topThree().filter(function(x){return !have[pid(x.p)]}).slice(0,5-rows.length);
-  if(add.length){add.forEach(function(x){var r={date:k,pid:pid(x.p),why:x.p.st+' · '+x.why.join(' · '),kind:x.kind,ft:x.ft};T3.push(r);rows.push(r)});saveTop3()}}
- if(!rows.length)return SYNCOK.top3?[]:topThree().map(function(x){return {p:x.p,sub:x.p.st+' · '+x.why.join(' · '),kind:x.kind,ft:x.ft,done:false}});
- var out=[];rows.forEach(function(r){var p=people.filter(function(x){return pid(x)===r.pid})[0];if(p&&!isMerged(p)&&(p.last===0||!isWaiting(p))){var sc=scoreP(p);out.push({p:p,sub:sc?p.st+' · '+sc.why.join(' · '):p.st,kind:r.kind,ft:r.ft,done:p.last===0})}});return out}
-function t3Row(x){if(!x.done)return actRow(x.p,x.sub,x.kind,x.ft,1);var p=x.p;
- return '<div class="task done"><div class="ic '+avIc(p)+'">'+ic('chat',17)+'</div><button class="tb" data-pdet="'+p.id+'"><b>'+esc(p.n)+'</b><small>'+esc(x.sub)+'</small></button><button class="ck" tabindex="-1" aria-label="Contacted today"><i>'+ic('check',14)+'</i></button></div>'}
-function topCard(){if(!CFG.url)return '';var t=top3Today();if(!t.length)return '';var n=t.filter(function(x){return x.done}).length;
- return gp('top3','late','spark','Top 5 people today',n+'/'+t.length)+(collapsed.top3?'':'<div class="list">'+t.map(t3Row).join('')+'</div>')}
 function reorderCard(){if(!CFG.url)return '';var L=reorderList();if(!L.length)return '';
  return gp('reo','nod','chat','Reorder',L.length)+(collapsed.reo?'':'<div class="list">'+L.slice(0,10).map(function(o){return actRow(o.p,(o.r.rel<0?(-o.r.rel)+' days past reorder date':'Reorder '+dueTxt(o.r.rel).toLowerCase())+(o.p.ord!=null?' · last order '+o.p.ord+' days ago':''),'reo','Reorder')}).join('')+(L.length>10?'<p class="meta" style="margin:6px 4px">+'+(L.length-10)+' more in People, Customers</p>':'')+'</div>')}
 function bdCard(){if(!CFG.url)return '';var L=birthdayList();if(!L.length)return '';
@@ -243,7 +224,7 @@ function work_(){
   if(pile)h2+='<p class="meta" style="margin:6px 4px 0">'+pile+' more in the overdue pile, see My group</p>';
  var h=topBar('',capAdd('data-add="today"','Add'))+'<div class="hrow"><h1>Work</h1></div>';
  var hd=h;h='';
- h+=numStrip()+topCard()+h2+leadSpeed()+reorderCard();
+ h+=numStrip()+h2+leadSpeed()+reorderCard();
  if(rc.length)h+=gp('rcn','eve','chat','Relationship Reconnect',rc.length)+(collapsed.rcn?'':'<div class="list">'+rc.slice(0,15).map(reconRow).join('')+(rc.length>15?'<p class="meta" style="margin:6px 4px">+'+(rc.length-15)+' more in People</p>':'')+'</div>');
  if(nr.length)h+=gp('nrp','eve','clock','No reply for 2 weeks',nr.length)+(collapsed.nrp?'':'<div class="list">'+nr.slice(0,5).map(function(p){return actRow(p,(p.st||'No stage')+', messaged '+(TD-nrDay(p))+' days ago','','Follow-up')}).join('')+'<button class="btn sm alt" data-goto="people:Waiting">See all '+nr.length+'</button></div>');
  if(ntk.length)h+=gp('ntk','eve','eye','Need to know',ntk.length)+(collapsed.ntk?'':'<div class="list">'+ntk.map(bsRow).join('')+'</div>');

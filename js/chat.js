@@ -1,6 +1,6 @@
 /* ---------- Chat: everything HQ sends you, in threads (Leads, Meetings, Monitoring, System, Daily). Data: Sheet tab notifs, written by chat.gs ---------- */
 var CHK=[['leads','Leads','users'],['meetings','Meetings','cal'],['monitoring','Monitoring','chart'],['system','System','gear'],['daily','Daily','sun']];
-var CH={rows:[],open:'',err:'',loaded:false,busy:false,at:0},CHSEEN=null,CHBAD=false;
+var CH={rows:[],open:'',err:'',loaded:false,busy:false,at:0,readAt:0},CHSEEN=null,CHBAD=false;
 try{CH.rows=JSON.parse(localStorage.getItem('hq-chat')||'[]')}catch(e){}
 try{CHSEEN=JSON.parse(localStorage.getItem('hq-chat-seen')||'null')}catch(e){}
 function chTs(t){var m=/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})/.exec(String(t||''));return m?Date.parse(m[1]+'-'+m[2]+'-'+m[3]+'T'+m[4]+':'+m[5]+':00+07:00'):0}
@@ -24,11 +24,11 @@ function chPull(){
  if(!CFG.url||CH.busy)return;CH.busy=true;var before=chUnreadAll();
  getTab('notifs',400).then(function(j){
   if(j.error)throw new Error(ntWhy(j));
-  CH.rows=(j.rows||[]).filter(function(r){return r.time}).slice(-400);CH.err='';CH.loaded=true;CH.at=Date.now();
+  CH.rows=(j.rows||[]).filter(function(r){return r.time}).slice(-400);CH.err='';CH.loaded=true;CH.at=CH.readAt=Date.now();
   try{localStorage.setItem('hq-chat',JSON.stringify(CH.rows))}catch(e){}
   chSeenInit();chMarkOpen()}).catch(function(e){CH.err=String(e&&e.message||e).slice(0,140);CH.loaded=true}).then(function(){
   CH.busy=false;
-  if(tab==='chat'&&!document.querySelector('.sheet-bg'))render(true);else if(chUnreadAll()!==before)renderNav()})}
+  if(tab==='chat'&&!document.querySelector('.sheet-bg'))render(true);else{if(tab==='today'&&!document.querySelector('.sheet-bg'))renderBg();if(chUnreadAll()!==before)renderNav()}})}
 function chDay(ts){var d=Math.floor((ts+7*36e5)/864e5);if(d===TD)return 'Today';if(d===TD-1)return 'Yesterday';return new Date(d*864e5).toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short',timeZone:'UTC'})}
 function chHM(m){return m.time.slice(11,16)}
 function chPrev(m){var t=(m.body||m.title).replace(/\s+/g,' ').trim();return t.length>70?t.slice(0,68)+'…':t}

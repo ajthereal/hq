@@ -4,9 +4,9 @@
 /* ---------- data ---------- */
 /* Closer's model over HQ's arrays: built again only when an array is replaced or changes length, never per tap */
 function dyModel(){
- var k=[people,RAW,RAW.length,TLOG,TLOG.length,PUR,PUR.length,TDATA,TD],o=DY.cache;
+ var k=[people,RAW,RAW.length,TLOG,TLOG.length,PUR,PUR.length,TDATA,TD,CCFG],o=DY.cache;
  if(o.k&&k.every(function(x,i){return x===o.k[i]}))return o.M;
- DY.cache={k:k,M:CL.model({people:RAW,touchlog:TLOG,purchases:PUR,teamdata:TDATA,stagelog:[],crmcfg:[]},isoOf(TD))};
+ DY.cache={k:k,M:CL.model({people:RAW,touchlog:TLOG,purchases:PUR,teamdata:TDATA,stagelog:[],crmcfg:CCFG},isoOf(TD))};
  return DY.cache.M}
 function dyEvents(day){return evOn(day).filter(function(x){return x.a!=='1'})}
 function dyWho(){var a=dyJson('hq-who',null);return a&&a.who&&a.never?a:{who:{},never:{}}}
@@ -33,17 +33,24 @@ function dyPending(match,day,upTo){
   if(x.b>upTo||dyAnswered(evKey(x.ev)))return false;
   return !!dyConsult(x.ev.t)||(!!dyPerson(match,x.ev)&&!evIsDone(x.ev))})}
 
-/* people to message: Closer's picks for the day, meetings left out (they are asked about instead) */
-function dyQueue(M,match){
- if(!M.people.length)return null;
- var key=JSON.stringify(match.meetings),C=DY.cache;
- if(C.q&&C.qk===key)return C.q;
- var stored=DY.day||dyJson('hq-day',null),s=CL.syncDay(M,stored,{n:10,meetings:match.meetings});
- /* the picks are fixed once made from today's read of the Sheet, or when that read is not coming */
- if(s&&(PPULLED||(stored&&stored.date===M.today)||!navigator.onLine||!inGrace())){DY.day=s;dyStore('hq-day',JSON.stringify(s))}
- var v=CL.dayView(M,s),q={open:[],done:[],cat:{}};
+/* Closer's list for the day, or null when Closer has not shared one for it */
+function dyShared(day){return CDAY&&CDAY.date===day?CDAY:null}
+/* what to say when there is no list; nothing while the first read is still running */
+function dyNoList(day){
+ if(!CFG.url||dyShared(day))return '';
+ if(CDAYERR)return 'Today\u2019s people come from Closer, but they could not be read. '+CDAYERR;
+ return CDAYREAD?'Today\u2019s people come from Closer. Open Closer once and they show here.':''}
+/* people to message: exactly what Closer picked, brought up to date in memory only; meetings left out (they are asked about instead) */
+function dyQueue(M){
+ var st=dyShared(M.today);
+ if(!st||!M.people.length)return null;
+ /* if none of them is known here yet, syncDay would pick afresh: show nobody instead */
+ if(st.picks.length&&!st.picks.some(function(x){return M.byId[x.id]||CL.touchedOn(M,x.id,M.today)}))return null;
+ var C=DY.cache;
+ if(C.q&&C.qk===st)return C.q;
+ var v=CL.dayView(M,CL.syncDay(M,st,{n:st.n,meetings:null})),q={open:[],done:[]};
  v.list.forEach(function(x){if(x.g==='meet'||!x.p)return;if(x.status==='done')q.done.push(x);else if(byPid(x.id))q.open.push(x)});
- C.qk=key;return C.q=q}
+ C.qk=st;return C.q=q}
 function dyCats(M){var o={};CL.powerHour(M).forEach(function(x){o[x.id]=x.cat});return o}
 function dyStory(M,row){var t=CL.storyOf(M,row).text;return /^Nothing noted yet/.test(t)?'':dyPlain(t)}
 /* Closer joins facts with a middle dot; here they read as a sentence */
@@ -89,6 +96,7 @@ function dyFreeHero(C){
   o+='<h2 class="dy-names">'+esc(names.join(', '))+'</h2><p class="dy-wait">'+(more?'and '+more+' more ':'')+(n===1?'is':'are')+' waiting to hear from you. About '+Math.max(5,Math.round(n*3/5)*5)+' minutes.</p>'+
    '<div class="dy-btns"><button class="dy-b main" data-dy="queue"><span>Start with '+esc(names[0])+'</span></button></div>';
  }else if(q)o+='<h2 class="dy-names">'+(q.done.length?'Everyone has heard from you today.':'No one is waiting today.')+'</h2>';
+ else{var none=dyNoList(C.M.today);if(none)o+='<p class="dy-wait">'+esc(none)+'</p>'}
  var rcp=C.now>=360&&dyTimed(dyEvents(TD)).some(function(x){return x.a>C.now&&cxIsEvent(x.ev.t)});
  return o+(rcp?'<div class="dy-btns"><button class="dy-b" data-cls="open">Attendance</button></div>':'')+'</section>'}
 
@@ -205,7 +213,7 @@ function dyCompute(){
  /* after midnight the questions are still about the evening before */
  var cday=close&&now<4*60?TD-1:TD,match=dyMatch(M,TD),cm=cday===TD?match:dyMatch(M,cday);
  DY.min=now;
- return {now:now,M:M,plan:plan,match:close?cm:match,cday:cday,q:dyQueue(M,match),pend:dyPending(close?cm:match,cday,cday<TD?1440:now)}}
+ return {now:now,M:M,plan:plan,match:close?cm:match,cday:cday,q:dyQueue(M),pend:dyPending(close?cm:match,cday,cday<TD?1440:now)}}
 function dyHtml(){
  var C=dyCompute(),close=C.plan.state==='close',main='',side;
  FR.classList.toggle('dy-close',close);
@@ -270,8 +278,8 @@ function dyAnswer(p,ev,what){
 
 /* ---------- message the people waiting, one at a time ---------- */
 function dyQueueHtml(){
- var M=dyModel(),q=dyQueue(M,dyMatch(M,TD));
- if(!q||!q.open.length)return '<h3>'+(q&&q.done.length?'Everyone has heard from you today.':'No one is waiting today.')+'</h3><button class="dy-b" data-close="1">Close</button>';
+ var M=dyModel(),q=dyQueue(M),none=dyNoList(M.today);
+ if(!q||!q.open.length)return '<h3>'+(none?esc(none):q&&q.done.length?'Everyone has heard from you today.':'No one is waiting today.')+'</h3><button class="dy-b" data-close="1">Close</button>';
  var left=q.open.filter(function(x){return !DY.skip[x.id]});
  if(!left.length){DY.skip={};left=q.open}
  var x=q.open.filter(function(y){return y.id===DY.pick})[0]||left[0],p=byPid(x.id);DY.pick=x.id;

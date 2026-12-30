@@ -23,7 +23,9 @@ function dyNamesFor(plot,fs,lh){
 function dyPlot(list,W){
  var pad=wide(),r=pad?11:6.5;
  var plot=dyDots(list.filter(function(p){return !(p.pan&&!p.v)}).map(function(p){return {id:p.key,n:p.n,v:p.v}}),W,r);
- var fs=pad?17:15,labels=dyNamesFor(plot,fs,fs+5),h=Math.max(pad?128:98,plot.height+6,labels.reduce(function(m,l){return Math.max(m,l.y+fs+8)},0)),H=h+30;
+ var fs=pad?17:15,labels=dyNamesFor(plot,fs,fs+5),
+ /* as tall as what is in it: the highest name, the highest circle, the goal lines */
+ h=Math.ceil(labels.reduce(function(m,l){return Math.max(m,l.y+4+fs*.8)},Math.max(4*r+14,plot.height+2))),H=h+30;
  DYT.plot=plot;DYT.base=h;
  var Y=function(y){return h-y},f=function(n){return Math.round(n*10)/10},X=plot.X;
  var past=plot.dots.filter(function(p){return p.v>=3000}).length,zero=plot.dots.filter(function(p){return p.zero}).length,mid=plot.dots.length-past-zero;
@@ -39,10 +41,10 @@ function dyPlot(list,W){
  s+='<text x="'+plot.Z/2+'" y="'+ty+'" text-anchor="middle">0</text><text x="'+f(X(3000))+'" y="'+ty+'" text-anchor="middle">3,000</text><text x="'+f(Math.min(W,X(10000)))+'" y="'+ty+'" text-anchor="'+(plot.max>10000?'middle':'end')+'">10,000</text>';
  return s+'</svg>'}
 
-/* the line under the picture, for the chosen circle */
+/* the line above the picture: the chosen circle, or how to choose one */
 function dyDotText(){
  var p=DYT.plot&&DYT.plot.dots.filter(function(d){return d.id===DYT.sel})[0];
- return p?p.n+', '+num(p.v)+(p.v===1?' point':' points'):''}
+ return p?'<b>'+esc(p.n)+'</b> <span>'+num(p.v)+(p.v===1?' point':' points')+'</span>':'<small>Tap a circle to see who it is</small>'}
 
 /* Spotted / All names: plain words like the side menu, each with its count (only the chosen one's on a phone) */
 function dyViews(tabs,view){
@@ -65,7 +67,8 @@ function dyTeamNames(P,list,W){
  }else body=spotGroups(S.E).map(function(g){
   return '<h3 class="dy-grp">'+g[0]+' <small>'+g[1].length+'</small></h3><ul class="dy-all">'+g[1].map(function(e){
    return row(e.n,e.br?(e.pan&&!e.v?'Panelist':num(e.v)):g[0]==='Rising'?e.label:spotFig(e,num,' of '))}).join('')+'</ul>'}).join('');
- if(shown.length)h+=dyPlot(shown,W)+'<p class="dy-dotline" id="dydot" aria-live="polite">'+esc(dyDotText())+'</p>';
+ /* the picture is drawn first: the line reads the chosen circle from it */
+ if(shown.length){var pic=dyPlot(shown,W);h+='<p class="dy-dotline" id="dydot" aria-live="polite">'+dyDotText()+'</p>'+pic}
  return h+body+'</section>'}
 
 function dyTeamPage(){
@@ -94,7 +97,7 @@ document.addEventListener('click',function(e){
  /* one circle at a time; the same one again, or empty space, clears it. Classes only, the picture is not drawn again */
  DYT.sel=p&&p.id!==DYT.sel?p.id:'';
  [].forEach.call(s.querySelectorAll('[data-k]'),function(n){n.classList.toggle('on',n.dataset.k===DYT.sel)});
- var el=$('#dydot');if(el)el.textContent=dyDotText()});
+ var el=$('#dydot');if(el)el.innerHTML=dyDotText()});
 /* the page is drawn again, so the colour change is played on the new words and keyboard focus is put back */
 DYACT.tview=function(el){
  var v=el.dataset.v,focused=document.activeElement===el;

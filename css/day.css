@@ -10,17 +10,17 @@ html.dayon{
  --h-dawn-bg:#FCF3CB;--h-dawn-ink:#3D3405;--h-dawn-soft:#665A1C;--h-morn-bg:#F8DF7E;--h-morn-ink:#3A3003;--h-morn-soft:#5B4C0C;--h-noon-bg:#FBCF93;--h-noon-ink:#46290A;--h-noon-soft:#6B4517;
  --h-free-bg:#FCE3CD;--h-free-ink:#46290A;--h-free-soft:#73502B;--h-aft-bg:#F4B9A8;--h-aft-ink:#4A1B12;--h-aft-soft:#6E3126;--h-eve-bg:#D9C4EC;--h-eve-ink:#2A1F58;--h-eve-soft:#4B3E80;
  --h-night-bg:#262350;--h-night-ink:#F0EDFF;--h-night-soft:#BDB6E6;--h-night-row:#37336B;
- --d-page:#FFFFFF;--d-ink:#1B1B1F;--d-mute:#5E5E66;--d-line:#E7E7EA;--d-soft:#F2F2F4;--d-track:#E9E9EC;--d-points:#F97316;--d-pale:#FCCFA8;--d-btn:#1B1B1F;--d-btnink:#FFFFFF}
+ --d-page:#FFFFFF;--d-ink:#1B1B1F;--d-mute:#5E5E66;--d-line:#E7E7EA;--d-soft:#F2F2F4;--d-track:#E9E9EC;--d-points:#F97316;--d-points-ink:#C2410C;--d-pale:#FCCFA8;--d-btn:#1B1B1F;--d-btnink:#FFFFFF}
 @media (prefers-color-scheme:dark){html.dayon:not([data-theme="light"]){
  --h-dawn-bg:#2A2610;--h-dawn-ink:#F6EDC4;--h-dawn-soft:#C4B984;--h-morn-bg:#57420D;--h-morn-ink:#FFF0BA;--h-morn-soft:#DEC886;--h-noon-bg:#4C2F10;--h-noon-ink:#FFE3C2;--h-noon-soft:#DDB78B;
  --h-free-bg:#33220F;--h-free-ink:#FFE3C2;--h-free-soft:#CDA97F;--h-aft-bg:#4D231A;--h-aft-ink:#FFD9CF;--h-aft-soft:#DFA799;--h-eve-bg:#352A5E;--h-eve-ink:#E9E1FF;--h-eve-soft:#B9ACE4;
  --h-night-bg:#1A1838;--h-night-ink:#F0EDFF;--h-night-soft:#B3ABDD;--h-night-row:#2B2856;
- --d-page:#101013;--d-ink:#F3F3F5;--d-mute:#A6A6AE;--d-line:#2A2A2F;--d-soft:#1E1E22;--d-track:#2A2A2F;--d-points:#FF8A3D;--d-pale:#6B3D1B;--d-btn:#F3F3F5;--d-btnink:#101013}}
+ --d-page:#101013;--d-ink:#F3F3F5;--d-mute:#A6A6AE;--d-line:#2A2A2F;--d-soft:#1E1E22;--d-track:#2A2A2F;--d-points:#FF8A3D;--d-points-ink:#FF8A3D;--d-pale:#6B3D1B;--d-btn:#F3F3F5;--d-btnink:#101013}}
 html.dayon[data-theme="dark"]{
  --h-dawn-bg:#2A2610;--h-dawn-ink:#F6EDC4;--h-dawn-soft:#C4B984;--h-morn-bg:#57420D;--h-morn-ink:#FFF0BA;--h-morn-soft:#DEC886;--h-noon-bg:#4C2F10;--h-noon-ink:#FFE3C2;--h-noon-soft:#DDB78B;
  --h-free-bg:#33220F;--h-free-ink:#FFE3C2;--h-free-soft:#CDA97F;--h-aft-bg:#4D231A;--h-aft-ink:#FFD9CF;--h-aft-soft:#DFA799;--h-eve-bg:#352A5E;--h-eve-ink:#E9E1FF;--h-eve-soft:#B9ACE4;
  --h-night-bg:#1A1838;--h-night-ink:#F0EDFF;--h-night-soft:#B3ABDD;--h-night-row:#2B2856;
- --d-page:#101013;--d-ink:#F3F3F5;--d-mute:#A6A6AE;--d-line:#2A2A2F;--d-soft:#1E1E22;--d-track:#2A2A2F;--d-points:#FF8A3D;--d-pale:#6B3D1B;--d-btn:#F3F3F5;--d-btnink:#101013}
+ --d-page:#101013;--d-ink:#F3F3F5;--d-mute:#A6A6AE;--d-line:#2A2A2F;--d-soft:#1E1E22;--d-track:#2A2A2F;--d-points:#FF8A3D;--d-points-ink:#FF8A3D;--d-pale:#6B3D1B;--d-btn:#F3F3F5;--d-btnink:#101013}
 .dyc-dawn{--c-bg:var(--h-dawn-bg);--c-ink:var(--h-dawn-ink);--c-soft:var(--h-dawn-soft)}
 .dyc-morn{--c-bg:var(--h-morn-bg);--c-ink:var(--h-morn-ink);--c-soft:var(--h-morn-soft)}
 .dyc-noon{--c-bg:var(--h-noon-bg);--c-ink:var(--h-noon-ink);--c-soft:var(--h-noon-soft)}
@@ -245,7 +245,7 @@ html.dayon #frame.day{
 .dy-bar.big{height:10px;border-radius:5px;margin:0}
 .dy-all,.dy-hits,.dy-other{margin:0;padding:0;list-style:none}
 .day .dy-round{display:flex;align-items:center;justify-content:center;flex:none;width:48px;height:48px;border-radius:24px;background:var(--d-soft);color:var(--d-ink)}
-#dyplot{display:block;margin-top:6px;overflow:visible;touch-action:manipulation;cursor:pointer}
+#dyplot{display:block;margin:17px 0 19px;overflow:visible;touch-action:manipulation;cursor:pointer}
 #dyplot .grid{stroke:var(--d-mute);stroke-opacity:.45}
 #dyplot .axis{stroke:var(--d-ink)}
 #dyplot .dot{fill:var(--d-ink)}
@@ -269,6 +269,8 @@ html.dayon #frame.day{
 .dy-grp small{font-size:inherit;font-weight:400;font-variant-numeric:tabular-nums}
 .day .dy-edit{min-height:44px;margin-left:auto;font-size:16px;font-weight:500;color:var(--d-mute)}
 .wide .dy-viewrow{margin-top:34px}
+.wide .dy-dotline{font-size:20px}
+.wide #dyplot{margin-bottom:25px}
 .wide .dy-view button{font-size:22px;line-height:28px}
 @media (max-width:430px){.dy-view{column-gap:18px}.day .dy-view button[aria-selected="false"] small{display:none}}
 @media (max-width:360px){.day .dy-view button{font-size:18px}}
@@ -281,7 +283,10 @@ html.dayon #frame.day{
 .fp-sheet .fp-done{position:sticky;bottom:0}
 #dyplot text{fill:var(--d-mute);font-size:15px;font-variant-numeric:tabular-nums}
 #dyplot text.name{fill:var(--d-ink);font-weight:600;paint-order:stroke;stroke:var(--d-page);stroke-width:4px;stroke-linejoin:round}
-.dy-dotline{margin:0;min-height:22px;font-size:16px;line-height:22px;font-weight:600;overflow-wrap:anywhere}
+.dy-dotline{display:flex;align-items:baseline;column-gap:10px;height:28px;margin:2px 0 0;font-size:18px;line-height:28px;font-weight:600;white-space:nowrap}
+.dy-dotline b{min-width:0;overflow:hidden;text-overflow:ellipsis;font-weight:600}
+.dy-dotline span{flex:none;color:var(--d-points-ink);font-variant-numeric:tabular-nums}
+.dy-dotline small{font-size:15px;font-weight:400;color:var(--d-mute)}
 .day .dy-all button{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;min-height:48px;border-bottom:1px solid var(--d-line);border-radius:0;font-size:17px;font-weight:500;text-align:left;color:var(--d-ink);font-variant-numeric:tabular-nums}
 .dy-all span:first-child{min-width:0;overflow-wrap:anywhere}
 .day .dy-line{display:block;width:100%;margin:14px 0 0;font-size:16px;line-height:22px;font-weight:400;text-align:left;color:var(--d-mute)}

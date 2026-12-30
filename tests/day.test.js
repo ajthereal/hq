@@ -93,6 +93,15 @@ t('dot labels do not cover each other',function(){
  var p=box.dyDots(crowd(),342,6.5),L=box.dyLabels(p,12,15);
  eq(L.length>=10,true,'a crowded phone plot still names nearly everyone, got '+L.length);clean(p,L,15);
  eq(box.dyNearest(p,p.dots[0].x+3,p.dots[0].y).n,p.dots[0].n);eq(box.dyNearest(p,p.dots[0].x,p.dots[0].y+200),null)});
+t('dot labels: everyone is named in a realistic spread, down to the smallest, quickly',function(){
+ var names=['Martina Sample','Jonatan Contoh','William Hartono','Suwandi Demo','Dominik Mock','Jevanka Dummy','Damian Test','Nathan Sample','Rafaela Contoh','Michael Demo','William Surya','Yosefin Mock','Lucinda Test'];
+ var pts=[14001,13835,5004,4212,3899,3227,3087,2408,1280,1145,500,155,50];
+ var L=names.map(function(n,i){return {id:'p'+i,n:n,v:pts[i],mark:pts[i]===2408||pts[i]===1145||pts[i]===500}});
+ for(var z=0;z<11;z++)L.push({id:'z'+z,n:'Zero '+z,v:0});
+ [[986,11,17],[1090,11,17],[342,6.5,15]].forEach(function(c){
+  var p=box.dyDots(L,c[0],c[1]),t0=Date.now(),out=box.dyLabels(p,c[2],c[2]+5);
+  clean(p,out,c[2]+5);eq(out.length,13,c[0]+': '+out.map(function(l){return l.n}).join());
+  eq(out.filter(function(l){return /^William /.test(l.n)}).length,2);eq(Date.now()-t0<500,true,'slow')})});
 t('updated line',function(){eq([0,1,3].map(box.dyUpdated),['Updated today','Updated yesterday','Update, 3 days old'])});
 t('habit labels drop the time of day',function(){
  eq(['Morning Supplements','Evening Supplements','Night Prayer','Lunch'].map(box.dyHabLabel),['Supplements','Supplements','Night Prayer','Lunch'])});

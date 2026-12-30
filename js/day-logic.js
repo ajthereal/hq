@@ -148,44 +148,60 @@ function dyDots(list,W,r){
   placed.push({x:x,l:l});dots.push({id:p.id,n:p.n,v:p.v,zero:false,x:x,y:r+l*st,mark:!!p.mark})});
  var height=dots.reduce(function(m,p){return Math.max(m,p.y+r)},0);
  return {dots:dots,W:W,r:r,Z:Z,L:L,max:max,X:X,height:height}}
-/* a name for every dot with points: the marked ones placed first, then by points. First name only, two words when two share it.
-   Names never touch another name or a dot; up to 7 rows above the dots, and one that cannot fit is left out (it is in the list below).
+/* a name for every dot with points. First name only, two words when two share it. Names never touch another name or a dot;
+   up to 7 rows above the dots (also over the block of zeros), and one that cannot fit is left out (it is in the list below).
+   Each name takes the nearest free spot, orange first. When none is free it takes one and the names in the way look again.
    fs = font size, lh = row height. Returns [{n,x,y,w,dot,ax,from,mark}]: x centre and y bottom of the text, and the lead line from (dot,from) to (ax,y) */
 function dyLabels(plot,fs,lh){
- var out=[],r=plot.r,base=4*r+10,who=plot.dots.filter(function(p){return !p.zero}).sort(function(a,b){return !!b.mark-!!a.mark||b.v-a.v||(a.n<b.n?-1:1)});
+ var r=plot.r,base=4*r+10,who=plot.dots.filter(function(p){return !p.zero}).sort(function(a,b){return !!b.mark-!!a.mark||b.v-a.v||(a.n<b.n?-1:1)});
  var words=function(p){return String(p.n).replace(/\s*\(.*\)\s*$/,'').split(/\s+/)},count={};
  who.forEach(function(p){var f=words(p)[0].toLowerCase();count[f]=(count[f]||0)+1});
- /* does the line a to b come within d of the point */
- function near(a,b,p,d){var vx=b.x-a.x,vy=b.y-a.y,t=Math.max(0,Math.min(1,((p.x-a.x)*vx+(p.y-a.y)*vy)/(vx*vx+vy*vy||1)));return Math.pow(a.x+t*vx-p.x,2)+Math.pow(a.y+t*vy-p.y,2)<d*d}
- function through(a,b,q){for(var k=0;k<=40;k++){var x=a.x+(b.x-a.x)*k/40,y=a.y+(b.y-a.y)*k/40;if(x>q.x-q.w/2-2&&x<q.x+q.w/2+2&&y>q.y+1&&y<q.y+lh-1)return true}return false}
- function side(a,b,c){return (b.x-a.x)*(c.y-a.y)-(b.y-a.y)*(c.x-a.x)}
- function cross(a,b,c,d){return side(a,b,c)*side(a,b,d)<0&&side(c,d,a)*side(c,d,b)<0}
- /* one go in the given order; each name takes the free spot nearest its dot, low rows first */
- function run(order,loose){
-  var out=[],slope=loose?5:2.6;
-  order.forEach(function(p){
-   var W=words(p),n=W[0]+(count[W[0].toLowerCase()]>1&&W[1]?' '+W[1]:''),w=n.length*fs*.6+2,best=null,cost=1e9;
-   var off=[0,w/2-5,5-w/2];for(var k=1;k<=(loose?22:14);k++)off.push(w/2-5+k*13,5-w/2-k*13);
-   for(var row=0;row<7&&row*30<cost;row++)for(var i=0;i<off.length;i++){
-    var cx=Math.max(w/2,Math.min(plot.W-w/2,p.x+off[i])),y=base+row*lh,ax=Math.max(cx-w/2+4,Math.min(cx+w/2-4,p.x));
-    /* rather not sit right over another dot: its own name needs that room */
-    var c=row*30+Math.abs(cx-p.x)*.4+4*plot.dots.filter(function(q){return q!==p&&!q.zero&&Math.abs(q.x-cx)<w/2}).length,a={x:p.x,y:p.y+r},b={x:ax,y:y},box={x:cx,y:y,w:w};
-    if(c>=cost||Math.abs(ax-p.x)>Math.min(loose?84:56,(y-a.y)*slope))continue;
-    if(out.some(function(q){return (Math.abs(q.x-cx)<(q.w+w)/2+6&&Math.abs(q.y-y)<lh)||through(a,b,q)||through({x:q.dot,y:q.from},{x:q.ax,y:q.y},box)}))continue;
-    if(plot.dots.some(function(q){return q.y+r>y&&q.y-r<y+lh&&Math.abs(q.x-cx)<w/2+r+1}))continue;
-    if(!loose&&(plot.dots.some(function(q){return q!==p&&near(a,b,q,r+1)})||out.some(function(q){return cross(a,b,{x:q.dot,y:q.from},{x:q.ax,y:q.y})})))continue;
-    best={n:n,x:cx,y:y,w:w,dot:p.x,ax:ax,from:a.y,mark:!!p.mark};cost=c}
-   if(best)out.push(best)});
-  return out}
- /* marked then by points. The orange ones and the one with the most points are always placed first. If someone is left out, try other orders (left to right, right to left, then fixed shuffles) and keep the fullest.
-    The first round keeps lines off other dots and lines, which people standing close together do not always allow */
- var marked=who.filter(function(p){return p.mark}),rest=who.filter(function(p){return !p.mark});
- marked=marked.concat(rest.slice(0,1));
- var byX=rest.slice(1).sort(function(a,b){return a.x-b.x||a.y-b.y}),seed=7;
- var orders=[who,marked.concat(byX),marked.concat(byX.slice().reverse())],best=[];
- for(var k=0;k<30;k++){var a=byX.slice();for(var m=a.length-1;m>0;m--){seed=(seed*16807)%2147483647;var n=seed%(m+1),t=a[m];a[m]=a[n];a[n]=t}orders.push(marked.concat(a))}
- for(var loose=0;loose<2;loose++)for(var o=0;o<orders.length&&best.length<who.length;o++){var got=run(orders[o],loose);if(got.length>best.length)best=got}
- return best}
+ function side(ax,ay,bx,by,x,y){return (bx-ax)*(y-ay)-(by-ay)*(x-ax)}
+ function cross(a,b){return side(a.dot,a.from,a.ax,a.y,b.dot,b.from)*side(a.dot,a.from,a.ax,a.y,b.ax,b.y)<0&&side(b.dot,b.from,b.ax,b.y,a.dot,a.from)*side(b.dot,b.from,b.ax,b.y,a.ax,a.y)<0}
+ /* does a's lead line run through b's text */
+ function through(a,b){
+  var lo=Math.max(a.from,b.y+1),hi=Math.min(a.y,b.y+lh-1);if(lo>=hi)return false;
+  var x1=a.dot+(a.ax-a.dot)*(lo-a.from)/(a.y-a.from),x2=a.dot+(a.ax-a.dot)*(hi-a.from)/(a.y-a.from);
+  return Math.max(x1,x2)>b.x-b.w/2-2&&Math.min(x1,x2)<b.x+b.w/2+2}
+ /* how many other dots a lead line runs over */
+ function over(p,c){
+  var vx=c.ax-p.x,vy=c.y-c.from;
+  return plot.dots.filter(function(q){if(q===p)return false;var t=Math.max(0,Math.min(1,((q.x-p.x)*vx+(q.y-c.from)*vy)/(vx*vx+vy*vy||1)));return Math.pow(p.x+t*vx-q.x,2)+Math.pow(c.from+t*vy-q.y,2)<(r+1)*(r+1)}).length}
+ /* every spot a name could take, cheapest first. loose = longer and flatter lines, which may pass other dots and lines */
+ function spots(p,loose){
+  var W=words(p),n=W[0]+(count[W[0].toLowerCase()]>1&&W[1]?' '+W[1]:''),w=n.length*fs*.6+2,out=[],seen={},slope=loose?5:2.6,reach=[56,84,170][loose];
+  var off=[0,w/2-5,5-w/2];for(var k=1;k<=22;k++)off.push(w/2-5+k*13,5-w/2-k*13);
+  for(var row=0;row<7;row++)off.forEach(function(o){
+   var cx=Math.max(w/2,Math.min(plot.W-w/2,p.x+o)),y=base+row*lh,ax=Math.max(cx-w/2+4,Math.min(cx+w/2-4,p.x));
+   if(seen[row+' '+cx]||Math.abs(ax-p.x)>Math.min(reach,(y-p.y-r)*slope))return;
+   seen[row+' '+cx]=1;
+   if(plot.dots.some(function(q){return q.y+r>y&&q.y-r<y+lh&&Math.abs(q.x-cx)<w/2+r+1}))return;
+   var c={n:n,x:cx,y:y,w:w,dot:p.x,ax:ax,from:p.y+r,mark:!!p.mark},on=over(p,c);
+   if(on&&!loose)return;
+   /* rather not sit right over another dot: its own name needs that room */
+   c.cost=row*30+Math.abs(cx-p.x)*.4+40*on+4*plot.dots.filter(function(q){return q!==p&&!q.zero&&Math.abs(q.x-cx)<w/2}).length;
+   out.push(c)});
+  return out.sort(function(a,b){return a.cost-b.cost})}
+ function clash(a,b,loose){return (Math.abs(a.x-b.x)<(a.w+b.w)/2+6&&Math.abs(a.y-b.y)<lh)||through(a,b)||through(b,a)||(!loose&&cross(a,b))}
+ var best=[],most=-1;
+ /* tidy lines first; only if a name is left out, the looser rounds */
+ for(var loose=0;loose<3&&most<who.length;loose++){
+  var S=who.map(function(p){return spots(p,loose)}),at=[],moved=who.map(function(){return 0}),queue=who.map(function(p,i){return i}),seed=7;
+  var rnd=function(){seed=(seed*16807)%2147483647;return seed/2147483647};
+  for(var turn=0;turn<300&&queue.length;turn++){
+   var i=queue.shift(),pick=null,least=1e9,hits=null;
+   for(var k=0;k<S[i].length;k++){
+    var c=S[i][k],h=[],bad=c.cost;
+    if(bad>=least)break;
+    for(var j=0;j<who.length&&bad<least;j++)if(at[j]&&j!==i&&clash(c,at[j],loose)){h.push(j);bad+=1000*(1+moved[j])*(who[j].mark?2:1)+rnd()*500}
+    else if(at[j]&&j!==i&&loose&&cross(c,at[j]))bad+=60;
+    if(bad<least){least=bad;pick=c;hits=h}}
+   if(!pick)continue;
+   hits.forEach(function(j){at[j]=null;moved[j]++;queue.push(j)});
+   at[i]=pick;
+   var got=at.filter(Boolean);
+   if(got.length>most){most=got.length;best=got}}}
+ return best.map(function(c){return {n:c.n,x:c.x,y:c.y,w:c.w,dot:c.dot,ax:c.ax,from:c.from,mark:c.mark}})}
 /* the dot nearest a tap, within 22px (44px across) */
 function dyNearest(plot,x,y){
  var best=null,bd=22*22;

@@ -43,6 +43,8 @@ Hosted on GitHub Pages. Data lives in a Google Sheet through `apps-script.gs`. W
 | `js/auto-watch.js` | two To do warnings from the Chat rows: Brain backup 9 or more days old, and no message at all for over 26 hours; tested |
 | `js/day-add.js` | Daylight Add screen (task, meeting, person) |
 | `js/day-team.js` | Daylight Team: org goal, the Spotted / All names switch with the picture and list, and the report sheet |
+| `js/goals-logic.js` | Set goals: which month, who is listed, the rows, history from the genealogy rows, and where the goals are used (pure rules) |
+| `js/day-goals.js` | Set goals page under Team (Daylight look) |
 | `js/day-find.js` | Daylight Find: one search field over people, tasks, lists, trips, purchases, recordings; a way into the other pages |
 | `js/class-logic.js` | RCP attendance, pure rules: first fill, joining names, came from ticks or old lists, teams (who is under who), message texts; tested |
 | `js/day-class.js` | RCP attendance page (Team, Find, Today; a link on Monitoring in the old look). Sheet tabs `classpeople` and `classlog`; old `teamdata` mtg rows are read only |
@@ -78,6 +80,7 @@ Who fills what: name, aliases, stage, tags, notes, nextDate are AJ's. officialNa
 ## Spotted people and the upline report
 
 - The spotted list is per month: `teamdata` row type `focus`, `note` = JSON array of names (60 at most). A note that is not an array counts as no list. Names picked on a device are sent to a Sheet with no readable list once; a note that holds a goals tree is left alone until the picker is used, and that change writes over it.
+- Goals set on Team > Set goals are in the tab `teamgoals`, one row per person per month (`id, period, name, key, goal, team, note, at`; points, empty = not set; rows are never deleted; merged field by field). A month with any goal or team goal there ignores the goals tree's goals for people and legs; other months use the tree. The note is shown only on that page. `automations.gs` still reads the tree.
 - Picker: every BR in the PDF, the month's Rising names and the names in the goals tree, one entry per person (genealogy key, then name; two possible matches stay apart).
 - Team shows the spotted or all names (all names = everyone Edit names offers: BRs, Rising, Others). In the picture everyone with points gets a name where it fits; the list below always has everyone.
 - The report (Team > Copy report, and the card on Rhythm) holds only the spotted people, by leg, with goals from the goals tree. Its line layout is `SPLINE` in `js/spot-logic.js`.

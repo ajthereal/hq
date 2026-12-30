@@ -113,6 +113,8 @@ function mgMerge(n,base,localEls,remote){var c=mgCfg(n),K=c.key,cmpS=function(r)
  remote.forEach(function(r){var k=K(r);
   if(k in L&&!used[k]){used[k]=1;var x=localEls[L[k]];
    if(base&&k in B&&cmpL(x)===cmpS(B[k])){out.push(r);if(cmpS(r)!==cmpS(B[k]))ext.push({op:'upd',k:k,r:r})}
+   else if(c.fields){/* each field: the one changed here, else the Sheet's */var mine=mgStr(local[L[k]]),was=base&&k in B?mgStr(B[k]):null,o=mgStr(r);
+    Object.keys(mine).forEach(function(f){if(was?mine[f]!==(was[f]||''):mine[f]!=='')o[f]=mine[f];else if(!(f in o))o[f]=mine[f]});out.push(o);ext.push({op:'fill',k:k,r:o,was:mine})}
    else out.push(local[L[k]]);return}
   if(base&&k in B&&!used[k]){var b=B[k];/* gone on this device: keep it only if the Sheet changed it meanwhile */if(cmpS(r)!==cmpS(b)){out.push(r);ext.push({op:'add',k:k,r:r})}return}
   out.push(r);if(!used[k])ext.push({op:'add',k:k,r:r})});
@@ -124,6 +126,7 @@ function mgMerge(n,base,localEls,remote){var c=mgCfg(n),K=c.key,cmpS=function(r)
 function mgApply(n,ext){if(!ext.length)return;var c=mgCfg(n),A=c.arr(),K=c.key,base=mgBase(n),B={};if(base)base.forEach(function(r){B[K(r)]=r});
  var idx={};A.forEach(function(x,i){idx[K(c.to(x))]=i});var del={};
  ext.forEach(function(e,j){var i=idx[e.k];
+  if(e.op==='fill'){if(i!=null)Object.keys(e.r).forEach(function(f){if(String(A[i][f]==null?'':A[i][f])===(e.was[f]||''))A[i][f]=e.r[f]});return}
   if(e.op==='add'){if(i==null){A.push(c.from(e.r,A.length+j));idx[e.k]=A.length-1}return}
   if(i==null)return;var same=!B[e.k]||mgCanon(mgStr(c.to(A[i])))===mgCanon(mgStr(c.to(c.from(B[e.k]))));if(!same)return;
   if(e.op==='del')del[i]=1;else{var v=c.from(e.r,i);if(v&&typeof v==='object'&&typeof A[i]==='object'){Object.keys(A[i]).forEach(function(q){if(!(q in v))delete A[i][q]});Object.assign(A[i],v)}else A[i]=v}});

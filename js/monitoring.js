@@ -227,7 +227,7 @@ function teamConv(){var C=convData();
  return out}
 /* everyone who can be spotted in a month, one entry each, and the ones AJ picked (rules in spot-logic.js) */
 function spotData(P,mo){
- var E=spotJoin({brs:monBR(P).map(function(m){return {n:m.n,key:m.key,pan:m.pan,v:m.v}}),rising:risRows()[mo]||[],sections:P.tree.sections,rootKey:pvK(LKEY['AJ'])});
+ var E=tgGoals(spotJoin({brs:monBR(P).map(function(m){return {n:m.n,key:m.key,pan:m.pan,v:m.v}}),rising:goalRising(risRows(),mo,mo>P.p||TG.some(function(r){return r.period===mo})),sections:P.tree.sections,rootKey:pvK(LKEY['AJ'])}),TG,mo);
  return {E:E,sel:spotPick(E,monSel(mo)||[])}}
 /* the report to his uplines: only the people spotted in the month it is about. '' when nobody is picked yet */
 var NOTEAM='No team volume from the Sheet yet. Upload the Genealogy PDF first, the report is not made from sample numbers.',PICKFIRST='Pick the names for your report first';
@@ -237,7 +237,7 @@ function reportText(){
  var sel=spotData(P,P.p).sel;if(!sel.length)return '';
  var o=M.rows[0],goal=goalOrg(P),pp=pvPace(P),pace=null,me=P.m[pvK(LKEY['AJ'])],now=P.p===isoOf(TD).slice(0,7);
  if(goal&&pp.live){var dim=new Date(+P.p.slice(0,4),+P.p.slice(5,7),0).getDate(),dd=+isoOf(TD).slice(8,10);pace={pct:Math.round(o.c/(goal*dd/dim)*100),need:Math.max(0,(goal-o.c)/daysLeft())}}
- return spotReport({date:dLab(P.hi),tov:o.c,tovGoal:goal,pace:pace,aj:{v:me?me.g:M.rows[1].c,goal:now?goalMe():(monInfo(P)[pvK(LKEY['AJ'])]||{}).goal||goalMe()},sel:sel,sections:P.tree.sections,
+ return spotReport({date:dLab(P.hi),tov:o.c,tovGoal:goal,pace:pace,aj:{v:me?me.g:M.rows[1].c,goal:now?goalMe():(monInfo(P)[pvK(LKEY['AJ'])]||{}).goal||goalMe()},sel:sel,sections:tgSections(P.tree.sections,TG,P.p),
   leg:function(sc){var x=P.m[pvK(sc.legKey)];return x?x.l:null},pc:pp.pc,fmt:num})}
 function teamRep(){var t=reportText();return '<div class="card"><h2>Daily report to upline</h2>'+(t?'<p>Only the people you are spotting this month.</p><pre id="wat">'+esc(t)+'</pre><button class="btn" data-copy="1">Copy and open WhatsApp</button>':'<p>'+PICKFIRST+'.</p><button class="btn" data-fpick="1">Pick names</button>')+'</div>'}
 /* ---------- Monitoring: Focus, Team, Rising, Genealogy, Rhythm. All people and numbers come from the Sheet (teamdata, treenodes). ---------- */
@@ -268,13 +268,15 @@ function monMName(mo){return RMN[+mo.slice(5,7)-1]}
 function monT(P){var pp=pvPace(P),t=isoOf(TD),dim=new Date(+P.p.slice(0,4),+P.p.slice(5,7),0).getDate(),dd=pp.live?+t.slice(8,10):dim;
  return {live:pp.live,pc:pp.pc,dim:dim,dd:dd,left:pp.live?dim-dd+1:0,frac:pp.live?dd/dim:1}}
 /* goal and leg goal per person key, read from the tree saved in the Sheet */
-function monInfo(P){var I={};
+function monInfo(P){var I={},names={};
  P.tree.sections.forEach(function(sc){
   if(sc.legKey){var k=pvK(sc.legKey);I[k]=I[k]||{};I[k].leg=1;I[k].tg=(sc.legGoal||0)*1000}
-  var walk=function(ns){ns.forEach(function(n){if(n.key){var k=pvK(n.key);I[k]=I[k]||{};I[k].goal=(n.goal||0)*1000;if(n.children&&n.children.length)I[k].kids=1}
+  var walk=function(ns){ns.forEach(function(n){if(n.key){var k=pvK(n.key);names[k]=names[k]||n.name;I[k]=I[k]||{};I[k].goal=(n.goal||0)*1000;if(n.children&&n.children.length)I[k].kids=1}
    if(n.children)walk(n.children)})};
   walk(sc.nodes)});
- return I}
+ /* a month with goals set on the Goals page takes them from there, not from the tree */
+ var people=Object.keys(Object.assign({},P.m,I)).map(function(k){return [k,names[k]||k]});
+ return tgInfo(I,TG,P.p,people,pvK(LKEY['AJ']))}
 function monPerson(P,I,T,m){
  var key=m.key,x=key?P.m[key]:null,f=(key&&I[key])||{},goal=m.root&&P.p===isoOf(TD).slice(0,7)?goalMe():f.goal||3000,v=x?x.g:0,pace=goal*T.frac;
  var o={n:m.n,key:key,has:!!x,pan:m.pan,v:v,goal:goal,pace:pace,st:pvSt({v:v,pan:m.pan},pace,goal),tov:x?x.l:0,tg:f.tg||0};
@@ -352,10 +354,13 @@ function focHeal(){
   if(!keep){FOCHEALED[mo]=1;L.s=0;focPush(mo)}})}
 /* ---- the picker: everyone who can be spotted that month ---- */
 var FOCP={mo:'',E:[]};
-function focPick(mo){
+function focPick(mo,more){
  var P0=pvData(MONPICK);
  if(!P0){toast('No team numbers in the Sheet yet, so there is nobody to choose from');return}
- mo=mo||monMonth();var S=spotData(P0,mo);FOCP={mo:mo,E:S.E};
+ mo=mo||monMonth();var S=spotData(P0,mo);
+ /* more = saved names nobody answers to (Goals page), so they can be seen and removed */
+ if(more&&more.length){S.E=S.E.concat(more);S.sel=spotPick(S.E,monSel(mo)||[])}
+ FOCP={mo:mo,E:S.E};
  var on=function(e){return S.sel.indexOf(e)>-1};
  var b=sheet('<h3>Who you are spotting in '+monMName(mo)+'</h3><p class="meta" style="margin:0">Tap a name to add or remove it. Your report uses only these. Each change is saved to your Sheet.</p>'+
   (S.E.length>25?'<input type="search" id="fpq" placeholder="Search names" aria-label="Search names" autocomplete="off">':'')+

@@ -53,6 +53,7 @@ function dyRender(keep){
    if(focused){var i=$('#dyq');i.focus();try{i.setSelectionRange(pos,pos)}catch(_){}}}
   else if(tab==='class'){dyNav();app.className='app dy-class-app';app.innerHTML=clsPage();if(CLS.q)clsSearch();SC.scrollTop=keep?y:0;dyTheme('')}
   else if(tab==='team'&&teamTab==='Focus'&&!MONPICK){dyNav();app.className='app dy-team-app';app.innerHTML=dyTeamPage();SC.scrollTop=keep?y:0;dyTheme('')}
+  else if(tab==='team'&&teamTab==='Goals'&&!MONPICK){dyNav();app.className='app dy-team-app';app.innerHTML=goalsPage();SC.scrollTop=keep?y:0;dyTheme('')}
   else{
    app.className='app dy-old'+(tab==='team'?' dy-mon':'');renderInner(keep);
    dyBack(app,dyTabOf());

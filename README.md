@@ -21,7 +21,8 @@ Hosted on GitHub Pages. Data lives in a Google Sheet through `apps-script.gs`. W
 | `js/sample.js` | people helpers (`people` starts empty, filled by `buildPeople`), dates, lead and pace |
 | `js/today.js` | Today tab: rows, cards, schedule, quick add, day swipe |
 | `js/people-page.js` | People (Focus / My group) tab |
-| `js/monitoring.js` | Monitoring tab: team model, rhythm, meetings, report, nudges, focus |
+| `js/monitoring.js` | Monitoring tab: team model, rhythm, meetings, report, nudges, focus (the people spotted per month) and its picker |
+| `js/spot-logic.js` | Pure rules: one entry per person out of the PDF's BRs, Rising and the goals tree, and the report to the uplines; tested |
 | `js/more.js` | More (settings) page |
 | `js/recordings.js` | Recordings tab and player |
 | `js/genealogy.js` | nav lists (NAV, SIDE) and the Genealogy view |
@@ -41,7 +42,7 @@ Hosted on GitHub Pages. Data lives in a Google Sheet through `apps-script.gs`. W
 | `js/day-today.js` | Daylight Today: hero, bands, people to message, how did it go, close the day |
 | `js/auto-watch.js` | two To do warnings from the Chat rows: Brain backup 9 or more days old, and no message at all for over 26 hours; tested |
 | `js/day-add.js` | Daylight Add screen (task, meeting, person) |
-| `js/day-team.js` | Daylight Team: org goal, three calls, one circle per person |
+| `js/day-team.js` | Daylight Team: org goal, three calls, the Spotted / All names switch with the picture and list, and the report sheet |
 | `js/day-find.js` | Daylight Find: one search field over people, tasks, lists, trips, purchases, recordings; a way into the other pages |
 | `js/class-logic.js` | RCP attendance, pure rules: first fill, joining names, came from ticks or old lists, teams (who is under who), message texts; tested |
 | `js/day-class.js` | RCP attendance page (Team, Find, Today; a link on Monitoring in the old look). Sheet tabs `classpeople` and `classlog`; old `teamdata` mtg rows are read only |
@@ -74,9 +75,16 @@ Today's people to message are Closer's: HQ reads the `crmday` tab (and `crmcfg`,
 
 Who fills what: name, aliases, stage, tags, notes, nextDate are AJ's. officialName, nuskinId, aroStatus, aroNext, customerSince, vipTier come from the Nu Skin sync. lastOrder only moves to a newer date. phone, birthday, address, email are AJ's first; the sync fills blanks only. Nothing merges or links without a tap in HQ.
 
+## Spotted people and the upline report
+
+- The spotted list is per month: `teamdata` row type `focus`, `note` = JSON array of names (60 at most). A note that is not an array counts as no list. Names picked on a device are sent to a Sheet with no readable list once; a note that holds a goals tree is left alone until the picker is used, and that change writes over it.
+- Picker: every BR in the PDF, the month's Rising names and the names in the goals tree, one entry per person (genealogy key, then name; two possible matches stay apart).
+- Team shows the spotted or all names. In the picture everyone with points gets a name where it fits; the list below always has everyone.
+- The report (Team > Copy report, and the card on Rhythm) holds only the spotted people, by leg, with goals from the goals tree. Its line layout is `SPLINE` in `js/spot-logic.js`.
+
 ## Tests
 
-`node tests/run.js` (no dependencies) runs `tests/*.test.js`: the To do warnings and the backup check (`watch.test.js`), the Daylight rules in `js/day-logic.js` (`day.test.js`), the merge guard `mgMerge` and where its base is kept (`mgbase.test.js`) in `js/sync.js` (loaded into a vm with stubbed globals), the stock logic between `STK-LOGIC-START` and `STK-LOGIC-END` in `js/stock.js`, `normPhone` in `js/people.js`, the shifted task rows, no-reply list, personal goal and date wording (`repairs.test.js`), and the CRM logic in `crm.gs` (people diff, funnel summary, widget moves) plus the helpers between `CRM-LOGIC-START` and `CRM-LOGIC-END` in `js/crm.js`, and the genealogy PDF parser between `GP-PARSER-START` and `GP-PARSER-END` in `js/gen-import.js` (`genimport.test.js`), `people.gs` (`people.test.js`) and the clean-up logic in `js/cleanup.js` (`cleanup.test.js`). Run it before pushing a change to those files.
+`node tests/run.js` (no dependencies) runs `tests/*.test.js`: the people joining and report in `js/spot-logic.js` (`spot.test.js`), the To do warnings and the backup check (`watch.test.js`), the Daylight rules in `js/day-logic.js` (`day.test.js`), the merge guard `mgMerge` and where its base is kept (`mgbase.test.js`) in `js/sync.js` (loaded into a vm with stubbed globals), the stock logic between `STK-LOGIC-START` and `STK-LOGIC-END` in `js/stock.js`, `normPhone` in `js/people.js`, the shifted task rows, no-reply list, personal goal and date wording (`repairs.test.js`), and the CRM logic in `crm.gs` (people diff, funnel summary, widget moves) plus the helpers between `CRM-LOGIC-START` and `CRM-LOGIC-END` in `js/crm.js`, and the genealogy PDF parser between `GP-PARSER-START` and `GP-PARSER-END` in `js/gen-import.js` (`genimport.test.js`), `people.gs` (`people.test.js`) and the clean-up logic in `js/cleanup.js` (`cleanup.test.js`). Run it before pushing a change to those files.
 
 ## Sync notes
 

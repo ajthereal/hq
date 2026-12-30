@@ -258,6 +258,18 @@ html.dayon #frame.day{
 #dyplot .mark{fill:var(--d-points)}
 #dyplot .zero{fill:none;stroke:var(--d-mute);stroke-width:1.6}
 #dyplot .lead{stroke:var(--d-points);stroke-width:1.5}
+#dyplot .lead.g{stroke:var(--d-mute);stroke-width:1;stroke-opacity:.6}
+#frame.day .dy-team .segc,#frame.day .sheet .segc{width:100%;max-width:520px;background:var(--d-soft);margin:26px 0 8px}
+#frame.day .dy-team .segc button{min-height:44px;font-size:15px;color:var(--d-mute)}
+#frame.day .dy-team .segc button[aria-selected="true"]{background:var(--d-page);color:var(--d-ink)}
+.dy-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.dy-spoth{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:15px;color:var(--d-mute)}
+.day .dy-b.main.dy-pickb{width:100%;max-width:360px;--c-ink:var(--d-ink);--c-bg:var(--d-page)}
+.dy-rs h3{font-size:30px!important}
+.dy-rep{margin:0;padding:14px 16px;border-radius:16px;background:var(--d-soft);color:var(--d-ink);font:500 14px/20px inherit;font-family:inherit;white-space:pre-wrap;overflow-wrap:anywhere;max-height:44vh;overflow:auto;user-select:text;-webkit-user-select:text}
+.dy-all span:last-child{flex:none;text-align:right}
+.fp-sheet .chip{flex:0 0 auto;max-width:100%}
+.fp-sheet .fp-done{position:sticky;bottom:0}
 #dyplot text{fill:var(--d-mute);font-size:15px;font-variant-numeric:tabular-nums}
 #dyplot text.name{fill:var(--d-ink);font-weight:600;paint-order:stroke;stroke:var(--d-page);stroke-width:4px;stroke-linejoin:round}
 .dy-dotline{margin:0;min-height:22px;font-size:16px;line-height:22px;font-weight:600;overflow-wrap:anywhere}
@@ -426,3 +438,7 @@ html.dayon #frame.day{
 #frame.wide .cls>.cls-col:only-child{grid-column:1/-1;max-width:560px}
 #frame.wide .cls-pane{position:sticky;top:0;padding-top:max(var(--sat,0px),64px)}
 #frame.day.wide .dy-class-app .cls{padding:max(var(--sat),32px) 32px 0 28px}
+/* nothing shows through under the picker's Done button */
+.fp-sheet .fp-done{box-shadow:0 0 0 6px var(--card),0 24px 0 6px var(--card)}
+#frame.day .fp-sheet .fp-done{box-shadow:0 0 0 6px var(--d-page),0 24px 0 6px var(--d-page)}
+#frame.day .dy-team .dy-pickb{margin:12px 0 4px}

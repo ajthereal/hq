@@ -84,10 +84,14 @@ t('dot plot: one circle each, none overlap, zeros in their own block, same input
  eq(p.dots.filter(function(d){return !d.zero}).every(function(d){return d.x-6.5>p.Z&&d.x+6.5<=342}),true,'axis');
  var key=function(x){return JSON.stringify(x.dots.map(function(d){return [d.n,Math.round(d.x),d.y]}).sort())};
  eq(key(box.dyDots(L.slice().reverse(),342,6.5)),key(p))});
+function clean(p,L,lh){
+ L.forEach(function(a,i){
+  L.slice(i+1).forEach(function(b){eq(Math.abs(a.y-b.y)>=lh||Math.abs(a.x-b.x)>=(a.w+b.w)/2,true,a.n+' / '+b.n)});
+  p.dots.forEach(function(d){eq(d.y+p.r<=a.y||d.y-p.r>=a.y+lh||Math.abs(d.x-a.x)>=a.w/2+p.r,true,a.n+' on a dot')});
+  eq(a.x-a.w/2>=0&&a.x+a.w/2<=p.W,true,a.n+' inside the picture')})}
 t('dot labels do not cover each other',function(){
  var p=box.dyDots(crowd(),342,6.5),L=box.dyLabels(p,12,15);
- eq(L.length,3);
- L.forEach(function(a,i){L.slice(i+1).forEach(function(b){eq(Math.abs(a.y-b.y)>=15||Math.abs(a.x-b.x)>=(a.w+b.w)/2,true,a.n+' / '+b.n)})});
+ eq(L.length>=10,true,'a crowded phone plot still names nearly everyone, got '+L.length);clean(p,L,15);
  eq(box.dyNearest(p,p.dots[0].x+3,p.dots[0].y).n,p.dots[0].n);eq(box.dyNearest(p,p.dots[0].x,p.dots[0].y+200),null)});
 t('updated line',function(){eq([0,1,3].map(box.dyUpdated),['Updated today','Updated yesterday','Update, 3 days old'])});
 t('habit labels drop the time of day',function(){
@@ -114,4 +118,13 @@ t('state of a person in plain words',function(){
  eq([{days:null},{days:1},{days:21,noReply:true},{stage:'Customer',since:'October'},{stage:'Not Now',days:3}].map(box.dyState),
   ['Not messaged yet','Messaged yesterday','Messaged 3 weeks ago, no reply','Customer since October','Not now'])});
 t('dot labels: three people on nearly the same points still all get a name',function(){
- var p=box.dyDots(crowd(),342,6.5);eq(p.dots.filter(function(d){return d.mark}).length,3);eq(box.dyLabels(p,12,15).length,3)});
+ var p=box.dyDots(crowd(),342,6.5);eq(p.dots.filter(function(d){return d.mark}).length,3);eq(box.dyLabels(p,12,15).filter(function(l){return l.mark}).length,3)});
+t('dot labels: 13 names on iPad and iPhone widths, first names, two words when shared',function(){
+ var names=['Andi Sample','Bella Contoh','Citra Demo','Dimas Mock','Elsa Dummy','Fajar Test','Gita Sample','Hana Contoh','Indra Demo','Joko Mock','William Satu','William Dua','Lina Test'];
+ var pts=[3899,2408,2408,1900,1500,1200,900,600,450,300,250,200,3100];
+ var L=names.map(function(n,i){return {id:'p'+i,n:n,v:pts[i],mark:i>0&&i<4}});
+ for(var z=0;z<11;z++)L.push({id:'z'+z,n:'Zero '+z,v:0});
+ [[1090,11,17,22,13],[342,6.5,15,20,11]].forEach(function(c){
+  var p=box.dyDots(L,c[0],c[1]),out=box.dyLabels(p,c[2],c[3]);
+  clean(p,out,c[3]);eq(out.length>=c[4],true,c[0]+': only '+out.length+' names');
+  var n=out.map(function(l){return l.n});eq(n.indexOf('William Satu')>-1&&(c[0]<1000||n.indexOf('William Dua')>-1)&&n.indexOf('William')<0&&n.indexOf('Andi')>-1&&n.indexOf('Zero')<0,true,n.join())})});

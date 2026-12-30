@@ -5,7 +5,7 @@ var THIST=[],histSel='ORG TOV';try{THIST=JSON.parse(localStorage.getItem('hq-thi
 var TERR=0,TLOADED=false;
 /* the device copy keeps every row except snaps older than 60 days (the Sheet has them) */
 function teamSave(){var c=isoOf(TD-60);try{localStorage.setItem('hq-team',JSON.stringify(TDATA.filter(function(r){return r.type!=='snap'||String(r.period||'').slice(0,10)>=c})))}catch(e){lsFull()}}
-function pullTeam(){if(!CFG.url)return;getTab('teamdata').then(function(j){if(j.error||!j.rows){TERR=1;if(tab==='team'&&!document.querySelector('.sheet-bg'))renderBg();return}TERR=0;TLOADED=true;TDATA=j.rows.filter(function(r){return r.type});buildLead();teamSave();if(!document.querySelector('.sheet-bg'))renderBg()}).catch(function(){TERR=1;if(tab==='team'&&!document.querySelector('.sheet-bg'))renderBg()})}
+function pullTeam(){if(!CFG.url)return;getTab('teamdata').then(function(j){if(j.error||!j.rows){TERR=1;if(tab==='team'&&!document.querySelector('.sheet-bg'))renderBg();return}TERR=0;TLOADED=true;TDATA=j.rows.filter(function(r){return r.type});buildLead();teamSave();focHeal();if(!document.querySelector('.sheet-bg'))renderBg()}).catch(function(){TERR=1;if(tab==='team'&&!document.querySelector('.sheet-bg'))renderBg()})}
 function tErr(){return TERR&&CFG.url?'<div class="flag" style="margin:6px 0">Could not reach your Sheet. '+(TDATA.length?'These are the last numbers saved on this device.':'Check your connection and open Monitoring again.')+'</div>':''}
 var MONID=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 function nfp(s){s=String(s==null?'':s).trim().replace(/\s/g,'');if(s==='')return null;
@@ -225,25 +225,21 @@ function teamConv(){var C=convData();
  gs.forEach(function(g){var l=st.filter(function(p){return p.g===g});out.push('<div class="card"><h2>Group '+esc(g)+'</h2><p>Paid '+l.filter(function(p){return p.paid}).length+' of '+l.length+'</p>'+names(l)+'</div>')});
  if(mv.length)out.push('<div class="card"><h2>MVP SRD</h2><p>Ruby and above only. Paid '+mv.filter(function(p){return p.paid}).length+' of '+mv.length+'</p>'+names(mv)+'</div>');
  return out}
+/* everyone who can be spotted in a month, one entry each, and the ones AJ picked (rules in spot-logic.js) */
+function spotData(P,mo){
+ var E=spotJoin({brs:monBR(P).map(function(m){return {n:m.n,key:m.key,pan:m.pan,v:m.v}}),rising:risRows()[mo]||[],sections:P.tree.sections,rootKey:pvK(LKEY['AJ'])});
+ return {E:E,sel:spotPick(E,monSel(mo)||[])}}
+/* the report to his uplines: only the people spotted in the month it is about. '' when nobody is picked yet */
+var NOTEAM='No team volume from the Sheet yet. Upload the Genealogy PDF first, the report is not made from sample numbers.',PICKFIRST='Pick the names for your report first';
 function reportText(){
  var P=pvData(),M=teamModel();
- if(!P||!M)return 'No team volume from the Sheet yet. Upload the Genealogy PDF first, the report is not made from sample numbers.';
- var o=M.rows[0],goal=goalOrg(P),pp=pvPace(P),pc=pp.pc,L=[];
- L.push('Monitoring AJ · '+dLab(P.hi));L.push('');
- L.push('TOV '+num(o.c)+(goal?' / '+num(goal)+' ('+Math.round(o.c/goal*100)+'%)':''));
- if(goal&&pp.live){var dim=new Date(+P.p.slice(0,4),+P.p.slice(5,7),0).getDate(),dd=+isoOf(TD).slice(8,10),pace=goal*dd/dim;L.push('Pace '+Math.round(o.c/pace*100)+'%, need '+num((goal-o.c)/daysLeft())+' per day')}
- L.push('');
- P.tree.sections.forEach(function(sc){
-  var lk=pvK(sc.legKey);if(lk&&P.m[lk]&&sc.legGoal)L.push('Leg '+sc.title+' '+num(P.m[lk].l)+' / '+num(sc.legGoal*1000));
-  var walk=function(ns,d){ns.forEach(function(n){var x=n.key?P.m[pvK(n.key)]:null,t=new Array(d+1).join('  ')+n.name;
-   if(x&&n.goal)t+=' '+num(x.g)+' / '+num(n.goal*1000);else if(n.label)t+=' '+n.label;
-   L.push(t);if(n.children)walk(n.children,d+1)})};
-  walk(sc.nodes,0)});
- var ok=LEAD.filter(function(m){return m.v>=3000}).length,need=LEAD.filter(function(m){return !m.pan&&m.n!=='AJ'&&['behind','urgent'].indexOf(pvSt(m,pc))>-1}).map(function(m){return m.n});
- L.push('');L.push('Reached 3,000: '+ok+' of '+LEAD.length);
- if(need.length)L.push('Behind pace, needs a call: '+need.join(', '));
- return L.join('\n')}
-function teamRep(){return '<div class="card"><h2>Daily report to upline</h2><p>Built from the numbers above, in the same format as now.</p><pre id="wat">'+esc(reportText())+'</pre><button class="btn" data-copy="1">Copy and open WhatsApp</button></div>'}
+ if(!P||!M)return NOTEAM;
+ var sel=spotData(P,P.p).sel;if(!sel.length)return '';
+ var o=M.rows[0],goal=goalOrg(P),pp=pvPace(P),pace=null,me=P.m[pvK(LKEY['AJ'])],now=P.p===isoOf(TD).slice(0,7);
+ if(goal&&pp.live){var dim=new Date(+P.p.slice(0,4),+P.p.slice(5,7),0).getDate(),dd=+isoOf(TD).slice(8,10);pace={pct:Math.round(o.c/(goal*dd/dim)*100),need:Math.max(0,(goal-o.c)/daysLeft())}}
+ return spotReport({date:dLab(P.hi),tov:o.c,tovGoal:goal,pace:pace,aj:{v:me?me.g:M.rows[1].c,goal:now?goalMe():(monInfo(P)[pvK(LKEY['AJ'])]||{}).goal||goalMe()},sel:sel,sections:P.tree.sections,
+  leg:function(sc){var x=P.m[pvK(sc.legKey)];return x?x.l:null},pc:pp.pc,fmt:num})}
+function teamRep(){var t=reportText();return '<div class="card"><h2>Daily report to upline</h2>'+(t?'<p>Only the people you are spotting this month.</p><pre id="wat">'+esc(t)+'</pre><button class="btn" data-copy="1">Copy and open WhatsApp</button>':'<p>'+PICKFIRST+'.</p><button class="btn" data-fpick="1">Pick names</button>')+'</div>'}
 /* ---------- Monitoring: Focus, Team, Rising, Genealogy, Rhythm. All people and numbers come from the Sheet (teamdata, treenodes). ---------- */
 var MTABS=['Focus','Team','Rising','Genealogy','Rhythm'];
 var MRK={urgent:0,behind:1,track:2,pan:3,reached:4};
@@ -346,12 +342,37 @@ function focPush(mo){
    focStore();renderBg()}
   else focFail(actErr(j,'Your choice')+' It is kept on this device.')
  }).catch(function(){focFail('Could not reach the Sheet. Your choice was not saved there, it is kept on this device.')})}
-function focPick(){
- var mo=monMonth(),sel=monSel(mo)||[],P0=pvData(MONPICK);
+/* names saved on this device while the Sheet has no readable list for that month go back to the Sheet, once, after teamdata was read.
+   A note that holds a goals tree (an object with sections) is left alone: only AJ's own change in the picker writes over it */
+var FOCHEALED={};
+function focHeal(){
+ Object.keys(FOC.m).forEach(function(mo){
+  var L=FOC.m[mo];if(FOCHEALED[mo]||!L||!L.s||!L.n||!L.n.length)return;
+  var keep=TDATA.some(function(r){if(r.type!=='focus'||String(r.period||'').slice(0,7)!==mo)return false;var a=jparse(r.note,null);return Array.isArray(a)||!!(a&&a.sections)});
+  if(!keep){FOCHEALED[mo]=1;L.s=0;focPush(mo)}})}
+/* ---- the picker: everyone who can be spotted that month ---- */
+var FOCP={mo:'',E:[]};
+function focPick(mo){
+ var P0=pvData(MONPICK);
  if(!P0){toast('No team numbers in the Sheet yet, so there is nobody to choose from');return}
- var BR=monBR(P0);
- sheet('<h3>Who to watch in '+monMName(mo)+'</h3><p class="meta" style="margin:0">Tap a name to add or remove it. Each change is saved to your Sheet.</p><div class="chips" style="flex-wrap:wrap;margin-top:10px">'+
-  BR.map(function(m){return '<button class="chip" style="min-height:44px" data-fp="'+esc(m.n)+'" aria-pressed="'+(sel.indexOf(m.n)>-1)+'">'+esc(m.n)+'</button>'}).join('')+'</div><button class="btn" data-close="1">Done</button>')}
+ mo=mo||monMonth();var S=spotData(P0,mo);FOCP={mo:mo,E:S.E};
+ var on=function(e){return S.sel.indexOf(e)>-1},groups=[['Brand Representatives',function(e){return e.br}],['Rising',function(e){return !e.br&&e.rising}],['Others',function(e){return !e.br&&!e.rising}]];
+ var b=sheet('<h3>Who you are spotting in '+monMName(mo)+'</h3><p class="meta" style="margin:0">Tap a name to add or remove it. Your report uses only these. Each change is saved to your Sheet.</p>'+
+  (S.E.length>25?'<input type="search" id="fpq" placeholder="Search names" aria-label="Search names" autocomplete="off">':'')+
+  groups.map(function(g){var L=S.E.filter(g[1]).sort(function(a,b){return on(b)-on(a)||(a.n<b.n?-1:1)});
+   return L.length?'<div class="fp-g"><div class="lbl">'+g[0]+'</div><div class="chips" style="flex-wrap:wrap">'+L.map(function(e){return '<button class="chip" style="min-height:44px" data-fp="'+esc(e.n)+'" aria-pressed="'+on(e)+'">'+esc(e.n)+'</button>'}).join('')+'</div></div>':''}).join('')+
+  '<button class="btn fp-done" data-close="1">Done</button>');
+ b.classList.add('fp-sheet');
+ var q=b.querySelector('#fpq');
+ if(q)q.addEventListener('input',function(){var v=q.value.trim().toLowerCase();
+  [].forEach.call(b.querySelectorAll('.fp-g'),function(g){var n=0;[].forEach.call(g.querySelectorAll('[data-fp]'),function(c){var hit=c.textContent.toLowerCase().indexOf(v)>-1;c.style.display=hit?'':'none';if(hit)n++});g.style.display=n?'':'none'})})}
+/* add or remove one person; returns whether they are picked now */
+function focToggle(name){
+ var mo=FOCP.mo,e=spotFind(FOCP.E,name),names=(monSel(mo)||[]).slice();
+ var has=names.filter(function(s){return spotFind(FOCP.E,s)===e}).length>0;
+ if(has)names=names.filter(function(s){return spotFind(FOCP.E,s)!==e});else names.push(name);
+ if(names.length>60){toast('60 names at most. Remove one first');return false}
+ focSet(mo,names);return !has}
 
 /* ---- Nudges. Fixed checkpoints of the team habit: 3,000 before the 12th, 10K for each leader every month. automations.gs teamNudge uses the same rules. ---- */
 function monNudges(){

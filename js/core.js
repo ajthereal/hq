@@ -55,6 +55,8 @@ function toastPut(d){
  FR.appendChild(d);if(keep)d.style.marginBottom=(keep.offsetHeight+8)+'px'}
 function sheet(html){var b=document.createElement('div');b.className='sheet-bg';b.innerHTML='<div class="sheet" role="dialog" aria-modal="true">'+html+'</div>';b.addEventListener('click',function(e){if(e.target===b||e.target.closest('[data-close]'))b.remove()});FR.appendChild(b);return b}
 function copy(text,msg){var done=function(){toast(msg||'Copied')};if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(text).then(done,function(){toast('Press and hold the text, then copy')})}else toast('Press and hold the text, then copy')}
+/* copy the report, then open WhatsApp with it typed in, so only the chat is left to pick */
+function repSend(text){copy(text,'Copied. Pick the chat in WhatsApp.');var a=document.createElement('a');a.href='https://wa.me/?text='+encodeURIComponent(text);a.target='_blank';a.rel='noopener';document.body.appendChild(a);a.click();a.remove()}
 
 /* haptics: haptic() one tick, haptic(true) or 'success' two ticks, 'warn' three. Vibration API on Android; on iPhone Safari a hidden switch control gives a light tick */
 function haptic(k){var n=(k==='warn')?3:((k===true||k==='success')?2:1);window.HAPT_T=Date.now();

@@ -166,14 +166,14 @@ document.addEventListener('click',function(e){
  if(d.tt){teamTab=MTABS.indexOf(d.tt)>-1?d.tt:'Focus';render();return}
  if(d.mpick){monWheel();return}
  if(d.fpick){focPick();return}
- if(d.fp){var fmo=monMonth(),fs=(monSel(fmo)||[]).slice(),fi=fs.indexOf(d.fp);if(fi<0)fs.push(d.fp);else fs.splice(fi,1);focSet(fmo,fs);el.setAttribute('aria-pressed',fi<0);render(true);return}
+ if(d.fp){el.setAttribute('aria-pressed',focToggle(d.fp));render(true);return}
  if(d.fretry){focPush(monMonth());toast('Trying again');return}
  if(d.rs){RIS.mo=d.rs;render(true);return}
  if(d.hs){histSel=d.hs;render(true);return}
  if(d.rm){RH.m=d.rm==='l'?'l':'g';rhSave();render(true);return}
  if(d.rmo){RH.mo=d.rmo;RH.open='';rhSave();render(true);return}
  if(d.rop){RH.open=RH.open===d.rop?'':d.rop;render(true);return}
- if(d.copy){var rt=reportText();if(rt.indexOf('No data yet')===0){toast('No team volume yet, report not copied');return}copy(rt,'Copied. Open WhatsApp and paste.');return}
+ if(d.copy){var rt=$('#wat');if(!rt||rt.textContent===NOTEAM){toast('No team volume yet, report not copied');return}repSend(rt.textContent);return}
  if(d.wa){var wq=String(d.wa).toLowerCase(),wp=people.filter(function(x){return !isMerged(x)&&String(x.n||'').toLowerCase().indexOf(wq)>=0&&x.phone&&x.phone.length>=9})[0];if(wp){var wl=document.createElement('a');wl.href='https://wa.me/'+wp.phone+'?text='+encodeURIComponent(greetFor(wp));wl.target='_blank';wl.rel='noopener';document.body.appendChild(wl);wl.click();wl.remove()}else toast('WhatsApp number for '+d.wa+' is not in the People tab');return}
  if(d.gotab){tab=d.gotab;render();return}
  if(d.act==='menu'){var si=syncInfo();var sm=sheet('<h3>Settings</h3><div class="syrow" data-s="'+si.s+'"><i></i><span>'+esc(si.t)+'</span></div>'+(si.s==='err'?'<button class="btn alt" id="syretry" style="margin-top:6px">Try again</button>':'')+(si.code?'<button class="btn alt" data-close="1" data-sync="1" style="margin-top:6px">Re-enter secret code</button>':'')+'<div class="lbl">Appearance</div><div class="chips"><button class="chip" data-theme-set="auto">Auto</button><button class="chip" data-theme-set="light">Light</button><button class="chip" data-theme-set="dark">Dark</button></div><div class="lbl">Sync</div><button class="btn alt" data-close="1" data-sync="1" style="margin-top:10px">'+(CFG.url?'Set up sync':'Connect Google Sheet')+'</button>');sm.querySelectorAll('[data-theme-set]').forEach(function(b){b.setAttribute('aria-pressed',b.dataset.themeSet===theme)});var sr=sm.querySelector('#syretry');if(sr)sr.onclick=function(){sm.remove();toast('Trying again...');pullTasks()};return}

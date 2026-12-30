@@ -93,7 +93,7 @@ function needToKnow(){
   if(PVb){var nn=monNudges(),cut=nn.length>3?2:3;
    nn.slice(0,cut).forEach(function(n){out.push({t:n.t,d:n.d,go:'team:Focus',c:n.c,i:n.i})});
    if(nn.length>3)out.push({t:(nn.length-2)+' more in Monitoring',d:'Open Focus to see all of them',go:'team:Focus',c:'sand',i:'chart'});
-   var cvb=convOpen();if(cvb&&cvb.un.length&&cvb.left<=60)out.push({t:cvb.un.length+' not paid for convention',d:cvb.left+(cvb.left===1?' day left':' days left'),go:'team:Rhythm',c:'sky',i:'eye'})}}
+   var cvb=convOpen();if(cvb&&cvb.un.length&&cvb.left<=60)out.push({t:cvb.un.length+' not paid for convention',d:cvb.left+(cvb.left===1?' day left':' days left'),go:'team:Focus',c:'sky',i:'eye'})}}
  return out}
 function bsRow(b){return '<div class="task"><div class="ic '+b.c+'">'+ic(b.i,17)+'</div><button class="tb" data-goto="'+b.go+'"><b>'+esc(b.t)+'</b><small>'+esc(b.d)+'</small></button><span class="ck" style="color:var(--mute)">'+ic('right',16)+'</span></div>'}
 function durMin(s){if(!s)return 30;return /h/.test(s)?parseInt(s)*60:parseInt(s)}

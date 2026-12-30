@@ -132,3 +132,11 @@ t('dot labels: 13 names on iPad and iPhone widths, first names, two words when s
   var p=box.dyDots(L,c[0],c[1]),out=box.dyLabels(p,c[2],c[3]);
   clean(p,out,c[3]);eq(out.length>=c[4],true,c[0]+': only '+out.length+' names');
   var n=out.map(function(l){return l.n});eq(n.indexOf('William Satu')>-1&&(c[0]<1000||n.indexOf('William Dua')>-1)&&n.indexOf('William')<0&&n.indexOf('Andi')>-1&&n.indexOf('Zero')<0,true,n.join())})});
+
+t('dyLine12: only 1st to 12th of the month the numbers are of, closest to 3,000 first',function(){
+ var P=[{n:'Ana',v:0},{n:'Ben',v:2900},{n:'Cy',v:3000},{n:'Dee',v:1200}];
+ var l=plain(box.dyLine12('2027-01-07','2027-01',P));
+ eq([l.t,l.under.map(function(p){return p.n})],['3 of 4 still under 3,000, 5 days to the 12th',['Ben','Dee','Ana']]);
+ eq(box.dyLine12('2027-01-11','2027-01',P).t,'3 of 4 still under 3,000, 1 day to the 12th');
+ eq(box.dyLine12('2027-01-12','2027-01',P).t,'3 of 4 still under 3,000, today is the 12th');
+ eq([box.dyLine12('2027-01-13','2027-01',P),box.dyLine12('2027-01-02','2026-12',P),box.dyLine12('2027-01-02','2027-01',[{n:'Cy',v:3000}])],[null,null,null])});

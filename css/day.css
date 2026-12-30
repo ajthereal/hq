@@ -305,6 +305,7 @@ html.dayon #frame.day{
 .wide .dy-links{justify-content:flex-start;gap:0 32px;margin-top:14px}
 .wide .dy-all{columns:2;column-gap:40px}
 .wide .dy-all li{break-inside:avoid}
+.wide .dy-nlist .dy-all{columns:1}
 @media (min-width:700px) and (max-width:1000px){.wide .dy-team{padding:0 24px}.wide .dy-big h2{font-size:84px;line-height:84px}}
 
 @media (max-width:360px){.dy-th{gap:8px}.dy-th h1{font-size:16px;white-space:nowrap}.day .dy-upd{font-size:14px;white-space:nowrap}.dy-hit b{font-size:28px;line-height:32px}}

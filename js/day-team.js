@@ -10,7 +10,7 @@ function dyTeamLines(){
  var out=[];if(!CFG.url)return out;
  var bn=badNums();if(bn)out.push({t:bn+' number'+(bn>1?'s':'')+' in the teamdata tab could not be read. Totals may be low.'});
  try{monNudges().forEach(function(n){if(n.k==='org')out.push({t:n.t+'. '+n.d})});
-  var c=convOpen();if(c&&c.un.length&&c.left<=60)out.push({t:c.un.length+' not paid for convention, '+c.left+(c.left===1?' day left':' days left'),go:'Rhythm'})}
+  var c=convOpen();if(c&&c.un.length&&c.left<=60)out.push({t:c.un.length+' not paid for convention, '+c.left+(c.left===1?' day left':' days left'),dy:'conv'})}
  catch(e){pvWarn(e);out.push({t:'Some team numbers could not be read'})}
  return out}
 
@@ -52,13 +52,14 @@ function dyViews(tabs,view){
   return '<button role="tab" data-dy="tview" data-v="'+x[0]+'" aria-selected="'+on+'" aria-pressed="'+on+'">'+x[1]+(x[2]?' <small>'+x[2]+'</small>':'')+'</button>'}).join('')+'</div>'}
 
 /* the ones spotted this month (what the report holds) or everyone */
-function dyTeamNames(P,list,W){
+function dyTeamNames(P,list,W,past){
  var mo=P.p,MN=RMN[+mo.slice(5,7)-1],S=spotData(P,mo),sel=spotSort(S.sel),view=DYT.view||(sel.length?'spot':'all');
  DYT.mo=mo;if(DYT.selMo!==mo){DYT.selMo=mo;DYT.sel=''}
  var row=function(n,right){return '<li><button data-dy="person" data-v="'+esc(n)+'"><span>'+esc(n)+'</span><span>'+esc(right)+'</span></button></li>'};
- var h='<section><h2 class="dy-sr">People</h2><div class="dy-viewrow">'+dyViews([['spot','Spotted in '+MN,sel.length],['all','All names',S.E.length]],view)+'<span class="dy-acts"><button class="dy-edit" data-dy="goals">Set '+RMN[+goalMonth(isoOf(TD)).slice(5,7)-1]+' goals</button>'+(view==='spot'&&sel.length?'<button class="dy-edit" data-dy="names">Edit names</button>':'')+'</span></div>';
+ var h='<section><h2 class="dy-sr">People</h2><div class="dy-viewrow">'+dyViews([['spot','Spotted in '+MN,sel.length],['all','All names',S.E.length]],view)+(past?'':'<span class="dy-acts"><button class="dy-edit" data-dy="goals">Set '+RMN[+goalMonth(isoOf(TD)).slice(5,7)-1]+' goals</button>'+(view==='spot'&&sel.length?'<button class="dy-edit" data-dy="names">Edit names</button>':'')+'</span>')+'</div>';
  var shown=list,body;
  if(view==='spot'){
+  if(!sel.length&&past)return h+'<p class="dy-line">Nobody was spotted in '+MN+'.</p></section>';
   if(!sel.length)return h+'<p class="dy-line">Pick the people you are focusing on in '+MN+'. Your report uses only them.</p><button class="dy-b main dy-pickb" data-dy="names">Pick names</button></section>';
   var keys={};sel.forEach(function(e){if(e.v!=null)keys[e.key]=1});
   shown=list.filter(function(p){return keys[p.key]});
@@ -71,25 +72,45 @@ function dyTeamNames(P,list,W){
  if(shown.length){var pic=dyPlot(shown,W);h+='<p class="dy-dotline" id="dydot" aria-live="polite">'+dyDotText()+'</p>'+pic}
  return h+body+'</section>'}
 
+/* 1st to 12th: who is spotted and still under 3,000; every BR when nobody is spotted. Panelists are left out */
+function dyUnder(P){
+ var sel=spotData(P,P.p).sel,list=sel.length?sel.filter(function(e){return e.br&&!e.pan&&e.v!=null}):monBR(P).filter(function(m){return !m.pan});
+ return dyLine12(isoOf(TD),P.p,list.map(function(e){return {n:e.n,v:e.v}}))}
+/* "October", with the year when it is not this one */
+function dyMonthName(mo){return RMN[+mo.slice(5,7)-1]+(mo.slice(0,4)===isoOf(TD).slice(0,4)?'':' '+mo.slice(0,4))}
+
+/* the live month, or the one picked under Past months (MONPICK) */
 function dyTeamPage(){
- var P=null,M=null;try{P=pvData();M=teamModel()}catch(e){pvWarn(e)}
- var mo=P?P.p:M?M.cur:isoOf(TD).slice(0,7),age=P&&dn(P.hi)!=null?TD-dn(P.hi):null;
- var h='<div class="dy-team"><header class="dy-th"><h1>Team, '+RMN[+mo.slice(5,7)-1]+'</h1>'+(age!=null?'<button class="dy-upd'+(age>=2?' stale':'')+'" data-genup="1">'+dyUpdated(age)+'</button>':CFG.url?'<button class="dy-upd stale" data-genup="1">Upload the PDF</button>':'')+'</header>'+tErr()+clsTeamRow();
+ var past=MONPICK,P=null,M=null,now=null;try{P=pvData(past);M=teamModel();now=past?pvData():P}catch(e){pvWarn(e)}
+ /* an org total from an earlier month is not this month's */
+ if(past&&M&&M.cur!==past)M=null;
+ var mo=past||(P?P.p:M?M.cur:isoOf(TD).slice(0,7)),age=P&&dn(P.hi)!=null?TD-dn(P.hi):0;
+ var right=past?'<button class="dy-upd" data-dy="monback">Back to '+dyMonthName(now?now.p:isoOf(TD).slice(0,7))+'</button>':P&&dn(P.hi)!=null?'<button class="dy-upd'+(age>=2?' stale':'')+'" data-genup="1">'+dyUpdated(age)+'</button>':CFG.url?'<button class="dy-upd stale" data-genup="1">Upload the PDF</button>':'';
+ var h='<div class="dy-team"><header class="dy-th"><h1>Team, '+dyMonthName(mo)+'</h1>'+right+'</header>'+tErr()+(past?'':clsTeamRow());
  var W=Math.max(272,$('#app').clientWidth-(wide()?($('#app').clientWidth<900?48:80):48));
- var links=['Genealogy','Rising','Rhythm'].map(function(t){return '<button data-tt="'+t+'">'+t+'</button>'}).join('')+'<button data-mpick="1">Past months</button>'+(P&&M?'<button data-dy="report">Copy report</button>':'');
- var lines=dyTeamLines().map(function(l){return l.go?'<button class="dy-line" data-tt="'+l.go+'">'+esc(l.t)+'</button>':'<p class="dy-line">'+esc(l.t)+'</p>'}).join('');
- if(!P){
-  h+=emptyCard('No team numbers yet',CFG.url?'Upload the Genealogy PDF and this page fills in.':'Connect the Sheet in Sync, then upload the Genealogy PDF.',CFG.url?genUpBtn(1):syncBtn());
-  return h+lines+'<nav class="dy-links" aria-label="More team pages">'+links+'</nav></div>'}
+ var links='<button data-tt="Genealogy">Genealogy</button><button data-mpick="1">Past months</button>'+(!past&&P&&M?'<button data-dy="report">Copy report</button>':'');
+ var lines=past?'':dyTeamLines().map(function(l){return l.dy?'<button class="dy-line" data-dy="'+l.dy+'">'+esc(l.t)+'</button>':'<p class="dy-line">'+esc(l.t)+'</p>'}).join('');
+ var foot=lines+'<nav class="dy-links" aria-label="More team pages">'+links+'</nav></div>';
  if(M){
-  var o=M.rows[0],goal=goalOrg(P),near=Math.round(o.pj/1000)*1000,proj=M.live&&!o.early;
-  var text=(goal?'of '+num(goal)+(wide()?' points.':'.'):'points this month.')+(goal&&o.c>=goal?' Goal reached.':proj?(wide()?'<br>':' ')+'At this pace '+RMN[+M.cur.slice(5,7)-1]+' ends near '+num(near)+'.':'');
-  var now=goal?Math.min(100,o.c/goal*100):0,pale=goal&&proj?Math.max(0,Math.min(100-now,(o.pj-o.c)/goal*100)):0;
-  h+='<section class="dy-big"><h2>'+num(o.c)+'</h2><p>'+text+'</p></section>'+(goal?'<div class="dy-bar big" role="img" aria-label="'+Math.round(now)+' percent of the goal now'+(proj?', about '+Math.round(now+pale)+' percent at this pace':'')+'">'+(now?'<i style="width:'+now+'%"></i>':'')+(pale?'<b style="width:'+pale+'%"></b>':'')+'</div>':'');
- }else h+='<p class="dy-line">Org volume needs two months of files. The people are below.</p>';
- var list=dyTeamPeople(P);
- h+=dyTeamNames(P,list,W);
- return h+lines+'<nav class="dy-links" aria-label="More team pages">'+links+'</nav></div>'}
+  var o=M.rows[0],goal=P?goalOrg(P):0,near=Math.round(o.pj/1000)*1000,proj=M.live&&!o.early;
+  var text=(goal?'of '+num(goal)+(wide()?' points.':'.'):past?'points that month.':'points this month.')+(goal&&o.c>=goal?' Goal reached.':proj?(wide()?'<br>':' ')+'At this pace '+RMN[+M.cur.slice(5,7)-1]+' ends near '+num(near)+'.':'');
+  var at=goal?Math.min(100,o.c/goal*100):0,pale=goal&&proj?Math.max(0,Math.min(100-at,(o.pj-o.c)/goal*100)):0;
+  h+='<section class="dy-big"><h2>'+num(o.c)+'</h2><p>'+text+'</p></section>'+(goal?'<div class="dy-bar big" role="img" aria-label="'+Math.round(at)+' percent of the goal'+(past?'':' now')+(proj?', about '+Math.round(at+pale)+' percent at this pace':'')+'">'+(at?'<i style="width:'+at+'%"></i>':'')+(pale?'<b style="width:'+pale+'%"></b>':'')+'</div>':'');
+ }else if(P)h+='<p class="dy-line">Org volume needs two months of files. The people are below.</p>';
+ if(!P){
+  h+=past?'<p class="dy-line">No team numbers for '+dyMonthName(mo)+' in HQ.</p>':emptyCard('No team numbers yet',CFG.url?'Upload the Genealogy PDF and this page fills in.':'Connect the Sheet in Sync, then upload the Genealogy PDF.',CFG.url?genUpBtn(1):syncBtn());
+  return h+foot}
+ var u=past?null:dyUnder(P);
+ if(u)h+='<button class="dy-line" data-dy="under">'+esc(u.t)+'</button>';
+ return h+dyTeamNames(P,dyTeamPeople(P),W,past)+foot}
+
+DYACT.monback=function(){MONPICK='';SC.scrollTop=0;DY.html='';render()};
+/* a short list of names on a sheet; a name opens the person's page */
+function dyNameSheet(title,note,rows){
+ var b=sheet('<h3>'+esc(title)+'</h3>'+(note?'<p class="soft">'+esc(note)+'</p>':'')+'<ul class="dy-all">'+rows.map(function(r){return '<li><button data-dy="person" data-v="'+esc(r[0])+'"><span>'+esc(r[0])+'</span><span>'+esc(r[1])+'</span></button></li>'}).join('')+'</ul><button class="dy-b main" data-close="1">Close</button>');
+ b.classList.add('dy-sh','dy-nlist')}
+DYACT.under=function(){var u=dyUnder(pvData());if(u)dyNameSheet('Under 3,000','',u.under.map(function(p){return [p.n,num(p.v)]}))};
+DYACT.conv=function(){var c=convOpen();if(c)dyNameSheet('Not paid for convention',c.left+(c.left===1?' day left':' days left'),c.un.map(function(p){return [p.n,p.g?'Group '+p.g:'']}))};
 
 document.addEventListener('click',function(e){
  var s=e.target.closest&&e.target.closest('#dyplot');if(!s||!DYT.plot)return;

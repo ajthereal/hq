@@ -260,3 +260,12 @@ function dyState(o){
  var d=o.days;if(d==null||d>=9999)return 'Not messaged yet';
  var ago=d<=0?'today':d===1?'yesterday':d<14?d+' days ago':d<60?Math.floor(d/7)+' weeks ago':d<730?Math.floor(d/30.4)+' months ago':Math.floor(d/365)+' years ago';
  return 'Messaged '+ago+(o.noReply?', no reply':'')}
+
+/* Team, 1st to 12th of the running month: who is still under 3,000. people: [{n,v}], month: the month the numbers are of.
+   null when it does not apply or nobody is under; under is closest to 3,000 first */
+function dyLine12(today,month,people){
+ var d=+String(today).slice(8,10);if(String(today).slice(0,7)!==month||!(d>=1&&d<=12))return null;
+ var under=people.filter(function(p){return p.v<3000}).sort(function(a,b){return b.v-a.v||(a.n<b.n?-1:1)});
+ if(!under.length)return null;
+ var left=12-d;
+ return {t:under.length+' of '+people.length+' still under 3,000, '+(left?left+(left===1?' day':' days')+' to the 12th':'today is the 12th'),under:under}}

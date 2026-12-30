@@ -52,11 +52,12 @@ function dyRender(keep){
    app.innerHTML=dyFindPage();SC.scrollTop=0;dyScroller().scrollTop=keep?fy:DYF.y;dyTheme('');
    if(focused){var i=$('#dyq');i.focus();try{i.setSelectionRange(pos,pos)}catch(_){}}}
   else if(tab==='class'){dyNav();app.className='app dy-class-app';app.innerHTML=clsPage();if(CLS.q)clsSearch();SC.scrollTop=keep?y:0;dyTheme('')}
-  else if(tab==='team'&&teamTab==='Focus'&&!MONPICK){dyNav();app.className='app dy-team-app';app.innerHTML=dyTeamPage();SC.scrollTop=keep?y:0;dyTheme('')}
   else if(tab==='team'&&teamTab==='Genealogy'){dyNav();app.className='app dy-team-app';app.innerHTML=dyGenPage();SC.scrollTop=keep?y:0;dyTheme('')}
   else if(tab==='team'&&teamTab==='Goals'&&!MONPICK){dyNav();app.className='app dy-team-app';app.innerHTML=goalsPage();SC.scrollTop=keep?y:0;dyTheme('')}
+  /* every other Team address, old links included, is the Team page */
+  else if(tab==='team'){teamTab='Focus';dyNav();app.className='app dy-team-app';app.innerHTML=dyTeamPage();SC.scrollTop=keep?y:0;dyTheme('')}
   else{
-   app.className='app dy-old'+(tab==='team'?' dy-mon':'');renderInner(keep);
+   app.className='app dy-old';renderInner(keep);
    dyBack(app,dyTabOf());
    if(tab==='more')app.insertAdjacentHTML('beforeend','<button class="dy-oldb" data-dy="old">Go back to the old HQ</button>');
    dyTheme('')}

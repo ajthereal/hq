@@ -20,6 +20,8 @@ function gpParse(pages){
  lines.forEach(function(L){var m=/Commission Period\s+([A-Za-z]+)\s+(\d{4})/i.exec(L.txt);if(m&&!period){var mi=GP_MON.indexOf(m[1].toLowerCase());if(mi>-1)period=m[2]+'-'+('0'+(mi+1)).slice(-2)}});
  lines.forEach(function(L){
   var t=L.t;if(!/^\d{1,2}$/.test(t[0]))return;
+  /* Nu Skin sometimes prints a ">" marker between GSV and LTSV, on its own or glued to the figures: it is dropped */
+  t=[].concat.apply([],t.map(function(s){return />/.test(s)&&/^[\d,.\- >]+$/.test(s)?s.split('>').map(function(x){return x.trim()}).filter(Boolean):s}));
   /* a line that starts with a level number is a person row; one that does not read (a wrapped name, a figure like 1,000) stops the save instead of dropping that person.
      Lines of one or two pieces (a page number) and dates ("14 December 2026") are not person rows */
   var bad=function(){if(t.length>=3&&GP_MON.indexOf(String(t[1]).toLowerCase())<0)errors.push('This line could not be read, so nothing is saved: "'+L.txt.slice(0,90)+'"')};
@@ -95,7 +97,7 @@ function gpStart(file){
      if(g.rows.some(function(x){return x.tree==='team'&&String(x.snap).slice(0,9)===day})){fail('Already saved','The Sheet already has this snapshot as of '+dLab(asof)+', and the numbers have not changed. Nothing was written.');return}
      wait.remove();GPST={P:P,asof:asof,redo:true,treeOnly:true,prev:gpPrev(T,asof)};gpPreview()},function(){fail('Could not read the Sheet','Nothing was saved. The Genealogy tree could not be read. Check your connection and try again.')});
     redo=true}
-   wait.remove();GPST={P:P,asof:asof,redo:redo,prev:gpPrev(T,asof)};gpPreview()})}).catch(function(err){fail('Could not read the PDF','Nothing was saved. '+String(err&&err.message||err).slice(0,120))})}
+   wait.remove();GPST={P:P,asof:asof,redo:redo,prev:gpPrev(T,asof)};gpPreview()},function(){fail('Could not reach the Sheet','The PDF was read fine, but nothing was saved. Check your connection and try again.')})}).catch(function(err){fail('Could not read the PDF','Nothing was saved. '+String(err&&err.message||err).slice(0,120))})}
 function gpPreview(){
  var S=GPST,P=S.P,sm=gpSummary(P),R=P.rows,prev=S.prev,h='<h3>Genealogy PDF</h3><p class="meta" style="margin:0">'+pLab(P.period)+' · as of '+dLab(S.asof)+' · '+R.length+' people</p>';
  if(S.treeOnly)h+='<p class="meta" style="margin:0">The team numbers for this day are in the Sheet, but the Genealogy tree does not have this day. Saving writes it again so both match.</p>';

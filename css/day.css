@@ -251,6 +251,10 @@ html.dayon #frame.day{
 #dyplot .dot{fill:var(--d-ink)}
 #dyplot .zero{fill:none;stroke:var(--d-mute);stroke-width:1.6}
 #dyplot .lead{stroke:var(--d-mute);stroke-width:1;stroke-opacity:.6}
+#dyplot circle,#dyplot .lead{transition:fill .15s,stroke .15s,stroke-opacity .15s}
+#dyplot .dot.on{fill:var(--d-points)}
+#dyplot .zero.on{fill:var(--d-points);stroke:var(--d-points)}
+#dyplot .lead.on{stroke:var(--d-points);stroke-width:1.5;stroke-opacity:1}
 #frame.day .sheet .segc{width:100%;max-width:520px;background:var(--d-soft);margin:26px 0 8px}
 .dy-viewrow{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:24px;margin-top:26px}
 .dy-view{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:24px}

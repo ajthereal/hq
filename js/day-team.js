@@ -1,5 +1,5 @@
 /* Daylight Team: org volume, then the people spotted this month or all names, one circle per person. Every number comes from Monitoring's own functions. */
-var DYT={view:'',flip:false,plot:null,dot:'',mo:'',rep:''};
+var DYT={view:'',flip:false,plot:null,sel:'',selMo:'',mo:'',rep:''};
 
 /* the same people and goals Monitoring shows */
 function dyTeamPeople(P){
@@ -30,12 +30,19 @@ function dyPlot(list,W){
  var s='<svg id="dyplot" width="'+W+'" height="'+H+'" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="'+plot.dots.length+' people by points this month. '+past+' at 3,000 or more, '+mid+' on the way, '+zero+' at zero.">';
  [3000,10000].forEach(function(v){s+='<line class="grid" x1="'+f(X(v))+'" x2="'+f(X(v))+'" y1="'+f(Y(4*r+14))+'" y2="'+h+'"/>'});
  s+='<line class="axis" x1="0" x2="'+plot.Z+'" y1="'+(h+.5)+'" y2="'+(h+.5)+'"/><line class="axis" x1="'+(plot.Z+6)+'" x2="'+W+'" y1="'+(h+.5)+'" y2="'+(h+.5)+'"/>';
- labels.forEach(function(l){s+='<line class="lead" x1="'+f(l.dot)+'" y1="'+f(Y(l.from)-1)+'" x2="'+f(l.ax)+'" y2="'+f(Y(l.y))+'"/>'});
- plot.dots.forEach(function(p){s+='<circle class="'+(p.zero?'zero':'dot')+'" cx="'+f(p.x)+'" cy="'+f(Y(p.y)-1)+'" r="'+(p.zero?r-.8:r)+'"/>'});
+ var on=function(p){return p&&p.id===DYT.sel?' on':''},key=function(p){return p?' data-k="'+esc(p.id)+'"':''};
+ /* a label knows its dot only by where it starts */
+ labels.forEach(function(l){var p=plot.dots.filter(function(d){return !d.zero&&d.x===l.dot&&d.y+r===l.from})[0];s+='<line class="lead'+on(p)+'"'+key(p)+' x1="'+f(l.dot)+'" y1="'+f(Y(l.from)-1)+'" x2="'+f(l.ax)+'" y2="'+f(Y(l.y))+'"/>'});
+ plot.dots.forEach(function(p){s+='<circle class="'+(p.zero?'zero':'dot')+on(p)+'"'+key(p)+' cx="'+f(p.x)+'" cy="'+f(Y(p.y)-1)+'" r="'+(p.zero?r-.8:r)+'"/>'});
  labels.forEach(function(l){s+='<text class="name" x="'+f(l.x)+'" y="'+f(Y(l.y+4))+'" text-anchor="middle" style="font-size:'+fs+'px">'+esc(l.n)+'</text>'});
  var ty=h+22;
  s+='<text x="'+plot.Z/2+'" y="'+ty+'" text-anchor="middle">0</text><text x="'+f(X(3000))+'" y="'+ty+'" text-anchor="middle">3,000</text><text x="'+f(Math.min(W,X(10000)))+'" y="'+ty+'" text-anchor="'+(plot.max>10000?'middle':'end')+'">10,000</text>';
  return s+'</svg>'}
+
+/* the line under the picture, for the chosen circle */
+function dyDotText(){
+ var p=DYT.plot&&DYT.plot.dots.filter(function(d){return d.id===DYT.sel})[0];
+ return p?p.n+', '+num(p.v)+(p.v===1?' point':' points'):''}
 
 /* Spotted / All names: plain words like the side menu, each with its count (only the chosen one's on a phone) */
 function dyViews(tabs,view){
@@ -45,7 +52,7 @@ function dyViews(tabs,view){
 /* the ones spotted this month (what the report holds) or everyone */
 function dyTeamNames(P,list,W){
  var mo=P.p,MN=RMN[+mo.slice(5,7)-1],S=spotData(P,mo),sel=spotSort(S.sel),view=DYT.view||(sel.length?'spot':'all');
- DYT.mo=mo;
+ DYT.mo=mo;if(DYT.selMo!==mo){DYT.selMo=mo;DYT.sel=''}
  var row=function(n,right){return '<li><button data-dy="person" data-v="'+esc(n)+'"><span>'+esc(n)+'</span><span>'+esc(right)+'</span></button></li>'};
  var h='<section><h2 class="dy-sr">People</h2><div class="dy-viewrow">'+dyViews([['spot','Spotted in '+MN,sel.length],['all','All names',S.E.length]],view)+(view==='spot'&&sel.length?'<button class="dy-edit" data-dy="names">Edit names</button>':'')+'</div>';
  var shown=list,body;
@@ -58,7 +65,7 @@ function dyTeamNames(P,list,W){
  }else body=spotGroups(S.E).map(function(g){
   return '<h3 class="dy-grp">'+g[0]+' <small>'+g[1].length+'</small></h3><ul class="dy-all">'+g[1].map(function(e){
    return row(e.n,e.br?(e.pan&&!e.v?'Panelist':num(e.v)):g[0]==='Rising'?e.label:spotFig(e,num,' of '))}).join('')+'</ul>'}).join('');
- if(shown.length)h+=dyPlot(shown,W)+'<p class="dy-dotline" id="dydot" aria-live="polite">'+esc(DYT.dot)+'</p>';
+ if(shown.length)h+=dyPlot(shown,W)+'<p class="dy-dotline" id="dydot" aria-live="polite">'+esc(dyDotText())+'</p>';
  return h+body+'</section>'}
 
 function dyTeamPage(){
@@ -84,11 +91,14 @@ function dyTeamPage(){
 document.addEventListener('click',function(e){
  var s=e.target.closest&&e.target.closest('#dyplot');if(!s||!DYT.plot)return;
  var b=s.getBoundingClientRect(),k=DYT.plot.W/b.width,p=dyNearest(DYT.plot,(e.clientX-b.left)*k,DYT.base-(e.clientY-b.top)*k);
- DYT.dot=p?p.n+', '+num(p.v)+(p.v===1?' point':' points'):'';var el=$('#dydot');if(el)el.textContent=DYT.dot});
+ /* one circle at a time; the same one again, or empty space, clears it. Classes only, the picture is not drawn again */
+ DYT.sel=p&&p.id!==DYT.sel?p.id:'';
+ [].forEach.call(s.querySelectorAll('[data-k]'),function(n){n.classList.toggle('on',n.dataset.k===DYT.sel)});
+ var el=$('#dydot');if(el)el.textContent=dyDotText()});
 /* the page is drawn again, so the colour change is played on the new words and keyboard focus is put back */
 DYACT.tview=function(el){
  var v=el.dataset.v,focused=document.activeElement===el;
- DYT.flip=el.getAttribute('aria-selected')!=='true';DYT.view=v;DYT.dot='';render(true);DYT.flip=false;
+ DYT.flip=el.getAttribute('aria-selected')!=='true';DYT.view=v;DYT.sel='';render(true);DYT.flip=false;
  var b=focused&&document.querySelector('.dy-view [data-v="'+v+'"]');if(b)b.focus({preventScroll:true})};
 DYACT.names=function(){focPick(DYT.mo)};
 /* Copy report: the exact text first; what is shown is what gets copied */

@@ -8,7 +8,7 @@ document.addEventListener('click',function(e){
  if(d.gt){GTAB=d.gt;render(true);return}
  if(d.gall){gAll(d.gall==='1');return}
  if(d.gvol){GVOL=!GVOL;render(true);return}
- if(d.gpast){GPAST=!GPAST;render(true);return}
+ if(d.gpast){GPAST=!gpOn();render(true);return}
  if(d.gtog){var gn=genX().filter(function(x){return x.id===d.gtog})[0];if(!gn)return;var gp0=gPerson(gn);
   if(d.gname&&gp0){sheet(pdetail(gp0)+'<button class="btn alt" data-close="1">Close</button>');return}
   if(gKids(gn.id).length){GOPEN[gn.id]=!gOpen(gn);render(true)}

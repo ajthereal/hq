@@ -88,7 +88,8 @@ function mgStr(r){var o={};Object.keys(r).forEach(function(k){var v=r[k];o[k]=v=
 function mgId(r){return r&&r.id!=null&&r.id!==''?'id:'+r.id:'row:'+mgCanon(r)}
 var MG={
  tasks:{arr:function(){return tasks},from:function(r){return normTask(r)},cache:'hq-tasks2',key:function(r){var s=shiftId(r);return s?'id:'+s:mgId(r)},fix:function(r){return shiftId(r)?normTask(r):r}},
- people:{arr:function(){return RAW},cache:'hq-people',after:function(){buildPeople()},key:function(r){return r.id?'id:'+r.id:'nm:'+String(r.name||'').trim().toLowerCase()}},
+ /* fields: two apps can change different things about one person */
+ people:{fields:true,arr:function(){return RAW},cache:'hq-people',after:function(){buildPeople()},key:function(r){return r.id?'id:'+r.id:'nm:'+String(r.name||'').trim().toLowerCase()}},
  habitlog:{arr:function(){return HLOG},cache:'hq-hlog',key:function(r){return r.hid?'h:'+r.date+'|'+r.hid:mgId(r)}},
  tripticks:{arr:function(){return TK},from:function(r){return r.id},to:function(x){return {id:x}},cache:'hq-tticks',key:function(r){return 'id:'+r.id}},
  listmembers:{key:function(r){return 'm:'+r.lid+'|'+r.pid}}

@@ -79,9 +79,13 @@ function gpStart(file){
  var rd=new Promise(function(res,rej){var fr=new FileReader();fr.onload=function(){res(fr.result)};fr.onerror=function(){rej(new Error('The file could not be opened'))};fr.readAsArrayBuffer(file)});
  rd.then(function(buf){return gpLoad().then(function(){return window.pdfjsLib.getDocument({data:new Uint8Array(buf)}).promise})}).then(function(doc){
   var pgs=[],i;var chain=Promise.resolve();
-  for(i=1;i<=doc.numPages;i++)(function(n){chain=chain.then(function(){return doc.getPage(n)}).then(function(p){return p.getTextContent()}).then(function(tc){pgs.push(tc.items.map(function(it){return {s:it.str,x:it.transform[4],y:it.transform[5]}}))})})(i);
+  for(i=1;i<=doc.numPages;i++)(function(n){chain=chain.then(function(){return doc.getPage(n)}).then(function(p){return p.getTextContent()}).then(function(tc){pgs.push(tc.items.map(function(it){return {s:it.str,x:it.transform[4],y:it.transform[5],w:it.width}}))})})(i);
   return chain.then(function(){return doc.getMetadata()}).then(function(md){return {pages:pgs,cd:md&&md.info&&md.info.CreationDate}})}).then(function(r){
-  var P=gpParse(r.pages),asof=gpNameDate(file.name)||gpDate(r.cd);gpFix(P);var errs=gpCheck(P);
+  /* the "Genealogy type" line decides which report this is; without the line it is read as Team, as before */
+  var type=gfType(r.pages),asof=gpNameDate(file.name)||gpDate(r.cd);
+  if(type==='Group')return gfStart(r.pages,asof,fail,wait);
+  if(type&&type!=='Team'){fail('This report cannot be read','It says "Genealogy type '+type+'". HQ reads the Team and the Group report. Nothing was saved.');return}
+  var P=gpParse(r.pages);gpFix(P);var errs=gpCheck(P);
   if(!asof)errs.push('The PDF has no creation date and the file name is not yyyymmddhhmm, so the as-of date is unknown');
   if(errs.length){fail('The PDF did not pass the check','Nothing was saved. '+(P.rows.length?P.rows.length+' rows were read.':''),errs);return}
   return getTab('teamdata').then(function(j){

@@ -1,19 +1,18 @@
 /* Genealogy under Team (Daylight look): the Team and Group trees as plain rows. The tree itself (genX, gShow, gOpen) is in genealogy.js. */
 
 /* a name printed all in capitals is shown in normal case */
-function gCase(s){s=String(s||'');if(!/[A-Z]/.test(s)||s!==s.toUpperCase())return s;
+function gCase(s){s=String(s||'').replace(/^\s*&\s*/,'');if(!/[A-Z]/.test(s)||s!==s.toUpperCase())return s;
  return s.toLowerCase().replace(/(^|[\s.\-\/(&,])([a-z])/g,function(m,a,c){return a+c.toUpperCase()}).replace(/\bPt\b/g,'PT')}
 /* people in a tree: everyone but level 0, past people not counted */
 function dyGenCount(all,t){var root=false;return all.filter(function(n){if(n.tree!==t||String(n.past)==='1')return false;if(!root&&!n.parent&&!n.hand){root=true;return false}return true}).length}
 /* yyyy-mm-dd of the newest file behind the shown view */
-function dyGenDay(){var g0=genBase().filter(function(n){return n.tree===GTAB})[0],m=/^s(\d{4})(\d{2})(\d{2})/.exec(g0&&g0.snap||'');return m?m[1]+'-'+m[2]+'-'+m[3]:''}
+function dyGenDay(){if(GTAB==='group'&&gfOn())return gfStampDay();var g0=genBase().filter(function(n){return n.tree===GTAB})[0],m=/^s(\d{4})(\d{2})(\d{2})/.exec(g0&&g0.snap||'');return m?m[1]+'-'+m[2]+'-'+m[3]:''}
 function dyGenStamp(){var d=dyGenDay();if(!d)return '';var age=TD-dn(d);if(age===0)return 'Updated today';if(age===1)return 'Updated yesterday';
  var x=dateOf(dn(d));return 'Updated '+x.getUTCDate()+' '+MON[x.getUTCMonth()]+(d.slice(0,4)!==isoOf(TD).slice(0,4)?' '+d.slice(0,4):'')}
 function gDay(v){var d=dn(v);if(d==null)return gMon(v);var x=dateOf(d);return x.getUTCDate()+' '+MON[x.getUTCMonth()]+' '+x.getUTCFullYear()}
 
 /* the number columns of a view. A Group made from the Group PDF has only the last order */
 function dyGenCols(){return GTAB==='team'?['GSV','LTSV','BBLK','Flex']:gfOn()?['Last order']:['Last order','PSV','GSV']}
-function gfOn(){return false}
 
 function dyGenRow(n,depth){
  var pad=wide(),k=gKids(n.id).filter(gShow),open=gOpen(n),p=gPerson(n),past=String(n.past)==='1',team=GTAB==='team';
@@ -50,7 +49,7 @@ function dyGenFold(open){
  all.forEach(function(n){if(n.tree!==GTAB)return;if(open)delete GOPEN[n.id];else if(roots[n.parent])GOPEN[n.id]=false});render(true)}
 
 /* the second toggle: Team hides people without volume, Group hides past people */
-function dyGenOnly(){var team=GTAB==='team',on=team?GVOL:GPAST;
+function dyGenOnly(){var team=GTAB==='team',on=team?GVOL:gpOn();
  return '<button class="gn-word gn-only" '+(team?'data-gvol':'data-gpast')+'="1" aria-pressed="'+on+'">'+(team?'Only with volume':'Hide past people')+'</button>'}
 
 /* lines above the tree, filled by the Group page */

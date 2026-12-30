@@ -46,6 +46,8 @@ Hosted on GitHub Pages. Data lives in a Google Sheet through `apps-script.gs`. W
 | `js/goals-logic.js` | Set goals: which month, who is listed, the rows, history from the genealogy rows, and where the goals are used (pure rules) |
 | `js/day-goals.js` | Set goals page under Team (Daylight look) |
 | `js/day-gen.js` | Genealogy page under Team (Daylight look): Team and Group trees as plain rows |
+| `js/group-logic.js` | Group PDF, pure rules: parser, what changed, matching names to HQ, birthdays and order dates, Needs you; tested |
+| `js/group.js` | Group PDF in the app: preview and save (tab `groupfile`), the Group tree from it, Match names, Needs you |
 | `js/day-find.js` | Daylight Find: one search field over people, tasks, lists, trips, purchases, recordings; a way into the other pages |
 | `js/class-logic.js` | RCP attendance, pure rules: first fill, joining names, came from ticks or old lists, teams (who is under who), message texts; tested |
 | `js/day-class.js` | RCP attendance page (Team, Find, Today; a link on Monitoring in the old look). Sheet tabs `classpeople` and `classlog`; old `teamdata` mtg rows are read only |
@@ -85,6 +87,10 @@ Who fills what: name, aliases, stage, tags, notes, nextDate are AJ's. officialNa
 - Picker: every BR in the PDF, the month's Rising names and the names in the goals tree, one entry per person (genealogy key, then name; two possible matches stay apart).
 - Team shows the spotted or all names (all names = everyone Edit names offers: BRs, Rising, Others). In the picture everyone with points gets a name where it fits; the list below always has everyone.
 - The report (Team > Copy report, and the card on Rhythm) holds only the spotted people, by leg, with goals from the goals tree. Its line layout is `SPLINE` in `js/spot-logic.js`.
+
+## Group PDF
+
+The same upload button reads the Team and the Group report (line "Genealogy type"). Group rows are kept in the tab `groupfile` (created by itself): a row only when a person is new, changed or gone, plus one `_file` row per upload, so the newest row per `key` (name and join date) is how things stand and nothing older is deleted. `pid` is the person in HQ, `-` for left out. An HQ person only gets an empty birthday filled and a newer last order.
 
 ## Tests
 

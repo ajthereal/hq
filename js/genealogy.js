@@ -3,7 +3,7 @@
 var NAV=[['today','tasks','Today'],['work','users','People'],['team','chart','Monitoring'],['chat','chat','Chat'],['more','dots','More']];
 var SIDE=[['Every day',[['today','tasks','Today'],['work','users','People'],['team','chart','Monitoring'],['chat','chat','Chat'],['stock','inbox','Stock']]],['Personal',[['recordings','headphones','Recordings'],['trips','plane','Trips'],['health','heart','Health']]]];
 /* ---------- genealogy: read-only view of the Genealogy page (Sheet tab treenodes, newest snapshot). Laid out like Nu Skin's Group and Team reports ---------- */
-var GENALL=[],GEN=[],GTAB='team',GOPEN={},GQ='',GVOL=false,GPAST=false;
+var GENALL=[],GEN=[],GTAB='team',GOPEN={},GQ='',GVOL=false,GPAST=null;
 try{GEN=JSON.parse(localStorage.getItem('hq-gen')||'[]')}catch(e){}
 function pullGen(){if(!CFG.url)return;getTab('treenodes').then(function(j){if(j.error||!j.rows||!j.rows.length)return;var rows=j.rows.filter(function(r){return r.snap&&r.id});if(!rows.length)return;GENALL=rows;var lastBy={};rows.forEach(function(r){lastBy[r.tree]=r.snap});GEN=rows.filter(function(r){return r.snap===lastBy[r.tree]});try{localStorage.setItem('hq-gen',JSON.stringify(GEN))}catch(e){}if(!document.querySelector('.sheet-bg')&&(tab==='class'||tab==='team'&&teamTab==='Genealogy'&&!GQ))renderBg()}).catch(function(){})}
 /* GEN is the newest snapshot. When a month is picked, use each tree's last snapshot up to the end of that month (snap ids are s+yyyymmddhhmm). */
@@ -13,7 +13,7 @@ function genBase(){
  GENALL.forEach(function(r){if(!/^s\d{8}/.test(r.snap)||r.snap>end)return;if(!best[r.tree]||r.snap>best[r.tree])best[r.tree]=r.snap});
  return GENALL.filter(function(r){return best[r.tree]===r.snap})}
 function genX(){
- var GEN=genBase();
+ var GEN=typeof gfNodes==='function'?gfNodes(genBase()):genBase();
  try{
   var rows=TDATA.filter(function(r){return r.type==='gnode'&&String(r.scope||'').trim()&&String(r.value||'').trim()});
   if(!rows.length)return GEN;
@@ -31,6 +31,8 @@ function genX(){
    if(p)n.parent=p;else n.miss=1});
   return GEN.concat(ex)}
  catch(e){return GEN}}
+/* past people are hidden by default once there is a Group file */
+function gpOn(){return GPAST===null?typeof gfOn==='function'&&gfOn():GPAST}
 /* parent -> children of the shown tree, past people last. gList builds it once per draw (GXC); a single lookup outside a draw builds its own */
 var GXC=null;
 function gKidMap(all){var m={};(all||genX()).forEach(function(n){if(n.tree!==GTAB)return;(m[n.parent]=m[n.parent]||[]).push(n)});
@@ -40,7 +42,7 @@ function gN(v){var x=parseFloat(String(v==null?'':v).replace(/\s/g,'').replace('
 function gFmt(v){return gN(v).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})}
 function gVol(n){return gN(n.gsv)>0||gN(n.psv)>0||gKids(n.id).some(gVol)}
 function gShow(n){
- if(GPAST&&GTAB==='group'&&String(n.past)==='1'&&!gKids(n.id).some(gShow))return false;
+ if(gpOn()&&GTAB==='group'&&String(n.past)==='1'&&!gKids(n.id).some(gShow))return false;
  if(GVOL&&(GTAB==='team'||!dyOn())&&!gVol(n))return false;
  if(!GQ)return true;if(String(n.name).toLowerCase().indexOf(GQ)>=0)return true;return gKids(n.id).some(gShow)}
 function gPerson(n){return n.hq?byPid(n.hq):null}
@@ -70,9 +72,9 @@ function gStamp(){var g0=genBase().filter(function(n){return n.tree===GTAB})[0],
 function gAll(open){if(dyOn()){dyGenFold(open);return}genX().forEach(function(n){if(n.tree===GTAB)GOPEN[n.id]=open});render(true)}
 function genealogyPage(){
  if(!CFG.url)return emptyCard('No genealogy yet','Connect the Sheet in Sync, then upload the Genealogy PDF.',syncBtn());
- if(!genBase().length)return emptyCard(MONPICK&&GEN.length?'No genealogy for '+pLab(MONPICK):'No genealogy yet','Upload the Genealogy PDF. The tree shows up here after you save.',genUpBtn(1));
+ if(!genBase().length&&!(typeof gfOn==='function'&&gfOn()))return emptyCard(MONPICK&&GEN.length?'No genealogy for '+pLab(MONPICK):'No genealogy yet','Upload the Genealogy PDF. The tree shows up here after you save.',genUpBtn(1));
  var bar='<div class="gbar">'+segc([['group','Group'],['team','Team']],GTAB,'data-gt','Tree')
   +'<button class="gck" data-gvol="1" aria-pressed="'+GVOL+'"><span class="bx">'+(GVOL?'✓':'')+'</span>Has volume</button>'
-  +(GTAB==='group'?'<button class="gck" data-gpast="1" aria-pressed="'+GPAST+'"><span class="bx">'+(GPAST?'✓':'')+'</span>Hide past</button>':'')
+  +(GTAB==='group'?'<button class="gck" data-gpast="1" aria-pressed="'+gpOn()+'"><span class="bx">'+(gpOn()?'✓':'')+'</span>Hide past</button>':'')
   +'<span style="flex:1"></span><button class="gck" data-gall="1">Expand all</button><button class="gck" data-gall="0">Collapse all</button>'+genUpBtn()+'</div>';
  return bar+'<div class="search" style="position:static;padding:0 0 10px"><label><input id="gq" type="text" placeholder="Search name" value="'+esc(GQ)+'"></label></div><div id="glist">'+gList()+'</div><p class="meta gfoot">Last updated '+esc(gStamp())+' · Upload a new Genealogy PDF in Monitoring to refresh</p>'}

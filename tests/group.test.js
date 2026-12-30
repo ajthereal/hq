@@ -101,3 +101,7 @@ t('needs you: check in 30 to 75 days after the newest order, no order yet for a 
  eq(texts(box.gfNeeds(L,'2026-12-31')),['m: Birthday 2 Jan','a: Check in, ordered 1 Dec','f: Check in, ordered 1 Nov','c: Check in, ordered 17 Oct','j: No order yet, joined 5 Oct','g: No order yet, joined 31 Dec'])});
 t('needs you: each person once',function(){
  eq(texts(box.gfNeeds([n('a',{pid:'p',birth:'--01-02',last:'2026-11-01'}),n('b',{pid:'p',last:'2026-11-01'})],'2026-12-31')),['a: Birthday 2 Jan'])});
+t('group: names in capitals show in normal case, titles stay in capitals',function(){
+ var src=read('day-gen.js'),a=src.indexOf('function gCase('),b=src.indexOf('\n/*',a);vm.runInContext(src.slice(a,b),box);
+ eq(['ANA SAMPLE, SH.','ANA SAMPLE, SH, MH','BUDI CONTOH SKG','Cici Test, Sh.','DODI MOCK SH., MH','SHANTI SH MOCK','PT. SAMPLE HOLDING','Sh'].map(function(n){return box.gCase(n)}),
+  ['Ana Sample, SH','Ana Sample, SH, MH','Budi Contoh SKG','Cici Test, SH','Dodi Mock SH, MH','Shanti Sh Mock','PT. Sample Holding','Sh'])});

@@ -1,8 +1,11 @@
 /* Genealogy under Team (Daylight look): the Team and Group trees as plain rows. The tree itself (genX, gShow, gOpen) is in genealogy.js. */
 
-/* a name printed all in capitals is shown in normal case */
-function gCase(s){s=String(s||'').replace(/^\s*&\s*/,'');if(!/[A-Z]/.test(s)||s!==s.toUpperCase())return s;
- return s.toLowerCase().replace(/(^|[\s.\-\/(&,])([a-z])/g,function(m,a,c){return a+c.toUpperCase()}).replace(/\bPt\b/g,'PT')}
+/* names that are all capitals are shown in normal case; the titles SH, MH and SKG stay in capitals */
+function gCase(s){s=String(s||'').replace(/^\s*&\s*/,'');
+ if(/[A-Z]/.test(s)&&s===s.toUpperCase())s=s.toLowerCase().replace(/(^|[\s.\-\/(&,])([a-z])/g,function(m,a,c){return a+c.toUpperCase()}).replace(/\bPt\b/g,'PT');
+ /* a title is one after a comma, or one that ends the name or the part before a comma */
+ var up=function(m,a,t){return a+t.toUpperCase()};
+ return s.replace(/(,\s*)(sh|mh|skg)\b\.?/gi,up).replace(/(\s)(sh|mh|skg)\.?(?=\s*(?:,|$))/gi,up)}
 /* people in a tree: everyone but level 0, past people not counted */
 function dyGenCount(all,t){var root=false;return all.filter(function(n){if(n.tree!==t||String(n.past)==='1')return false;if(!root&&!n.parent&&!n.hand){root=true;return false}return true}).length}
 /* yyyy-mm-dd of the newest file behind the shown view */

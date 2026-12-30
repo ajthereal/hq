@@ -67,11 +67,6 @@ t('consults and Add guesses',function(){
 
 /* ---------- Team ---------- */
 function m(n,v,o){return Object.assign({id:n,n:n,v:v,goal:0},o||{})}
-t('three calls: smallest gap first; panelists, the top row, self and zero left out',function(){
- var c=plain(box.dyCalls([m('Ana',2077),m('Ben',1408),m('Cy',1145),m('Di',500),m('Panel',2999,{pan:true}),m('Top',2990,{root:true}),m('AJ',2995),m('Zero',0),
-  m('Eve',8444,{goal:10000}),m('Fay',5000,{goal:3000})]));
- eq(c.map(function(x){return [x.n,x.short,x.step]}),[['Ana',923,3000],['Eve',1556,10000],['Ben',1592,3000]]);
- eq(plain(box.dyCalls([m('Ana',0),m('Ben',3200,{goal:3000})])),[])});
 function crowd(){
  var L=[];for(var i=0;i<14;i++)L.push(m('Zed'+(10+i),0));
  [200,210,220,1900,1950,2000,2000,2000,3100,9000,14000].forEach(function(v,i){L.push(m('Per'+(10+i),v,{mark:i>2&&i<6}))});

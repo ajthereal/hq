@@ -122,14 +122,6 @@ function dyKind(text,q,known){
  return 'Task'}
 
 /* ---------- Team ---------- */
-/* the closest people to their next step: 3,000 first, then their own goal if it is higher.
-   list: [{n,v,goal,pan,root}]. Panelists, AJ and people at zero are never in it. */
-function dyCalls(list){
- return list.filter(function(p){return !p.pan&&!p.root&&p.n!=='AJ'&&p.v>0}).map(function(p){
-  var step=p.v<3000?3000:Math.max(p.goal||0,3000);
-  return {n:p.n,step:step,short:Math.round(step-p.v)}}).filter(function(c){return c.short>0})
-  .sort(function(a,b){return a.short-b.short||(a.n<b.n?-1:1)}).slice(0,3)}
-
 /* one circle per person. list: [{id,n,v,mark}], W px wide, r radius. Heights count up from the axis.
    People at zero stand in a block with its own short axis; the rest sit at their points and stack when they would touch. */
 function dyDots(list,W,r){
@@ -150,7 +142,7 @@ function dyDots(list,W,r){
  return {dots:dots,W:W,r:r,Z:Z,L:L,max:max,X:X,height:height}}
 /* a name for every dot with points. First name only, two words when two share it. Names never touch another name or a dot;
    up to 7 rows above the dots (also over the block of zeros), and one that cannot fit is left out (it is in the list below).
-   Each name takes the nearest free spot, orange first. When none is free it takes one and the names in the way look again.
+   Each name takes the nearest free spot, marked first. When none is free it takes one and the names in the way look again.
    fs = font size, lh = row height. Returns [{n,x,y,w,dot,ax,from,mark}]: x centre and y bottom of the text, and the lead line from (dot,from) to (ax,y) */
 function dyLabels(plot,fs,lh){
  var r=plot.r,base=4*r+10,who=plot.dots.filter(function(p){return !p.zero}).sort(function(a,b){return !!b.mark-!!a.mark||b.v-a.v||(a.n<b.n?-1:1)});

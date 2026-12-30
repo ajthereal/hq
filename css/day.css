@@ -243,27 +243,29 @@ html.dayon #frame.day{
 .dy-big h2{margin:8px 0 0 -2px;font-size:54px;line-height:56px;font-weight:600;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
 .dy-big p{margin:4px 0 14px;font-size:18px;line-height:25px;color:var(--d-mute)}
 .dy-bar.big{height:10px;border-radius:5px;margin:0}
-.dy-th2{margin:26px 0 2px;font-size:20px;line-height:26px;font-weight:600;letter-spacing:0}
-.dy-calls,.dy-all,.dy-hits,.dy-other{margin:0;padding:0;list-style:none}
-.dy-calls li{display:flex;align-items:center;gap:12px;min-height:67px;border-bottom:1px solid var(--d-line)}
-.dy-calls li:last-child{border-bottom:0}
-.dy-calls li>span{flex:1;min-width:0}
-.dy-calls b{display:block;font-size:24px;line-height:28px;font-weight:600;letter-spacing:-.01em;overflow-wrap:anywhere}
-.dy-calls small{display:block;font-size:16px;line-height:21px;color:var(--d-mute)}
+.dy-all,.dy-hits,.dy-other{margin:0;padding:0;list-style:none}
 .day .dy-round{display:flex;align-items:center;justify-content:center;flex:none;width:48px;height:48px;border-radius:24px;background:var(--d-soft);color:var(--d-ink)}
 #dyplot{display:block;margin-top:6px;overflow:visible;touch-action:manipulation;cursor:pointer}
 #dyplot .grid{stroke:var(--d-mute);stroke-opacity:.45}
 #dyplot .axis{stroke:var(--d-ink)}
 #dyplot .dot{fill:var(--d-ink)}
-#dyplot .mark{fill:var(--d-points)}
 #dyplot .zero{fill:none;stroke:var(--d-mute);stroke-width:1.6}
-#dyplot .lead{stroke:var(--d-points);stroke-width:1.5}
-#dyplot .lead.g{stroke:var(--d-mute);stroke-width:1;stroke-opacity:.6}
-#frame.day .dy-team .segc,#frame.day .sheet .segc{width:100%;max-width:520px;background:var(--d-soft);margin:26px 0 8px}
-#frame.day .dy-team .segc button{min-height:44px;font-size:15px;color:var(--d-mute)}
-#frame.day .dy-team .segc button[aria-selected="true"]{background:var(--d-page);color:var(--d-ink)}
+#dyplot .lead{stroke:var(--d-mute);stroke-width:1;stroke-opacity:.6}
+#frame.day .sheet .segc{width:100%;max-width:520px;background:var(--d-soft);margin:26px 0 8px}
+.dy-viewrow{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:24px;margin-top:26px}
+.dy-view{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:24px}
+.day .dy-view button{min-height:44px;padding:0;font-size:20px;line-height:26px;font-weight:600;color:var(--d-mute);white-space:nowrap}
+.day .dy-view button[aria-selected="true"]{color:var(--d-ink)}
+.dy-view small{font-size:15px;font-weight:500;color:var(--d-mute);font-variant-numeric:tabular-nums}
+.day .dy-view.flip button{animation:dy-off .15s ease}
+.day .dy-view.flip button[aria-selected="true"]{animation-name:dy-on}
+@keyframes dy-on{from{color:var(--d-mute)}}
+@keyframes dy-off{from{color:var(--d-ink)}}
+.day .dy-edit{min-height:44px;margin-left:auto;font-size:16px;font-weight:500;color:var(--d-mute)}
+.wide .dy-viewrow{margin-top:34px}
+.wide .dy-view button{font-size:22px;line-height:28px}
+@media (max-width:360px){.day .dy-view button{font-size:18px}}
 .dy-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
-.dy-spoth{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:15px;color:var(--d-mute)}
 .day .dy-b.main.dy-pickb{width:100%;max-width:360px;--c-ink:var(--d-ink);--c-bg:var(--d-page)}
 .dy-rs h3{font-size:30px!important}
 .dy-rep{margin:0;padding:14px 16px;border-radius:16px;background:var(--d-soft);color:var(--d-ink);font:500 14px/20px inherit;font-family:inherit;white-space:pre-wrap;overflow-wrap:anywhere;max-height:44vh;overflow:auto;user-select:text;-webkit-user-select:text}
@@ -273,7 +275,6 @@ html.dayon #frame.day{
 #dyplot text{fill:var(--d-mute);font-size:15px;font-variant-numeric:tabular-nums}
 #dyplot text.name{fill:var(--d-ink);font-weight:600;paint-order:stroke;stroke:var(--d-page);stroke-width:4px;stroke-linejoin:round}
 .dy-dotline{margin:0;min-height:22px;font-size:16px;line-height:22px;font-weight:600;overflow-wrap:anywhere}
-.day .dy-seeall{min-height:44px;font-size:16px;font-weight:600;color:var(--d-ink)}
 .day .dy-all button{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;min-height:48px;border-bottom:1px solid var(--d-line);border-radius:0;font-size:17px;font-weight:500;text-align:left;color:var(--d-ink);font-variant-numeric:tabular-nums}
 .dy-all span:first-child{min-width:0;overflow-wrap:anywhere}
 .day .dy-line{display:block;width:100%;margin:14px 0 0;font-size:16px;line-height:22px;font-weight:400;text-align:left;color:var(--d-mute)}
@@ -287,17 +288,11 @@ html.dayon #frame.day{
 .wide .dy-big h2{margin:0 0 0 -5px;font-size:104px;line-height:100px}
 .wide .dy-big p{margin:0 0 10px;font-size:21px;line-height:29px}
 .wide .dy-bar.big{margin-top:20px}
-.wide .dy-th2{margin-top:34px;font-size:22px;line-height:28px}
-.wide .dy-calls{display:flex;gap:24px;margin-top:12px}
-.wide .dy-calls li{flex:1 1 0;min-width:0;padding-right:24px;border-bottom:0;border-right:1px solid var(--d-line)}
-.wide .dy-calls li:last-child{border-right:0}
-.wide .dy-calls b{font-size:32px;line-height:38px}
-.wide .dy-calls small{font-size:17px;line-height:24px}
 .day.wide .dy-round{width:52px;height:52px;border-radius:26px}
 .wide .dy-links{justify-content:flex-start;gap:0 32px;margin-top:14px}
 .wide .dy-all{columns:2;column-gap:40px}
 .wide .dy-all li{break-inside:avoid}
-@media (min-width:700px) and (max-width:1000px){.wide .dy-team{padding:0 24px}.wide .dy-calls{display:block}.wide .dy-calls li{padding-right:0;border-right:0;border-bottom:1px solid var(--d-line)}.wide .dy-calls li:last-child{border-bottom:0}.wide .dy-big h2{font-size:84px;line-height:84px}}
+@media (min-width:700px) and (max-width:1000px){.wide .dy-team{padding:0 24px}.wide .dy-big h2{font-size:84px;line-height:84px}}
 
 @media (max-width:360px){.dy-th{gap:8px}.dy-th h1{font-size:16px;white-space:nowrap}.day .dy-upd{font-size:14px;white-space:nowrap}.dy-hit b{font-size:28px;line-height:32px}}
 

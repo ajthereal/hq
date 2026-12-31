@@ -29,6 +29,8 @@ t('year: only the wife gets the dream, only the upline the lines',function(){
  var o={n:5,vol:10,target:20,month:'May',behind:2,com:1,comGoal:30,stepN:9,stepMonth:'June',dream:'Boat',leads:1,lines:6,note:'Hi',who:'wife'},w=box.yrMessage(o,String);
  eq(/Boat/.test(w)&&!/lines/.test(w)&&/2 behind pace/.test(w)&&/Hi$/.test(w),true);o.who='up';var u=box.yrMessage(o,String);eq(!/Boat/.test(u)&&/1 of 6 lines/.test(u),true)});
 
+t('year: finished books of this year, both kinds',function(){eq(box.yrBooksDone({'2030-01':{main:{t:'A',done:'x'},light:{t:'B',done:'x'}},'2030-02':{main:{t:'C',done:''}},'2029-12':{main:{t:'D',done:'x'}}},2030),2);eq(box.yrBooksDone(null,2030),0)});
+
 /* ---------- year.gs with a pretend Sheet, Drive and settings ---------- */
 function server(){
  var rows=[],props={},cache={},files={},sent=[],now='10:00',dow='7',n=0;

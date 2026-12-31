@@ -1,4 +1,4 @@
-/* The year page (Daylight look): the dream on top, volume, committed BRs, the lines, a book a month; dreams and photos, the money page once a month,
+/* The year page (Daylight look): the dream on top, volume, committed BRs, the lines, two books a month; dreams and photos, the money page once a month,
    the week and its two results. Rules in year-logic.js. Dreams, amounts, goals and photos live in the private Sheet and Drive (year.gs), never here. */
 var CLOSER_URL='https://ajthereal.github.io/crm/',REPORT_URL='https://claude.ai/new?q=report%20my%20day';
 var YRD={set:{},dreams:[],days:[]};try{YRD=Object.assign(YRD,JSON.parse(localStorage.getItem('hq-year')||'{}'))}catch(e){}
@@ -100,9 +100,12 @@ function yrBRs(N){
 function yrLines(){
  var L=YRD.set.lines||[];if(!L.length)return '';
  return '<section class="yr-s"><h2>'+esc(YRD.set.title||'My lines')+'</h2><ul class="yr-lines">'+L.map(function(l,i){return '<li><span>'+esc(l.t)+'</span><button data-dy="yrline" data-v="'+i+'"'+(l.n?'':' class="no"')+' aria-label="'+esc(l.t)+' line, '+(l.n?esc(l.n)+', change':'choose who')+'">'+(l.n?esc(l.n):'Choose')+'</button></li>'}).join('')+'</ul></section>'}
+/* two a month: books = {'2027-01':{main:{t,done},light:{t,done}}} */
+var YRBK=[['main','Main book'],['light','Lighter listen']];
 function yrBook(N){
- var B=YRD.set.books||{},ym=isoOf(TD).slice(0,7),b=B[ym],goal=+YRD.set.bookGoal||12,n=Object.keys(B).filter(function(k){return k.slice(0,4)===N.y&&B[k].done}).length;
- return '<section class="yr-s"><h2>Book of the month</h2><div class="yr-book"><button class="yr-bt" data-dy="yrbook">'+(b&&b.t?esc(b.t):'Choose a book')+'</button>'+(b&&b.t?'<button class="dy-small" data-dy="yrread" aria-pressed="'+!!b.done+'">'+(b.done?'Finished':'I finished it')+'</button>':'')+'</div><p class="yr-p">'+n+' of '+goal+' this year.</p></section>'}
+ var B=YRD.set.books||{},M=B[isoOf(TD).slice(0,7)]||{},n=yrBooksDone(B,N.y);
+ return '<section class="yr-s"><h2>Books in '+N.mon+'</h2>'+YRBK.map(function(k){var b=M[k[0]]||{};
+  return '<div class="yr-book"><button class="yr-bt" data-dy="yrbook" data-v="'+k[0]+'"><small>'+k[1]+'</small>'+(b.t?esc(b.t):'Choose a book')+'</button>'+(b.t?'<button class="dy-small" data-dy="yrread" data-v="'+k[0]+'" aria-pressed="'+!!b.done+'" aria-label="'+(b.done?'Finished ':'I finished ')+esc(b.t)+'">'+(b.done?'Finished':'I finished it')+'</button>':'')+'</div>'}).join('')+'<p class="yr-p">'+n+' of '+(+YRD.set.bookGoal||24)+' this year.</p></section>'}
 function yrMain(){
  var N=yrNums();
  return '<div class="yr-main"><div class="yr-l"><header class="yr-h dyc-dawn"><h1>'+dyDate(TD)+'</h1></header>'+yrHero()+'</div><div class="yr-r">'+(YR.err&&yrDreams().length?'<p class="yr-p yr-err">'+esc(YR.err)+'. These are the last things saved on this device.</p>':'')+yrVolume(N)+yrYear(N)+yrBRs(N)+yrLines()+yrBook(N)+
@@ -234,15 +237,15 @@ DYACT.yrline=function(el){
 DYACT.yrlead=function(el){
  var L=(YRD.set.lines||[]).map(function(l,i){return i===+el.dataset.i?{t:l.t,n:el.dataset.v}:l});dyClosest(el);
  yrSet({lines:L}).then(function(){haptic(true);render(true)},yrToast)};
-DYACT.yrbook=function(){
- var b=(YRD.set.books||{})[isoOf(TD).slice(0,7)]||{};
- sheet('<h3>Book of the month</h3><label class="yr-f"><span>Title</span><input type="text" id="yrbk" maxlength="120" autocomplete="off" value="'+esc(b.t||'')+'"></label><button class="dy-b main" data-dy="yrbksave">Save</button><button class="dy-b" data-close="1">Close</button>').classList.add('dy-sh')};
-function yrBookSet(o,el){var B=Object.assign({},YRD.set.books),ym=isoOf(TD).slice(0,7);B[ym]=Object.assign({},B[ym],o);yrSet({books:B}).then(function(){if(el)dyClosest(el);haptic(true);render(true)},yrToast)}
-DYACT.yrbksave=function(el){yrBookSet({t:$('#yrbk').value.trim()},el)};
-DYACT.yrread=function(){var b=(YRD.set.books||{})[isoOf(TD).slice(0,7)]||{};yrBookSet({done:b.done?'':isoOf(TD)})};
+DYACT.yrbook=function(el){
+ var k=el.dataset.v,b=((YRD.set.books||{})[isoOf(TD).slice(0,7)]||{})[k]||{};
+ sheet('<h3>'+YRBK.filter(function(x){return x[0]===k})[0][1]+'</h3><label class="yr-f"><span>Title</span><input type="text" id="yrbk" maxlength="120" autocomplete="off" value="'+esc(b.t||'')+'"></label><button class="dy-b main" data-dy="yrbksave" data-v="'+k+'">Save</button><button class="dy-b" data-close="1">Close</button>').classList.add('dy-sh')};
+function yrBookSet(k,o,el){var B=Object.assign({},YRD.set.books),ym=isoOf(TD).slice(0,7),M=Object.assign({},B[ym]);M[k]=Object.assign({},M[k],o);B[ym]=M;yrSet({books:B}).then(function(){if(el)dyClosest(el);haptic(true);render(true)},yrToast)}
+DYACT.yrbksave=function(el){yrBookSet(el.dataset.v,{t:$('#yrbk').value.trim()},el)};
+DYACT.yrread=function(el){var k=el.dataset.v,b=((YRD.set.books||{})[isoOf(TD).slice(0,7)]||{})[k]||{};yrBookSet(k,{done:b.done?'':isoOf(TD)})};
 DYACT.yrnums=function(){
  var S=YRD.set,T=S.times||{},F=function(k,l,v){return '<label class="yr-f"><span>'+l+'</span><input type="text" inputmode="numeric" data-yn="'+k+'" value="'+(v?num(v):'')+'"></label>'},H=function(k,l,d){return '<label class="yr-f"><span>'+l+'</span><input type="time" data-yt="'+k+'" value="'+(T[k]||d)+'"></label>'};
- sheet('<h3>Change the numbers</h3>'+F('goal','Volume for the year',S.goal)+F('min','The minimum for the year',S.min)+F('brGoal','Committed BRs',S.brGoal)+F('bookGoal','Books this year',S.bookGoal||12)+'<h2 class="dy-h">Notifications</h2><div class="yr-half">'+H('am','Talk to someone','09:00')+H('pm','Afternoon report','14:00')+'</div><div class="yr-half">'+H('eve','Evening report','20:30')+H('week','Sunday','18:00')+'</div><button class="dy-b main" data-dy="yrnsave">Save</button><button class="dy-b" data-close="1">Close</button>').classList.add('dy-sh')};
+ sheet('<h3>Change the numbers</h3>'+F('goal','Volume for the year',S.goal)+F('min','The minimum for the year',S.min)+F('brGoal','Committed BRs',S.brGoal)+F('bookGoal','Books this year',S.bookGoal||24)+'<h2 class="dy-h">Notifications</h2><div class="yr-half">'+H('am','Talk to someone','09:00')+H('pm','Afternoon report','14:00')+'</div><div class="yr-half">'+H('eve','Evening report','20:30')+H('week','Sunday','18:00')+'</div><button class="dy-b main" data-dy="yrnsave">Save</button><button class="dy-b" data-close="1">Close</button>').classList.add('dy-sh')};
 function yrNum(v){return +String(v||'').replace(/\D/g,'')||0}
 DYACT.yrnsave=function(el){
  var o={times:{}},box=el.closest('.sheet');[].forEach.call(box.querySelectorAll('[data-yn]'),function(i){o[i.dataset.yn]=yrNum(i.value)});[].forEach.call(box.querySelectorAll('[data-yt]'),function(i){if(i.value)o.times[i.dataset.yt]=i.value});

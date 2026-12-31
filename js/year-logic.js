@@ -48,6 +48,8 @@ function yrDebt(total,pays){
  return {paid:paid,left:Math.max(0,total-paid),end:end}}
 /* "early 2028" from 2028-02 */
 function yrWhen(ym){if(!ym)return '';var m=+ym.slice(5,7);return (m<5?'early ':m<9?'the middle of ':'late ')+ym.slice(0,4)}
+/* books finished in a year: {'2027-01':{main:{t,done},light:{t,done}}} */
+function yrBooksDone(B,year){var n=0;Object.keys(B||{}).forEach(function(m){if(m.slice(0,4)===String(year))Object.keys(B[m]).forEach(function(k){if(B[m][k]&&B[m][k].done)n++})});return n}
 /* a plain message to send. o = {n, vol, target, month, behind, com, comGoal, stepN, stepMonth, dream, leads, lines, note, who} */
 function yrMessage(o,num){
  var L=['My week: I did the work on '+o.n+' of 7 days.',

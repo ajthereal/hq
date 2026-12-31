@@ -653,7 +653,8 @@ button.gn-sign::after{content:"";position:absolute;top:0;bottom:0;left:-13px;wid
 .yr-lines li:last-child{border-bottom:0}.yr-lines span{min-width:0}
 .day .yr-lines button{flex:none;max-width:60%;min-height:44px;font-size:20px;font-weight:600;color:var(--d-ink);text-align:right}
 .day .yr-lines .no{padding:0 18px;border-radius:22px;background:var(--d-soft);font-size:16px}
-.yr-book{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.yr-bt small{display:block;font-size:16px;line-height:21px;font-weight:400;letter-spacing:0;color:var(--d-mute)}
+.yr-book{margin-top:10px;display:flex;align-items:center;justify-content:space-between;gap:12px}
 .day .yr-bt{min-width:0;min-height:48px;font-size:22px;line-height:27px;font-weight:600;letter-spacing:-.01em;text-align:left;color:var(--d-ink);overflow-wrap:anywhere}
 .day .yr-book .dy-small[aria-pressed="true"]{background:var(--d-ink);color:var(--d-btnink)}
 .yr-nav{padding:0 24px;margin-top:22px}

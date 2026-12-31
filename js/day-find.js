@@ -31,7 +31,7 @@ function dyMenuRows(){
  try{if(CFG.url){stkReady();if(STK.loaded)w=stkGroupsBy(STK.bal,'owed',isoOf(TD)).length}}catch(e){}
  var due=0;try{if(HPL.length){var hd=hpDue(HPL,HV,HL,isoOf(TD));due=hd.now.concat(hd.soon).filter(function(e){return hxPerson(e.plan.pid)}).length}}catch(e){}
  var cc=typeof clnCount==='function'?clnCount():0;
- var rows=[['work','People',n?num(n):''],['cleanup','Clean up',cc?cc+' to review':''],['lists','Lists',l?l+' active':''],['recordings','Recordings',''],['trips','Trips',''],['class','Class attendance',''],['chat','Messages from HQ',u?u+' unread':''],['stock','Stock',w?w+(w===1?' person':' people')+' waiting':''],['health','Health',due?due+' due':''],['more','Settings',dySyncRow()]];
+ var rows=[['work','People',n?num(n):''],['cleanup','Clean up',cc?cc+' to review':''],['lists','Lists',l?l+' active':''],['recordings','Recordings',''],['trips','Trips',''],['class','Class attendance',''],['chat','Messages from HQ',u?u+' unread':''],['stock','Stock',w?w+(w===1?' person':' people')+' waiting':''],['health','Health',due?due+' due':''],['money','Paid off','Once a month'],['more','Settings',dySyncRow()]];
  return '<div class="dy-findp">'+rows.map(function(r){return '<button data-dy="page" data-v="'+r[0]+'">'+r[1]+'<small>'+esc(r[2])+'</small></button>'}).join('')+'</div>'}
 function dyByPid(){var o={};people.forEach(function(p){o[pid(p)]=p});return o}
 function dyMonthDay(iso){var d=dn(iso);if(d==null)return '';var x=dateOf(d);return x.getUTCDate()+' '+MON[x.getUTCMonth()]+(x.getUTCFullYear()!==dateOf(TD).getUTCFullYear()?' '+x.getUTCFullYear():'')}
@@ -80,5 +80,5 @@ DYACT.goto=function(el){var v=el.dataset.v;dyLeave();if(v==='list'){PLST=el.data
 DYACT.page=function(el){var v=el.dataset.v;
  /* Stock and Health are their own apps; their HQ link comes back here */
  if(v==='stock'||v==='health'){location.href=v+'/';return}
- dyLeave();if(v==='class'){clsOpen();return}
+ dyLeave();if(v==='money'){yrGo('money');return}if(v==='class'){clsOpen();return}
  tab=v;if(v==='chat')CH.open='';render()};

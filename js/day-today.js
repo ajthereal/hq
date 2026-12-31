@@ -219,7 +219,7 @@ function dyHtml(){
  FR.classList.toggle('dy-close',close);
  if(close){var n=C.pend.length;
   main=dyStrip(C,'Close the day',n?'<span>'+n+(n===1?' question':' questions')+'</span>':'')+dyClosePage(C)}
- else main=dyStrip(C,dyDate(TD),dyEnded(C))+dyAskBlock(C)+(C.plan.state==='meet'?dyMeetHero(C):dyFreeHero(C));
+ else main=dyStrip(C,dyDate(TD),dyEnded(C))+yrTalk(C)+dyAskBlock(C)+(C.plan.state==='meet'?dyMeetHero(C):dyFreeHero(C));
  main+=dyBands(C);
  side=dyBelow(C);
  return wide()?'<div class="dy-main">'+main+'</div><div class="dy-side">'+side+'</div>':'<div class="dy-main">'+main+side+'</div>'}

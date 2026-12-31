@@ -81,6 +81,7 @@ document.addEventListener('click',function(e){if(e.target.closest('[data-ntset]'
 function ntOpen(go){
  go=String(go||'');
  document.querySelectorAll('.sheet-bg').forEach(function(x){x.remove()});
+ if(typeof yrOpen==='function'&&yrOpen(go))return;
  if(go==='monitoring'){tab='team';teamTab='Focus';render();return}
  if(go==='people'){tab='work';render();return}
  if(go==='cleanup'){tab='cleanup';render();return}

@@ -53,4 +53,4 @@ Page #FFFFFF / #101013, ink #1B1B1F / #F3F3F5, muted #5E5E66 / #A6A6AE. Orange #
 
 Type: Hanken Grotesk. Hero name 84px (iPad 132), shrinks to fit two lines, never under 44. People names 48px. Band titles 26, 22, 21, 19px (iPad 36, 30, 27, 23) in bands 62, 58, 52, 48px (iPad 88, 80, 76, 72). Body 16 to 18px.
 
-Rules: the date strip takes the step before the hero's colour. Nav is three words (Today, Team, Find) and a round +, at the bottom on iPhone and in a 128px rail on iPad. Sheets have 28px top corners. Sync is silent when fine. Words are plain sentence case: no middle dots, arrows, all caps, emoji or exclamation marks. Tap targets 44px or more.
+Rules: the date strip takes the step before the hero's colour. Nav is four words (Today, the year, Team, Find) and a round +, at the bottom on iPhone and in a 128px rail on iPad. Sheets have 28px top corners. Sync is silent when fine. Words are plain sentence case: no middle dots, arrows, all caps, emoji or exclamation marks. Tap targets 44px or more.

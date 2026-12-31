@@ -121,6 +121,8 @@ function doGet(e) {
     if (e.parameter.name === 'stocklog') return json_(stocklog_());
     if (e.parameter.name === 'stockv2') return json_(stockv2_());
     if (e.parameter.name === 'events') return json_({ rows: events_(e.parameter.from, e.parameter.to) });
+    // The year page's tab (year.gs) is never read by name: secret dreams need their own code.
+    if (/^(_bak_|_day_)?year$/i.test(String(e.parameter.name || '').trim())) return json_({ error: 'private' });
     // Reads never wait for the lock: saves overwrite in place, so a tab is never empty mid-save.
     const days = Number(e.parameter.days) || 0;
     // Batch: names=a,b,c reads plain tabs only (the special names above, starting with _ or stock*/events, answer an error inside their entry).
@@ -128,7 +130,7 @@ function doGet(e) {
       const sp = ss_(), tabs = {};
       String(e.parameter.names).split(',').forEach(n => {
         n = n.trim(); if (!n || tabs[n]) return;
-        if (n.charAt(0) === '_' || n === 'events' || n === 'stocklog' || n === 'stockv2') { tabs[n] = { error: 'not-batchable' }; return; }
+        if (n.charAt(0) === '_' || n.toLowerCase() === 'year' || n === 'events' || n === 'stocklog' || n === 'stockv2') { tabs[n] = { error: 'not-batchable' }; return; }
         try { tabs[n] = { rows: recent_(n, read_(n, sp), days) }; } catch (err) { tabs[n] = { error: String(err) }; }
       });
       return json_({ ok: true, tabs: tabs });
@@ -154,6 +156,9 @@ function doPost(e) {
   if (b.token !== TOKEN) return json_({ error: 'token' });
   if (b.action === 'people' && typeof pplAction_ === 'function') { try { return json_(pplAction_(b)); } catch (err) { return json_({ error: 'server', message: String(err) }); } }
   if (b.action === 'vgsync' && typeof vgsync_ === 'function') { try { return json_(vgsync_(b)); } catch (err) { return json_({ error: 'server', message: String(err) }); } }
+  // The year page: dreams, photos and the money page live in the file year.gs
+  if (b.action === 'year' && typeof yearAction_ === 'function') { try { return json_(yearAction_(b)); } catch (err) { return json_({ error: 'server', message: String(err) }); } }
+  if (/^(_bak_|_day_)?year$/i.test(String(b.name || '').trim())) return json_({ error: 'private' });
   // HQ notifications: notifyAction_() lives in the file notify.gs
   if (b.action === 'pushsub' || b.action === 'pushtest') { try { return json_(notifyAction_(b)); } catch (err) { return json_({ error: 'server', message: String(err) }); } }
   // Library "Sync books" button: libSync_() lives in the file library-sync.gs

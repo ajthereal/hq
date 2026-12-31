@@ -1,5 +1,5 @@
-/* Daylight look: the switch, the shell (three words and the +) and how old pages sit inside it.
-   `tab` keeps its old values underneath; DY.tab is which of the three words is lit. */
+/* Daylight look: the switch, the shell (four words and the +) and how old pages sit inside it.
+   `tab` keeps its old values underneath; DY.tab is which of the four words is lit. */
 var DY={look:'old',tab:'today',html:'',min:-1,cache:{},nod:false,all:false,skip:{},pick:'',hold:0};
 /* Other parts add rows to To do:  DYTODO.push(function(){return [{id:'x',text:'Words',right:'note',tap:fn,tick:fn}]})
    called on every draw; id unique across parts; right, tap and tick optional; render(true) follows a tick */
@@ -24,18 +24,19 @@ function dyTheme(c){[].forEach.call(document.querySelectorAll('meta[name=theme-c
 function dySetLook(v){
  DY.look=v==='day'?'day':'old';dyStore('hq-look',DY.look);
  document.querySelectorAll('.sheet-bg,.dy-add').forEach(function(x){x.remove()});
- if(DY.look==='old'&&tab==='find')tab='more';
+ if(DY.look==='old'&&(tab==='find'||tab==='year'))tab='more';
  if(DY.look==='day'){sel=TD}
  dyFrame();SC.scrollTop=0;render()}
 
-function dyTabOf(){if(tab==='class')return CLS.from==='team'?'team':CLS.from==='today'?'today':'find';return tab==='today'?'today':tab==='team'||tab==='gen'?'team':'find'}
+function dyTabOf(){if(tab==='class')return CLS.from==='team'?'team':CLS.from==='today'?'today':'find';return tab==='today'||tab==='year'?tab:tab==='team'||tab==='gen'?'team':'find'}
 function dyNav(){
  DY.tab=dyTabOf();
- var n=$('#nav'),h='<div class="dy-tabs">'+[['today','Today'],['team','Team'],['find','Find']].map(function(x){return '<button class="dy-tab" data-dytab="'+x[0]+'"'+(DY.tab===x[0]?' aria-current="page"':'')+'>'+x[1]+'</button>'}).join('')+'</div><button class="dy-plus" data-dy="add" aria-label="Add anything">'+dySvg('plus',24,2)+'</button>';
+ var n=$('#nav'),h='<div class="dy-tabs">'+[['today','Today'],['year',isoOf(TD).slice(0,4)],['team','Team'],['find','Find']].map(function(x){return '<button class="dy-tab" data-dytab="'+x[0]+'"'+(DY.tab===x[0]?' aria-current="page"':'')+'>'+x[1]+'</button>'}).join('')+'</div><button class="dy-plus" data-dy="add" aria-label="Add anything">'+dySvg('plus',24,2)+'</button>';
  if(n.innerHTML!==h)n.innerHTML=h}
 function dyGo(t){
  document.querySelectorAll('.sheet-bg').forEach(function(x){x.remove()});
  if(tab==='find')DYF.y=dyScroller().scrollTop;
+ if(t==='year'){yrGo('');return}
  if(t==='team'){tab='team';teamTab='Focus';MONPICK=''}else tab=t;
  if(t==='today')sel=TD;
  DY.html='';render()}
@@ -51,6 +52,7 @@ function dyRender(keep){
    var box=$('#dyq'),focused=box&&document.activeElement===box,pos=focused?box.selectionStart:0,fy=box?dyScroller().scrollTop:DYF.y;
    app.innerHTML=dyFindPage();SC.scrollTop=0;dyScroller().scrollTop=keep?fy:DYF.y;dyTheme('');
    if(focused){var i=$('#dyq');i.focus();try{i.setSelectionRange(pos,pos)}catch(_){}}}
+  else if(tab==='year'){dyNav();app.className='app dy-year-app';app.innerHTML=yrPage();yrShown();SC.scrollTop=keep?y:0;var yh=app.querySelector('.yr-h,.yr-money');dyTheme(yh?getComputedStyle(yh).backgroundColor:'')}
   else if(tab==='class'){dyNav();app.className='app dy-class-app';app.innerHTML=clsPage();if(CLS.q)clsSearch();SC.scrollTop=keep?y:0;dyTheme('')}
   else if(tab==='team'&&teamTab==='Genealogy'){dyNav();app.className='app dy-team-app';app.innerHTML=dyGenPage();SC.scrollTop=keep?y:0;dyTheme('')}
   else if(tab==='team'&&teamTab==='Goals'&&!MONPICK){dyNav();app.className='app dy-team-app';app.innerHTML=goalsPage();SC.scrollTop=keep?y:0;dyTheme('')}

@@ -49,10 +49,13 @@ Hosted on GitHub Pages. Data lives in a Google Sheet through `apps-script.gs`. W
 | `js/group-logic.js` | Group PDF, pure rules: parser, what changed, matching names to HQ, birthdays and order dates, Needs you; tested |
 | `js/group.js` | Group PDF in the app: preview and save (tab `groupfile`), the Group tree from it, Match names, Needs you |
 | `js/day-find.js` | Daylight Find: one search field over people, tasks, lists, trips, purchases, recordings; a way into the other pages |
+| `js/year-logic.js` | The year page, pure rules: monthly targets, committed three months in a row, the week's circles, free time for reels, the money estimate, the two messages; tested |
+| `js/day-year.js` | The year page (Daylight look): dream on top, volume, committed BRs, lines, book of the month; dreams and photos, Paid off, My week; Go talk to someone and Report my day on Today |
 | `js/class-logic.js` | RCP attendance, pure rules: first fill, joining names, came from ticks or old lists, teams (who is under who), message texts; tested |
 | `js/day-class.js` | RCP attendance page (Team, Find, Today; a link on Monitoring in the old look). Sheet tabs `classpeople` and `classlog`; old `teamdata` mtg rows are read only |
 | `js/cleanup.js` | People clean-up page (Find > Clean up, old People > Clean up, `?go=cleanup`): doubles, links to Nu Skin accounts and Group tree names, old merges; birthday fields for Edit contact. Pure logic between `CLN-LOGIC-START` and `CLN-LOGIC-END`; tested |
 | `people.gs` | Apps Script, not loaded by `index.html`: the People clean-up ops (merge, undo, links, repair). See People clean-up below |
+| `year.gs` | Apps Script, not loaded by `index.html`: dreams, photos, the money page and the messages through the day. See The year page below |
 | `backup.gs` | Apps Script, not loaded by `index.html`: a daily 03:00 check that makes the Brain backup when the newest one is 7 or more days old or missing. Paste steps at the top (run `setupBackupCheck` once, no redeploy). Running `automationsSetup` or `hqAuditSetup` again brings back the old Sunday trigger too, which is harmless |
 | `vg-sync.gs` | Apps Script, not loaded by `index.html`: action `vgsync` for the Nu Skin V&G pull (ajthereal/nuskin-pull, every 2 hours): extras into tab `vgdaily`, status line in Chat, Monitoring (one push with what moved; failures buzz). Paste steps at the top |
 | `js/boot.js` | start-up, new day reload, new version notice |
@@ -104,6 +107,17 @@ Open and resume read the whole tabs with one request (`?names=a,b,c&days=90`, `b
 ## Stock
 
 Every Nu Skin item is in one place: rack (mine), owed (a customer paid), lent (a team member uses it first), onway (ordered, not picked up). The stock Sheet (`STOCK_SHEET` in `apps-script.gs`) has tabs `Products` (Name, Group, Kind, Contents, Swap, Active) and `Moves` (append only: Logged at, Date, Batch, Action, Product, Qty, Expiry, From, To, Person, Place, Ref, Photo link, Notes). Balances are never stored, `stkBal()` adds up Moves. Apps Script: GET `stockv2` returns both tabs, POST `stockmove` validates and appends one batch (kinds order, arrived, give, lend, return, change, count, product). The old `Log` tab is read-only history (`stocklog`). After pasting a new `apps-script.gs`, redeploy.
+
+## The year page
+
+`year.gs` (Apps Script, paste as a new file `year` with the latest `apps-script.gs`, run `yearSetup` once, then redeploy). This repo is public: dreams, amounts, goals, names and photos live only in the tab `year` of the HQ Data Sheet (`id, kind, data, at`; kinds `set`, `dream`, `day`, `debt`; `data` is JSON) and in the private Drive folder `HQ year photos`.
+
+- HQ talks to it with POST `{action:'year', op}`: `get`, `save`, `debt`, `photo`, `pic`, `secret`. The tab cannot be read or written by name (`apps-script.gs` answers `private`).
+- A dream with Keep it secret is left out of `get`, never stored on the device, and opens only with its own code (first code typed becomes the code; only a hash is kept, in script property `YEAR_CODE`; delete that property to choose a new one). Five wrong tries close it for ten minutes.
+- `yearTick` runs every 5 minutes and sends each message once in its hour through `hqChat` with push: 09:00, 14:00, 20:30 and Sunday 18:00. The times are changed in HQ, 2027 > Change the numbers. `yearStop` stops them.
+- Reels times go on the main calendar as "Time to record reels"; the meeting brief is the notification.
+- Links: `?go=year`, `dreams`, `week`, `money`, `talk`, `report`.
+- Photos are kept on the device in the cache `hq-year-photos`, which `sw.js` leaves alone on updates.
 
 ## Notifications
 

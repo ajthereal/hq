@@ -97,6 +97,12 @@ function yrBRs(N){
  var n=N.com.length,near=N.near.map(function(p){return p.n}),dots='';for(var i=0;i<N.brGoal;i++)dots+='<i class="'+(i<n?'in':i<n+near.length?'near':'')+'"></i>';
  return '<section class="yr-s"><h2>Committed BRs</h2><p class="yr-big">'+n+' <small>of '+N.brGoal+'</small></p><p class="yr-p">Three months in a row at 3,000 or more.'+(near.length?' '+esc(near.length>4?near.length+' more people':yrAnd(near))+(near.length===1?' is':' are')+' in with another 3,000 in '+N.mon+'.':'')+'</p>'+
   '<button class="yr-br" data-dy="yrbrs" aria-label="'+n+' committed, '+near.length+' on the way, out of '+N.brGoal+'. Show the names">'+dots+'</button><p class="yr-p">Next stop, '+N.step.n+' by the end of '+RMN[N.step.end-1]+'.</p></section>'}
+/* a company trip to bring people to: trip (its name), tripGoal (accounts), tripWho (names of the accounts that qualified) */
+function yrTrip(){
+ var S=YRD.set,W=S.tripWho||[],g=+S.tripGoal||0,dots='';if(!S.trip||!g)return '';
+ for(var i=0;i<g;i++)dots+='<i class="'+(i<W.length?'in':'')+'"></i>';
+ return '<section class="yr-s"><h2>'+esc(S.trip)+'</h2><p class="yr-big">'+W.length+' <small>of '+g+' accounts</small></p><p class="yr-p">Add a name when that account has qualified.</p>'+
+  '<button class="yr-br" data-dy="yrtrip" aria-label="'+W.length+' of '+g+' accounts qualified. Show or add names">'+dots+'</button><button class="dy-small" data-dy="yrtrip">'+(W.length?'See the names':'Add the first one')+'</button></section>'}
 function yrLines(){
  var L=YRD.set.lines||[];if(!L.length)return '';
  return '<section class="yr-s"><h2>'+esc(YRD.set.title||'My lines')+'</h2><ul class="yr-lines">'+L.map(function(l,i){return '<li><span>'+esc(l.t)+'</span><button data-dy="yrline" data-v="'+i+'"'+(l.n?'':' class="no"')+' aria-label="'+esc(l.t)+' line, '+(l.n?esc(l.n)+', change':'choose who')+'">'+(l.n?esc(l.n):'Choose')+'</button></li>'}).join('')+'</ul></section>'}
@@ -108,7 +114,7 @@ function yrBook(N){
   return '<div class="yr-book"><button class="yr-bt" data-dy="yrbook" data-v="'+k[0]+'"><small>'+k[1]+'</small>'+(b.t?esc(b.t):'Choose a book')+'</button>'+(b.t?'<button class="dy-small" data-dy="yrread" data-v="'+k[0]+'" aria-pressed="'+!!b.done+'" aria-label="'+(b.done?'Finished ':'I finished ')+esc(b.t)+'">'+(b.done?'Finished':'I finished it')+'</button>':'')+'</div>'}).join('')+'<p class="yr-p">'+n+' of '+(+YRD.set.bookGoal||24)+' this year.</p></section>'}
 function yrMain(){
  var N=yrNums();
- return '<div class="yr-main"><div class="yr-l"><header class="yr-h dyc-dawn"><h1>'+dyDate(TD)+'</h1></header>'+yrHero()+'</div><div class="yr-r">'+(YR.err&&yrDreams().length?'<p class="yr-p yr-err">'+esc(YR.err)+'. These are the last things saved on this device.</p>':'')+yrVolume(N)+yrYear(N)+yrBRs(N)+yrLines()+yrBook(N)+
+ return '<div class="yr-main"><div class="yr-l"><header class="yr-h dyc-dawn"><h1>'+dyDate(TD)+'</h1></header>'+yrHero()+'</div><div class="yr-r">'+(YR.err&&yrDreams().length?'<p class="yr-p yr-err">'+esc(YR.err)+'. These are the last things saved on this device.</p>':'')+yrVolume(N)+yrYear(N)+yrBRs(N)+yrTrip()+yrLines()+yrBook(N)+
   '<nav class="dy-links yr-nav" aria-label="More"><button data-dy="yp" data-v="week">My week</button><button data-dy="yp" data-v="true">Came true</button><button data-dy="yrnums">Change the numbers</button></nav></div></div>'}
 
 /* ---------- the other pages ---------- */
@@ -230,6 +236,15 @@ DYACT.yp=function(el){yrGo(el.dataset.v)};
 DYACT.yrnext=function(){var T=yrTop(),d=T[YR.di%T.length];if(d&&(d.photos||[]).length>1){yrTurn(d);render(true)}};
 DYACT.yrdream=function(){YR.di=(YR.di+1)%Math.max(1,yrTop().length);yrTurn(yrTop()[YR.di]);render(true)};
 DYACT.yrbrs=function(){var N=yrNums();dyNameSheet('Committed',N.near.length?'The ones on the way are at the end.':'',N.com.map(function(p){return [p.n,'committed']}).concat(N.near.map(function(p){return [p.n,'on the way']})))};
+DYACT.yrtrip=function(){
+ var W=YRD.set.tripWho||[];
+ sheet('<h3>'+esc(YRD.set.trip)+'</h3><ul class="yr-lines">'+W.map(function(n,i){return '<li><span>'+esc(n)+'</span><button class="no" data-dy="yrtripx" data-v="'+i+'" aria-label="Remove '+esc(n)+'">Remove</button></li>'}).join('')+'</ul><label class="yr-f"><span>Who qualified</span><input type="text" id="yrtn" maxlength="80" autocomplete="off"></label><button class="dy-b main" data-dy="yrtripadd">Add</button><button class="dy-b" data-close="1">Close</button>').classList.add('dy-sh')};
+function yrTripSet(W,el){yrSet({tripWho:W}).then(function(){dyClosest(el);haptic(true);render(true)},yrToast)}
+DYACT.yrtripadd=function(el){
+ var n=$('#yrtn').value.trim(),W=YRD.set.tripWho||[];if(!n)return;
+ if(W.some(function(x){return x.toLowerCase()===n.toLowerCase()})){toast('That name is already there');return}
+ yrTripSet(W.concat(n),el)};
+DYACT.yrtripx=function(el){yrTripSet((YRD.set.tripWho||[]).filter(function(x,i){return i!==+el.dataset.v}),el)};
 DYACT.yrline=function(el){
  var i=+el.dataset.v,l=(YRD.set.lines||[])[i],P=pvData();if(!l)return;
  var b=sheet('<h3>'+esc(l.t)+'</h3><p class="soft">Who leads this line?</p><ul class="dy-all">'+(P?monBR(P).filter(function(p){return !p.pan}).map(function(p){return p.n}):[]).sort().map(function(n){return '<li><button data-dy="yrlead" data-i="'+i+'" data-v="'+esc(n)+'"><span>'+esc(n)+'</span><span></span></button></li>'}).join('')+'</ul><button class="dy-b" data-dy="yrlead" data-i="'+i+'" data-v="">Nobody yet</button><button class="dy-b main" data-close="1">Close</button>');
@@ -245,7 +260,7 @@ DYACT.yrbksave=function(el){yrBookSet(el.dataset.v,{t:$('#yrbk').value.trim()},e
 DYACT.yrread=function(el){var k=el.dataset.v,b=((YRD.set.books||{})[isoOf(TD).slice(0,7)]||{})[k]||{};yrBookSet(k,{done:b.done?'':isoOf(TD)})};
 DYACT.yrnums=function(){
  var S=YRD.set,T=S.times||{},F=function(k,l,v){return '<label class="yr-f"><span>'+l+'</span><input type="text" inputmode="numeric" data-yn="'+k+'" value="'+(v?num(v):'')+'"></label>'},H=function(k,l,d){return '<label class="yr-f"><span>'+l+'</span><input type="time" data-yt="'+k+'" value="'+(T[k]||d)+'"></label>'};
- sheet('<h3>Change the numbers</h3>'+F('goal','Volume for the year',S.goal)+F('min','The minimum for the year',S.min)+F('brGoal','Committed BRs',S.brGoal)+F('bookGoal','Books this year',S.bookGoal||24)+'<h2 class="dy-h">Notifications</h2><div class="yr-half">'+H('am','Talk to someone','09:00')+H('pm','Afternoon report','14:00')+'</div><div class="yr-half">'+H('eve','Evening report','20:30')+H('week','Sunday','18:00')+'</div><button class="dy-b main" data-dy="yrnsave">Save</button><button class="dy-b" data-close="1">Close</button>').classList.add('dy-sh')};
+ sheet('<h3>Change the numbers</h3>'+F('goal','Volume for the year',S.goal)+F('min','The minimum for the year',S.min)+F('brGoal','Committed BRs',S.brGoal)+F('bookGoal','Books this year',S.bookGoal||24)+(S.trip?F('tripGoal','Accounts for '+esc(S.trip),S.tripGoal):'')+'<h2 class="dy-h">Notifications</h2><div class="yr-half">'+H('am','Talk to someone','09:00')+H('pm','Afternoon report','14:00')+'</div><div class="yr-half">'+H('eve','Evening report','20:30')+H('week','Sunday','18:00')+'</div><button class="dy-b main" data-dy="yrnsave">Save</button><button class="dy-b" data-close="1">Close</button>').classList.add('dy-sh')};
 function yrNum(v){return +String(v||'').replace(/\D/g,'')||0}
 DYACT.yrnsave=function(el){
  var o={times:{}},box=el.closest('.sheet');[].forEach.call(box.querySelectorAll('[data-yn]'),function(i){o[i.dataset.yn]=yrNum(i.value)});[].forEach.call(box.querySelectorAll('[data-yt]'),function(i){if(i.value)o.times[i.dataset.yt]=i.value});

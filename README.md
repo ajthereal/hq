@@ -50,7 +50,7 @@ Hosted on GitHub Pages. Data lives in a Google Sheet through `apps-script.gs`. W
 | `js/group.js` | Group PDF in the app: preview and save (tab `groupfile`), the Group tree from it, Match names, Needs you |
 | `js/day-find.js` | Daylight Find: one search field over people, tasks, lists, trips, purchases, recordings; a way into the other pages |
 | `js/year-logic.js` | The year page, pure rules: monthly targets, committed three months in a row, the week's circles, free time for reels, the money estimate, the two messages; tested |
-| `js/day-year.js` | The year page (Daylight look): dream on top, volume, committed BRs, lines, a trip with a count of accounts (`trip`, `tripGoal`, `tripWho` in the `set` row), two books a month; dreams and photos, Paid off, My week; Go talk to someone and Report my day on Today |
+| `js/day-year.js` | The year page (Daylight look): dream on top, volume, committed BRs, lines, goals counted by name (`counts` in the `set` row), two books a month; dreams and photos, Paid off, My week; Go talk to someone and Report my day on Today |
 | `js/class-logic.js` | RCP attendance, pure rules: first fill, joining names, came from ticks or old lists, teams (who is under who), message texts; tested |
 | `js/day-class.js` | RCP attendance page (Team, Find, Today; a link on Monitoring in the old look). Sheet tabs `classpeople` and `classlog`; old `teamdata` mtg rows are read only |
 | `js/cleanup.js` | People clean-up page (Find > Clean up, old People > Clean up, `?go=cleanup`): doubles, links to Nu Skin accounts and Group tree names, old merges; birthday fields for Edit contact. Pure logic between `CLN-LOGIC-START` and `CLN-LOGIC-END`; tested |
